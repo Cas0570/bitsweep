@@ -255,3 +255,13 @@ def test_life_lost_keeps_the_idle_timer_running() -> None:
 def test_level_below_one_is_rejected() -> None:
     with pytest.raises(ValueError, match="level"):
         GhostHouse(0)
+
+
+def test_admitting_a_ghost_that_is_already_waiting_adds_no_duplicate() -> None:
+    # Admitting a ghost twice keeps one entry; the admit still releases the waiting ghosts
+    # whose personal limit is reached (the ambusher's level-1 limit is 0).
+    house = GhostHouse(1)
+
+    released = house.admit(SHY)
+
+    assert (released, house.waiting) == ((AMBUSHER,), (FLANKER, SHY))

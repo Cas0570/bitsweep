@@ -191,6 +191,25 @@ def test_mode_change_while_leaving_makes_the_ghost_exit_facing_right() -> None:
     assert trail[-1] == (HOUSE_EXIT, Direction.RIGHT)
 
 
+@pytest.mark.parametrize(
+    ("state", "facing", "after"),
+    [
+        (LeavingHouse(), Direction.LEFT, Roaming),
+        (LeavingHouse(mode_changed=True), Direction.RIGHT, Roaming),
+        (LeavingHouse(frightened=True), Direction.LEFT, Frightened),
+    ],
+)
+def test_leaving_ghost_already_on_the_exit_leaves_without_moving(
+    state: LeavingHouse, facing: Direction, after: type[GhostState]
+) -> None:
+    ghost = FlankerGhost(HOUSE_EXIT, Direction.UP, state)
+
+    state.step_pixel(ghost, make_ctx())
+
+    assert (ghost.position, ghost.direction) == (HOUSE_EXIT, facing)
+    assert isinstance(ghost.state, after)
+
+
 def test_ghost_facing_right_heads_right_after_the_exit() -> None:
     # After the exit it navigates in the current mode.
     ghost = waiting()
@@ -370,6 +389,22 @@ def test_waiting_ghost_turns_frightened_but_stays_inside() -> None:
     assert (ghost.is_waiting, ghost.is_frightened, ghost.reversal_pending) == (True, True, False)
     assert (ghost.state.is_lethal, ghost.state.is_edible) == (False, True)
     assert ghost.speed_pct(ctx) == HOUSE_SPEED_PCT
+
+
+def test_energizer_without_fright_leaves_a_waiting_ghost_unchanged() -> None:
+    # Levels with no fright: a ghost in the house neither turns frightened nor reverses.
+    ghost = waiting()
+    ctx = make_ctx()
+
+    ghost.on_energizer(frightens=False)
+    for _ in range(60):
+        ghost.tick(ctx)
+
+    assert (ghost.is_waiting, ghost.is_frightened, ghost.reversal_pending) == (True, False, False)
+    assert (ghost.state.is_lethal, ghost.state.is_edible) == (True, False)
+    ghost.release()
+    exit_trail(ghost, ctx)
+    assert isinstance(ghost.state, Roaming)
 
 
 def test_energizer_inside_is_not_a_mode_change() -> None:

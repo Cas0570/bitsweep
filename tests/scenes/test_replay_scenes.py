@@ -1,5 +1,6 @@
 """Recording games in play and the replay list and playback screens."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -59,8 +60,16 @@ def _saved(count: int) -> tuple[SavedReplay, ...]:
     )
 
 
-def _played(ticks: int, seed: int = RNG_SEED, lives: int = 3) -> SavedReplay:
-    """Play a scripted game through ``PlayScene`` and return what it would save."""
+def _played(
+    ticks: int,
+    seed: int = RNG_SEED,
+    lives: int = 3,
+    extra_keys: Mapping[int, int] | None = None,
+) -> SavedReplay:
+    """Play a scripted game through ``PlayScene`` and return what it would save.
+
+    ``extra_keys`` maps a tick to a key pressed just before that tick's update.
+    """
     ended: list[SavedReplay] = []
     scores = ScoreKeeper(high_score=777, starting_lives=lives)
 
@@ -89,6 +98,8 @@ def _played(ticks: int, seed: int = RNG_SEED, lives: int = 3) -> SavedReplay:
     for tick in range(ticks):
         if tick % 40 == 0:
             scene.handle_event(_key(keys[(tick // 40) % 4]))
+        if extra_keys is not None and tick in extra_keys:
+            scene.handle_event(_key(extra_keys[tick]))
         scene.update()
     scene.handle_event(_key(pygame.K_ESCAPE))
     scene.update()
@@ -106,6 +117,30 @@ def test_escape_hands_over_a_recording_that_replays_to_the_same_hash() -> None:
     assert saved.score > 0
     flow = replay_recording(saved.recording, Maze.classic(), ScoreKeeper(high_score=777))
     assert world_state_hash(flow) == saved.state_hash
+
+
+def test_invincibility_toggle_is_recorded_and_replays_to_the_same_hash() -> None:
+    toggle_tick = READY_NEW_GAME_TICKS + 5
+    saved = _played(
+        READY_NEW_GAME_TICKS + 3000,
+        extra_keys={
+            toggle_tick: pygame.K_F2,
+            toggle_tick + 1: pygame.K_F1,
+            toggle_tick + 2: pygame.K_m,
+        },
+    )
+    intents = saved.recording.intents
+    assert intents[toggle_tick].invincible_toggle
+    # Presentation-only fields never reach the recording.
+    assert not any(i.debug_toggle or i.mute_toggle or i.pause or i.quit for i in intents)
+    flow = replay_recording(saved.recording, Maze.classic(), ScoreKeeper(high_score=777))
+    assert world_state_hash(flow) == saved.state_hash
+    # The toggle changed the game: without it the same directions end elsewhere.
+    without_toggle = replace(
+        saved.recording, intents=tuple(replace(i, invincible_toggle=False) for i in intents)
+    )
+    other = replay_recording(without_toggle, Maze.classic(), ScoreKeeper(high_score=777))
+    assert world_state_hash(other) != saved.state_hash
 
 
 def test_untouched_game_is_not_handed_over() -> None:

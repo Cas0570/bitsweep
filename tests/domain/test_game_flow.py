@@ -1,3 +1,5 @@
+import pytest
+
 from pacman.config.constants import (
     BONUS_SPAWN_PELLETS,
     DEATH_ANIMATION_TICKS,
@@ -24,6 +26,17 @@ from pacman.domain.actors.ghosts.chaser import ChaserGhost
 from pacman.domain.enums import GamePhaseKind, GhostId, GhostMode
 from pacman.domain.events import DomainEvent, GameOver, LevelCleared
 from pacman.domain.game_flow import GameFlow
+from pacman.domain.game_phases import (
+    Dying,
+    GamePhase,
+    GhostEatenFreeze,
+    LevelClear,
+    Playing,
+    Ready,
+)
+from pacman.domain.game_phases import (
+    GameOver as GameOverPhase,
+)
 from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
@@ -254,10 +267,11 @@ def test_level_clear_freezes_then_flashes_the_maze() -> None:
 
     looks = []
     for _ in range(LEVEL_CLEAR_FREEZE_TICKS + 1):
-        looks.append(flow.phase.is_maze_flashing)
+        looks.append((flow.phase.is_maze_flashing, flow.phase.ghosts_visible))
         flow.tick(NO_INTENT)
 
-    assert looks == [False] * LEVEL_CLEAR_FREEZE_TICKS + [True]
+    # The ghosts show during the freeze and hide while the maze flashes.
+    assert looks == [(False, True)] * LEVEL_CLEAR_FREEZE_TICKS + [(True, False)]
 
 
 def test_a_new_level_applies_every_reset() -> None:
@@ -311,10 +325,13 @@ def test_eating_a_ghost_freezes_everything_and_hides_the_player() -> None:
     _run_until(flow, GamePhaseKind.GHOST_EATEN)
     frozen = (flow.world.player.position, _ghost_poses(flow), flow.world.fright.remaining_ticks)
     eaten = flow.phase.eaten_ghosts
+    shown_in_freeze = (flow.phase.player_visible, flow.phase.ghosts_visible)
 
     freeze_ticks = _ticks_in(flow, GamePhaseKind.GHOST_EATEN)
 
     assert eaten
+    assert shown_in_freeze == (False, True)
+    assert (flow.phase.player_visible, flow.phase.ghosts_visible) == (True, True)
     assert freeze_ticks == GHOST_EATEN_FREEZE_TICKS
     assert _kind(flow) is GamePhaseKind.PLAYING
     assert (flow.world.player.position, _ghost_poses(flow), flow.world.fright.remaining_ticks) == (
@@ -357,3 +374,48 @@ def test_starting_lives_reach_the_score_keeper() -> None:
     flow = GameFlow(Maze.classic(), scores=shared, starting_lives=2)
     assert (flow.world.scores.lives, flow.world.scores.high_score) == (2, 100)
     assert GameFlow(Maze.classic()).world.scores.lives == STARTING_LIVES
+
+
+# ------------------------------------------------------------- phase flags
+
+
+@pytest.mark.parametrize(
+    ("phase", "flags"),
+    [
+        (Ready.new_game(), (READY_NEW_GAME_TICKS, False, False, False, (), False)),
+        (Ready.new_round(), (READY_TICKS, False, False, False, (), False)),
+        (Playing(), (None, True, False, False, (), False)),
+        (GhostEatenFreeze(()), (GHOST_EATEN_FREEZE_TICKS, False, False, False, (), False)),
+        (
+            Dying(),
+            (DEATH_FREEZE_TICKS + DEATH_ANIMATION_TICKS, False, False, False, (), False),
+        ),
+        (
+            LevelClear(),
+            (LEVEL_CLEAR_FREEZE_TICKS + MAZE_FLASH_TICKS, False, False, False, (), False),
+        ),
+        (GameOverPhase(), (GAME_OVER_TICKS, False, False, False, (), False)),
+    ],
+    ids=[
+        "ready-new-game",
+        "ready-new-round",
+        "playing",
+        "ghost-eaten",
+        "dying",
+        "level-clear",
+        "game-over",
+    ],
+)
+def test_each_phase_starts_with_its_own_flags(
+    phase: GamePhase, flags: tuple[int | None, bool, bool, bool, tuple[object, ...], bool]
+) -> None:
+    # On its first tick: (duration, moves actors, player dying, maze flashing, eaten ghosts,
+    # finished). Only PLAYING moves the actors, and only an event ends it (no duration).
+    assert (
+        phase.duration_ticks,
+        phase.moves_actors,
+        phase.is_player_dying,
+        phase.is_maze_flashing,
+        phase.eaten_ghosts,
+        phase.is_finished,
+    ) == flags

@@ -181,6 +181,18 @@ def test_eyes_eaten_on_the_entry_go_straight_down(start: PixelPos) -> None:
     assert ghost.position.y > start.y
 
 
+def test_eyes_already_on_their_slot_revive_without_moving() -> None:
+    state = EnteringHouse()
+    ghost = create_ghosts()[GhostId.FLANKER]
+    ghost.reset(HOUSE_SLOT_LEFT, Direction.DOWN, state)
+
+    state.step_pixel(ghost, make_ctx())
+
+    assert ghost.position == HOUSE_SLOT_LEFT
+    assert isinstance(ghost.state, WaitingInHouse)
+    assert (ghost.is_waiting, ghost.is_frightened, ghost.is_eyes) == (True, False, False)
+
+
 def test_eyes_move_at_eyes_speed_all_the_way_into_the_house() -> None:
     # Eyes speed beats house speed, also inside the house.
     ghost = eaten(GhostId.FLANKER, TilePos(1, 4).center, Direction.DOWN)

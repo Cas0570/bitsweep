@@ -2,12 +2,14 @@ import os
 import subprocess
 import sys
 import warnings
+from dataclasses import replace
 from pathlib import Path
 
 import pygame
 import pytest
 
 from pacman.app import App, main
+from pacman.config.settings import load_settings
 
 
 def test_window_quits_on_close(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -128,3 +130,51 @@ def test_window_fits_whole_scale_after_os_resize(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(pygame.event, "get", get_events)
     App(scale=4).run()
     assert requested_sizes == [(896, 1152), (672, 864)]
+
+
+def test_scale_and_fullscreen_changes_reopen_an_open_window(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    set_mode = pygame.display.set_mode
+    requests: list[tuple[tuple[int, int], int]] = []
+
+    def record_set_mode(size: tuple[int, int], flags: int) -> pygame.Surface:
+        requests.append((size, flags))
+        # The dummy driver gets a plain window instead of the desktop-sized one.
+        return set_mode((224, 288) if flags & pygame.FULLSCREEN else size, pygame.RESIZABLE)
+
+    settings_path = tmp_path / "settings.json"
+    app = App(scale=3, settings_path=settings_path)
+    changes = [
+        replace(app.settings, scale=2),
+        replace(app.settings, scale=2, fullscreen=True),
+        replace(app.settings, scale=2, fullscreen=True, volume=0.25),
+    ]
+
+    def get_events() -> list[pygame.event.Event]:
+        if changes:
+            app.apply_settings(changes.pop(0))
+            return []
+        return [pygame.event.Event(pygame.QUIT)]
+
+    monkeypatch.setattr(pygame.display, "set_mode", record_set_mode)
+    monkeypatch.setattr(pygame.event, "get", get_events)
+    app.run()
+    assert requests == [
+        ((672, 864), pygame.RESIZABLE),
+        ((448, 576), pygame.RESIZABLE),
+        ((0, 0), pygame.FULLSCREEN),
+    ]
+    saved = load_settings(settings_path)
+    assert (saved.scale, saved.fullscreen, saved.volume) == (2, True, 0.25)
+
+
+def test_scale_change_without_a_window_opens_none(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    opened: list[tuple[int, int]] = []
+    monkeypatch.setattr(pygame.display, "set_mode", lambda size, flags=0: opened.append(size))
+    app = App(settings_path=tmp_path / "settings.json")
+    app.apply_settings(replace(app.settings, scale=4))
+    assert app.settings.scale == 4
+    assert not opened

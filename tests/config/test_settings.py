@@ -104,6 +104,36 @@ def test_invalid_fields_fall_back_individually(
     assert len(caplog.records) == 5
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("scale", True),
+        ("scale", 0),
+        ("scale", 2.0),
+        ("fullscreen", 1),
+        ("volume", True),
+        ("volume", -0.1),
+        ("volume", "1"),
+        ("theme", ""),
+        ("theme", None),
+        ("starting_lives", 6),
+    ],
+)
+def test_each_invalid_field_logs_its_name_and_value(
+    field: str, value: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        loaded = Settings.from_json({field: value})
+    assert loaded == Settings()
+    assert caplog.messages == [f"Ignoring invalid setting {field}={value!r}"]
+
+
+def test_an_integer_volume_is_read_as_a_float() -> None:
+    loaded = Settings.from_json({"volume": 0, "scale": 5, "fullscreen": True, "theme": "x"})
+    assert (loaded.volume, loaded.scale, loaded.fullscreen, loaded.theme) == (0.0, 5, True, "x")
+    assert type(loaded.volume) is float
+
+
 def test_valid_fields_survive_invalid_ones(tmp_path: Path) -> None:
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"scale": 2, "volume": "loud"}))

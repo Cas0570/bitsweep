@@ -128,11 +128,20 @@ def test_mute_toggles_volume_and_master_volume_is_applied() -> None:
 
 
 def test_pygame_player_is_silent_without_loaded_sounds() -> None:
-    player = PygameSoundPlayer({})
-    player.play("munch_a")
-    player.play_loop("siren_1")
-    player.stop_loop()
-    player.set_volume(0.5)
+    # A fresh mixer, so no sound from an earlier test is still playing.
+    pygame.mixer.quit()
+    pygame.mixer.init()
+    try:
+        player = PygameSoundPlayer({})
+        player.play("munch_a")
+        player.play_loop("siren_1")
+        assert not pygame.mixer.get_busy()
+        player.stop_loop()
+        player.stop_all()
+        player.set_volume(0.5)
+        assert not pygame.mixer.get_busy()
+    finally:
+        pygame.mixer.quit()
 
 
 def test_pygame_player_plays_theme_sounds_and_keeps_the_same_loop() -> None:

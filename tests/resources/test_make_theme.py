@@ -24,6 +24,7 @@ from tools.make_theme import (
     ask_name,
     blank_unused,
     create_theme,
+    cut_font,
     load_template,
     main,
     used_rects,
@@ -276,6 +277,18 @@ def test_member_caps_leave_room_for_a_real_theme() -> None:
         pytest.param({"audio": 7}, None, "build.audio: expected an object", id="audio"),
         pytest.param({"sounds": []}, None, "build.sounds: expected an object", id="sounds"),
         pytest.param(
+            {"audio": {"sample_rate": 4000}},
+            None,
+            "build.audio: expected sample_rate >= 8000 and peak 1..32767",
+            id="low-rate",
+        ),
+        pytest.param(
+            {"audio": {"peak": 40_000}},
+            None,
+            "build.audio: expected sample_rate >= 8000 and peak 1..32767",
+            id="high-peak",
+        ),
+        pytest.param(
             {"maze": {"source": 3}}, None, "build.maze.source: expected a file name", id="source"
         ),
         pytest.param(
@@ -426,6 +439,33 @@ def test_build_options_cut_walls_door_pellets_font_blocks_and_blips(
         with wave.open(str(report.folder / f"{key}.wav")) as sound:
             lengths[key] = sound.getnframes()
     assert lengths == {"munch_a": 100, "munch_b": 150}
+
+
+def _font_entry() -> dict[str, Any]:
+    font: dict[str, Any] = load_template()["font"]
+    return font
+
+
+def test_cut_font_keep_without_blocks_copies_only_the_kept_cells() -> None:
+    image, entry = cut_font(_block_font(), _font_entry(), {"transparent": "#000000", "keep": "AB"})
+    assert "blocks" not in entry and entry["file"] == "font.png"
+    assert tuple(image.get_at((1, 1)))[:3] == _BLOCKS[0]  # 'A', first block
+    assert image.get_at((17, 1)).a == 0  # 'C' is not kept
+    assert image.get_at((1, 25)).a == 0  # without block_rows only the first block is read
+    assert image.get_at((0, 0)).a == 0  # the transparent colour is cleared
+
+
+def test_cut_font_blocks_with_the_same_colour_are_an_error() -> None:
+    # Without a transparent colour the black background is the most common colour of each block.
+    with pytest.raises(BuildError, match="font blocks 0 and 1 share #000000"):
+        cut_font(_block_font(), _font_entry(), {"block_rows": 3})
+
+
+def test_cut_font_block_without_glyph_pixels_is_an_error() -> None:
+    with pytest.raises(BuildError, match="font block 0 holds no glyph pixels"):
+        cut_font(
+            _block_font(), _font_entry(), {"transparent": "#000000", "keep": "", "block_rows": 3}
+        )
 
 
 def test_colour_reference_without_font_blocks_is_an_error(tmp_path: Path) -> None:
