@@ -46,7 +46,9 @@ adds it to this table.
 - Scope is the task's **Done when** list. Extra work you discover becomes a new
   task (next free ID in the right phase file + a BOARD row, status `todo`), not
   part of this one.
-- Domain rules: write the test first and cite the section (`# MECHANICS 9.4`).
+- Domain rules: write the test first; its name and comments state the rule in plain words.
+- Code comments and docstrings never cite docs: no task or decision IDs, no spec names or
+  section numbers, no `docs/` paths (CONVENTIONS 4). Write the rule itself.
 - Work autonomously until the list is done. Ask only when blocked (see below).
 
 ### End of every chat
@@ -84,7 +86,8 @@ Commit: feat(scope): summary (T###)
 
 ## Map
 
-- `docs/memory/` — `STATE.md` (now), `DECISIONS.md` (why), `LESSONS.md` (pitfalls), `SESSION_LOG.md` (history), `FIDELITY_AUDIT.md` (MECHANICS → tests map, (est.) values, deviations)
+- `docs/memory/` — `STATE.md` (now), `DECISIONS.md` (why), `LESSONS.md` (pitfalls), `SESSION_LOG.md` (history), `FIDELITY_AUDIT.md` (MECHANICS → tests map, (est.) values, deviations). Docs may cite code; code never cites docs.
+- `AUDIT_REPORT.md` — the codebase audit (findings, roadmap, decisions still open)
 - `docs/tasks/` — `BOARD.md` plus one file per phase (P0–P7) with full task text
 - `docs/spec/` — `MECHANICS.md` (rules and numbers), `ARCHITECTURE.md` (layers, classes),
   `ASSETS.md` (themes), `CONVENTIONS.md` (code style, OOP rules, tests, git)
@@ -103,6 +106,9 @@ Commit: feat(scope): summary (T###)
 3. OOP and style per CONVENTIONS: ABCs for base classes, private state with read-only
    properties, polymorphism instead of type checks, frozen dataclasses for values,
    full type hints (`mypy --strict`), Google docstrings, no `print` in `src/`.
+   Comments and docstrings are plain language and never reference `docs/`, task IDs,
+   decision IDs or spec sections; task, decision and spec IDs belong in docs and commit
+   messages only.
 4. Gameplay is a 1:1 copy; presentation is original (D-003, D-004). Required: the arcade's rules, numbers, timings, level table, maze layout and coordinates exactly as documented in MECHANICS.md. Never: download, copy, trace or recreate the arcade game's sprites, wall artwork, sounds, music, fonts, logos or program code (ASSETS 1). Use behaviour names (`chaser`, `ambusher`, `flanker`, `shy`, `player`), not character names.
 5. Determinism: the domain advances only by ticks; randomness only through the
    injected `GameRng`.

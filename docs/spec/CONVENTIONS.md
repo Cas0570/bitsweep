@@ -53,8 +53,12 @@
   specs, events, manifest entries).
 - Closed sets: `enum.Enum` (`Direction`, `TileType`, `GhostId`, `BonusKind`).
 - No magic numbers in game code: gameplay values come from
-  `config/constants.py`, `domain/levels.py` or `data/`. Each constant
-  that comes from MECHANICS has a comment with the section.
+  `config/constants.py`, `domain/levels.py` or `data/`; paths, window and
+  user options from `config/settings.py`. Derived values are written as
+  expressions of their base constants, not as precomputed literals. Each
+  constant has a short plain-language comment with its unit and, where it
+  is not obvious, the rule it implements. Estimated values say so in words
+  ("Estimated; not in the original arcade data").
 
 ## 3 Naming and size
 
@@ -71,7 +75,14 @@
 - Google-style docstrings on every public module function, class and method
   (enforced by ruff `D`). First line says what it does, not how.
 - Comments explain *why* (a rule, a source, a trade-off), not what the code does.
-- Cite the spec where a rule comes from: `# MECHANICS 5.2 tie-break order`.
+- Comments and docstrings are plain language and stand on their own. Never
+  cite planning or spec documents in code: no task IDs (`T717`), decision IDs
+  (`D-065`), spec names or section numbers (`MECHANICS 5.2`, `(6.6)`), and no
+  `docs/` paths. State the rule itself instead:
+  `# Ties are broken in the order up, left, down, right.`
+- Add comments where a Python developer who doesn't know the arcade game
+  would struggle: non-obvious game rules, units (ticks, pixels, tiles) and
+  coordinate systems.
 
 ## 5 Tests
 
@@ -81,7 +92,8 @@
   which case failed (use `@pytest.mark.parametrize`).
 - Domain tests: no pygame, small mazes from `Maze.from_rows`, explicit tick
   counts, seeded `GameRng`.
-- Every MECHANICS rule touched by a task gets a test that cites the section.
+- Every MECHANICS rule touched by a task gets a test whose name and comment
+  state the rule in plain words (no section numbers).
 - Bug fixes start with a failing test that reproduces the bug.
 
 ## 6 Git
