@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,7 +19,7 @@ from tests.domain.test_replay import scripted_intents
 from tests.support.intents import NO_INTENT
 from tests.support.replay import replay_recording
 
-_START = datetime(2026, 12, 8, 14, 3, 0)
+_START = datetime(2026, 12, 8, 14, 3, 0, tzinfo=UTC)
 
 
 def _replay(minutes: int = 0, score: int = 100) -> SavedReplay:
@@ -138,3 +138,35 @@ def test_write_failure_is_logged_not_raised(
     with caplog.at_level(logging.WARNING):
         assert ReplayStore(blocker / "replays").save(_replay()) is None
     assert "Cannot save replay" in caplog.text
+
+
+def _replay_json(**overrides: object) -> str:
+    data = {**_replay().to_json(), **overrides}
+    return json.dumps(data)
+
+
+def test_naive_created_is_skipped_and_saving_still_works(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A created time without a UTC offset cannot be ordered against the others."""
+    store = ReplayStore(tmp_path)
+    store.save(_replay())
+    (tmp_path / "naive.json").write_text(
+        _replay_json(created="2026-12-08T10:00:00"), encoding="utf-8"
+    )
+    with caplog.at_level(logging.WARNING):
+        replays = store.list_all()
+    assert [replay.created for replay in replays] == [_START]
+    assert "naive.json" in caplog.text
+    assert store.save(_replay(minutes=1)) is not None
+    assert len(store.list_all()) == 2
+
+
+def test_a_naive_created_time_is_saved_with_the_local_offset(tmp_path: Path) -> None:
+    store = ReplayStore(tmp_path)
+    naive = datetime(2026, 12, 8, 14, 3, 0)
+    path = store.save(SavedReplay(_replay().recording, naive, 1, 1, "abc"))
+    assert path is not None
+    loaded = store.load(path)
+    assert loaded is not None
+    assert loaded.created == naive.astimezone()

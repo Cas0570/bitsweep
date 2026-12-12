@@ -25,7 +25,8 @@ class SavedReplay:
 
     Attributes:
         recording: Seed, starting lives and per-tick intents.
-        created: When the game was saved (local time).
+        created: When the game was saved (local time). It is stored with its UTC offset; a
+            naive time is saved with the local offset, and a file without one is rejected.
         score: The final score.
         level: The level the game ended on.
         state_hash: ``world_state_hash`` after the last recorded tick.
@@ -45,7 +46,7 @@ class SavedReplay:
         """Return the JSON form (the path is not stored)."""
         return {
             "version": REPLAY_FORMAT_VERSION,
-            "created": self.created.isoformat(),
+            "created": _with_offset(self.created).isoformat(),
             "score": self.score,
             "level": self.level,
             "state_hash": self.state_hash,
@@ -71,7 +72,12 @@ class SavedReplay:
             raise ValueError(msg)
         score, level, high = (_checked_int(number) for number in numbers)
         recording = Recording.from_json(data)
-        return cls(recording, datetime.fromisoformat(created), score, level, state_hash, high, path)
+        created_at = datetime.fromisoformat(created)
+        if created_at.utcoffset() is None:
+            # Replays are sorted by this time, and Python cannot order naive and aware times.
+            msg = f"replay created time needs a UTC offset, got {created!r}"
+            raise ValueError(msg)
+        return cls(recording, created_at, score, level, state_hash, high, path)
 
 
 class ReplayStore:
@@ -139,6 +145,11 @@ def _checked_int(value: object) -> int:
         msg = f"expected an integer, got {value!r}"
         raise ValueError(msg)
     return value
+
+
+def _with_offset(moment: datetime) -> datetime:
+    # A naive time is taken as local time, so every saved file carries an offset.
+    return moment if moment.utcoffset() is not None else moment.astimezone()
 
 
 def _sort_key(replay: SavedReplay) -> tuple[datetime, str]:
