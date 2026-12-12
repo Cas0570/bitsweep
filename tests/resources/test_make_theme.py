@@ -6,19 +6,17 @@ import json
 import shutil
 import wave
 import zipfile
-from collections.abc import Callable
-from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
 import pygame
 import pytest
 
-from pacman.resources.manifest import ThemeManifest
+from pacman.resources.manifest import SOUND_KEYS, ThemeManifest
 from pacman.resources.theme import ThemeLoader
+from tests.support.local_themes import UseRoot
 from tools import make_theme
 from tools.make_theme import (
-    SOUND_KEYS,
     TEMPLATE_DIR,
     BuildError,
     ask_name,
@@ -29,8 +27,6 @@ from tools.make_theme import (
     main,
     used_rects,
 )
-
-type _UseRoot = Callable[[Traversable | None], None]
 
 _RATE = 44_100
 _SPRITES_SIZE = (192, 160)
@@ -118,7 +114,7 @@ def test_template_dir_holds_the_guide_and_manifest() -> None:
 
 
 def test_zip_without_manifest_uses_the_template_layout(
-    tmp_path: Path, themes_root: _UseRoot
+    tmp_path: Path, themes_root: UseRoot
 ) -> None:
     source = _zip(tmp_path / "mine.zip", _template_files())
     themes = tmp_path / "themes"
@@ -392,7 +388,7 @@ def _build_manifest() -> dict[str, Any]:
 
 
 def test_build_options_cut_walls_door_pellets_font_blocks_and_blips(
-    tmp_path: Path, themes_root: _UseRoot
+    tmp_path: Path, themes_root: UseRoot
 ) -> None:
     gap = [0] * 1000
     chomp = _tone(100, 5000) + gap + _tone(150, 8000)
@@ -476,7 +472,7 @@ def test_colour_reference_without_font_blocks_is_an_error(tmp_path: Path) -> Non
         create_theme(_zip(tmp_path / "x.zip", files), "x", tmp_path / "themes")
 
 
-def test_maze_png_is_placed_below_the_text_rows(tmp_path: Path, themes_root: _UseRoot) -> None:
+def test_maze_png_is_placed_below_the_text_rows(tmp_path: Path, themes_root: UseRoot) -> None:
     maze = pygame.Surface((224, 248), pygame.SRCALPHA)
     maze.fill((1, 2, 3, 128), (0, 0, 4, 4))
     files = {**_template_files(), "maze.png": _png(maze)}

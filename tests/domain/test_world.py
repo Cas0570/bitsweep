@@ -49,19 +49,13 @@ from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
 from pacman.domain.world import World
 from tests.support.intents import NO_INTENT
+from tests.support.mazes import DOT_ROW, ENERGIZER_ROUTE, corridor_maze, corridor_world
 
-# The player starts on tile (13, 26) facing left.
-_ROW_ABOVE = "#" * 28
-_DOT_ROW = "#" + "." * 12 + "  " + "." * 12 + "#"
 _ENERGIZER_ROW = "#" + "." * 11 + "o" + "  " + "." * 12 + "#"
 _WRAP_OFFSET_COLS = TUNNEL_HIDDEN_TILES
 _WRAP_COLS = SCREEN_WIDTH // TILE_SIZE + 2 * TUNNEL_HIDDEN_TILES
 _TICK_LIMIT = 20_000
 _TUNNEL_CROSSING_TICKS = 40  # about 40 px at 80 % speed: through the wrap
-
-
-def _world(row: str) -> World:
-    return World(Maze.from_rows((_ROW_ABOVE, row, _ROW_ABOVE), row_offset=25))
 
 
 def _step_until_event(world: World, intent: Intent = NO_INTENT) -> list[DomainEvent]:
@@ -73,20 +67,20 @@ def _step_until_event(world: World, intent: Intent = NO_INTENT) -> list[DomainEv
 
 
 def test_step_eats_a_dot_and_emits_pellet_eaten() -> None:
-    world = _world(_DOT_ROW)
+    world = corridor_world(DOT_ROW)
     remaining = world.pellets.remaining
 
     events = _step_until_event(world)
 
     assert events == [PelletEaten(PelletKind.DOT, DOT_POINTS, world.player.position)]
     assert world.player.tile == TilePos(12, 26)
-    assert world.score == DOT_POINTS
+    assert world.scores.score == DOT_POINTS
     assert world.pellets.remaining == remaining - 1
 
 
 def test_dot_starts_a_one_tick_eating_pause() -> None:
     # The player skips movement for 1 tick after a dot.
-    world = _world(_DOT_ROW)
+    world = corridor_world(DOT_ROW)
     _step_until_event(world)
     eaten_at = world.player.position
 
@@ -98,7 +92,7 @@ def test_dot_starts_a_one_tick_eating_pause() -> None:
 
 
 def test_energizer_scores_fifty_and_pauses_three_ticks() -> None:
-    world = _world(_ENERGIZER_ROW)
+    world = corridor_world(_ENERGIZER_ROW)
 
     events = _step_until_event(world)
     eaten_at = world.player.position
@@ -113,7 +107,7 @@ def test_energizer_scores_fifty_and_pauses_three_ticks() -> None:
         EnergizerEaten(eaten_at),
         FrightStarted(duration_ticks=6 * TICKS_PER_SECOND),
     ]
-    assert world.score == ENERGIZER_POINTS
+    assert world.scores.score == ENERGIZER_POINTS
     assert paused == [eaten_at] * ENERGIZER_PAUSE_TICKS
     assert world.player.position != eaten_at
 
@@ -133,17 +127,17 @@ def test_ghosts_keep_moving_during_the_eating_pause() -> None:
 
 
 def test_score_keeps_running_over_several_pellets() -> None:
-    world = _world(_DOT_ROW)
+    world = corridor_world(DOT_ROW)
 
     _step_until_event(world)
     _step_until_event(world)
 
-    assert world.score == 2 * DOT_POINTS
+    assert world.scores.score == 2 * DOT_POINTS
 
 
 def test_intent_direction_steers_the_player() -> None:
     # Reversing is allowed at any time.
-    world = _world(_DOT_ROW)
+    world = corridor_world(DOT_ROW)
 
     world.step(Intent(direction=Direction.RIGHT))
 
@@ -198,7 +192,7 @@ def test_player_can_clear_every_pellet_of_the_classic_maze() -> None:
     # The maze holds 240 dots and 4 energizers.
     assert eaten == 240 + 4
     pellet_points = 240 * DOT_POINTS + 4 * ENERGIZER_POINTS
-    assert world.score == pellet_points + ghost_points
+    assert world.scores.score == pellet_points + ghost_points
 
 
 def test_player_can_be_steered_through_the_tunnel() -> None:
@@ -367,14 +361,6 @@ def test_chase_targets_follow_the_player() -> None:
 _FRIGHT_TICKS_L1 = 6 * TICKS_PER_SECOND  # 6 s on level 1
 _FLASH_TICKS_L1 = 5 * FRIGHT_FLASH_TICKS_PER_FLASH  # 5 flashes on level 1
 _NO_FRIGHT_LEVEL = 17  # level 17 has no fright
-# From the start tile to the bottom-left energizer at (1, 26) of the classic maze.
-_ENERGIZER_ROUTE = (
-    (Direction.LEFT, TilePos(6, 26)),
-    (Direction.DOWN, TilePos(6, 29)),
-    (Direction.LEFT, TilePos(3, 29)),
-    (Direction.UP, TilePos(3, 26)),
-    (Direction.LEFT, TilePos(1, 26)),
-)
 _TWO_ENERGIZER_ROW = "#" + " " * 6 + "o" + " " * 5 + "o" + "  " + " " * 12 + "#"
 
 
@@ -383,7 +369,7 @@ def _eat_first_energizer(
 ) -> tuple[int, list[DomainEvent], dict[GhostId, Direction]]:
     """Steer to an energizer; return that tick, its events and the ghost directions before it."""
     ticks = 0
-    for direction, tile in _ENERGIZER_ROUTE:
+    for direction, tile in ENERGIZER_ROUTE:
         while world.player.tile != tile:
             before = {ghost_id: ghost.direction for ghost_id, ghost in world.ghosts.items()}
             events = world.step(Intent(direction=direction))
@@ -459,7 +445,7 @@ def test_ghosts_return_to_scatter_chase_when_the_fright_ends() -> None:
 
 def test_second_energizer_restarts_the_fright() -> None:
     # Starts or restarts with the full duration.
-    world = _world(_TWO_ENERGIZER_ROW)
+    world = corridor_world(_TWO_ENERGIZER_ROW)
 
     events = _run(world, 200)
     started = [
@@ -490,7 +476,7 @@ def test_energizer_on_a_level_without_fright_only_reverses() -> None:
 def test_the_player_runs_at_fright_speed_during_a_fright() -> None:
     # Level 1 fright player speed 90 % instead of 80 %.
     def distance_after_eating(row: str) -> int:
-        world = _world(row)
+        world = corridor_world(row)
         _step_until_event(world)
         _run(world, 10)
         start = world.player.position.x
@@ -572,7 +558,7 @@ def test_eaten_ghosts_revive_and_the_house_lets_them_out_at_once() -> None:
 
 
 def _dot_world(level: int) -> World:
-    return World(Maze.from_rows((_ROW_ABOVE, _DOT_ROW, _ROW_ABOVE), row_offset=25), level)
+    return corridor_world(DOT_ROW, level)
 
 
 def test_chaser_in_elroy_chases_during_scatter_in_the_world() -> None:
@@ -644,7 +630,7 @@ def test_eaten_ghost_points_are_added_to_the_score() -> None:
     # Ghost points count towards the score.
     world = World(Maze.classic())
     _eat_first_energizer(world)
-    before = world.score
+    before = world.scores.score
 
     eaten: list[GhostEaten] = []
     for _ in range(_FRIGHT_TICKS_L1):
@@ -653,20 +639,20 @@ def test_eaten_ghost_points_are_added_to_the_score() -> None:
         if eaten:
             break
 
-    assert world.score == before + sum(event.points for event in eaten)
+    assert world.scores.score == before + sum(event.points for event in eaten)
 
 
 def test_the_world_reports_the_extra_life_once() -> None:
     # The score is carried in an injected ScoreKeeper.
     scores = ScoreKeeper()
     scores.award([PelletEaten(PelletKind.DOT, EXTRA_LIFE_SCORE - DOT_POINTS, PLAYER_START)])
-    maze = Maze.from_rows((_ROW_ABOVE, _DOT_ROW, _ROW_ABOVE), row_offset=25)
+    maze = corridor_maze(DOT_ROW)
     world = World(maze, scores=scores)
 
     awarded: list[DomainEvent] = []
     for _ in range(_TICK_LIMIT):
         awarded += [e for e in world.step(NO_INTENT) if isinstance(e, ExtraLifeAwarded)]
-        if world.score >= EXTRA_LIFE_SCORE + 3 * DOT_POINTS:
+        if world.scores.score >= EXTRA_LIFE_SCORE + 3 * DOT_POINTS:
             break
 
     assert world.scores is scores

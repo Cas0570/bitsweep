@@ -29,7 +29,7 @@ def test_keys_steer_the_player_and_eaten_pellets_reach_the_bus() -> None:
     assert scene.world.player.direction is Direction.RIGHT
     assert scene.world.player.position.x > PLAYER_START.x
     assert eaten
-    assert scene.world.score == sum(event.points for event in eaten)
+    assert scene.world.scores.score == sum(event.points for event in eaten)
 
 
 def test_score_is_drawn_top_left() -> None:

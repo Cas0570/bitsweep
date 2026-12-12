@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import pygame
 
 from pacman.config.constants import GHOST_POINTS
@@ -18,9 +20,9 @@ def _chase() -> AttractChase:
     return AttractChase(theme, BitmapFont(theme.font, theme.manifest.font))
 
 
-def _until(chase: AttractChase, done: object, limit: int = 3000) -> int:
+def _until(chase: AttractChase, done: Callable[[], bool], limit: int = 3000) -> int:
     for tick in range(limit):
-        if done():  # type: ignore[operator]
+        if done():
             return tick
         chase.update()
     raise AssertionError("condition never reached")

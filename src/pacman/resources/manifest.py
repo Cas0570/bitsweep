@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from importlib.resources.abc import Traversable
 from pathlib import PurePosixPath, PureWindowsPath
 from types import MappingProxyType
-from typing import TypeGuard, cast
+from typing import Final, TypeGuard, cast
 
 from pacman.config.constants import GHOST_POINTS, SPRITE_SIZE, TILE_SIZE
 from pacman.core.direction import Direction
@@ -32,7 +32,8 @@ _ANIMATIONS = (
     *(f"bonus.{bonus}" for bonus in _BONUSES),
 )
 _COLORS = ("background", "wall", "door", "pellet", "text", "text_accent", "wall_flash")
-_SOUNDS = (
+# Every sound a theme must provide, by the key the game plays it under.
+SOUND_KEYS: Final = (
     "munch_a",
     "munch_b",
     "energizer",
@@ -229,7 +230,7 @@ class ThemeManifest:
         attract = validator.attract(root.get("attract"), set(animations), font.charset)
         sounds = {
             key: validator.asset(value, f"sounds.{key}")
-            for key, value in validator.entries(root.get("sounds"), "sounds", _SOUNDS).items()
+            for key, value in validator.entries(root.get("sounds"), "sounds", SOUND_KEYS).items()
         }
         if validator.problems:
             raise ThemeError(validator.problems)

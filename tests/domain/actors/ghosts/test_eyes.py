@@ -15,7 +15,6 @@ from pacman.config.constants import (
 )
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.factory import create_ghosts
 from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.actors.ghosts.states import (
@@ -29,9 +28,9 @@ from pacman.domain.actors.ghosts.states import (
 )
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
 from pacman.domain.tile import TileType
+from tests.support.contexts import tick_context
 
 MAZE = Maze.classic()
 ENTRY = PixelPos(HOUSE_ENTRY_X, HOUSE_EXIT.y)  # eyes enter the house here: row 14 at x = 111
@@ -62,16 +61,13 @@ FAR_STARTS = [
 
 
 def make_ctx(mode: GhostMode = GhostMode.CHASE) -> TickContext:
-    return TickContext(
-        maze=MAZE,
-        level=level_spec(1),
-        global_mode=mode,
+    return tick_context(
+        MAZE,
+        mode=mode,
         fright_active=True,
         player_tile=TilePos(13, 26),
-        player_direction=Direction.LEFT,
         chaser_tile=HOUSE_EXIT.tile,
         pellets_remaining=200,
-        rng=GameRng(1),
     )
 
 

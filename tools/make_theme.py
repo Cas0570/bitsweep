@@ -53,7 +53,7 @@ from pacman.config.constants import (
     TILE_SIZE,
 )
 from pacman.core.geometry import TilePos
-from pacman.resources.manifest import ThemeError, ThemeManifest
+from pacman.resources.manifest import SOUND_KEYS, ThemeError, ThemeManifest
 
 type Json = dict[str, Any]
 type Pixel = tuple[int, int]
@@ -66,23 +66,6 @@ SPRITES = "sprites.png"
 FONT = "font.png"
 MAZE = "maze.png"
 AUDIO_SUFFIXES = (".wav", ".mp3", ".ogg", ".flac")
-SOUND_KEYS = (
-    "munch_a",
-    "munch_b",
-    "energizer",
-    "fright_loop",
-    "eyes_loop",
-    "siren_1",
-    "siren_2",
-    "siren_3",
-    "siren_4",
-    "siren_5",
-    "ghost_eaten",
-    "bonus_eaten",
-    "extra_life",
-    "death",
-    "game_start",
-)
 NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 BLOCK_REFERENCE = re.compile(r"@font\.block\.(\d+)")
 

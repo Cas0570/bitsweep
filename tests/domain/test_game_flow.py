@@ -19,7 +19,6 @@ from pacman.config.constants import (
     STARTING_LIVES,
 )
 from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
 from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.chaser import ChaserGhost
@@ -41,20 +40,10 @@ from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
 from tests.support.intents import NO_INTENT
+from tests.support.mazes import ENERGIZER_ROUTE, ONE_DOT_ROW, corridor_maze, ghost_poses
 
 _TICK_LIMIT = 20_000
 _SEED = 5
-# One dot left of the player's start tile (13, 26).
-_WALLS = "#" * 28
-_ONE_DOT_ROW = "#" + " " * 11 + "." + "  " + " " * 12 + "#"
-# From the start tile to the bottom-left energizer at (1, 26) of the classic maze.
-_ENERGIZER_ROUTE = (
-    (Direction.LEFT, TilePos(6, 26)),
-    (Direction.DOWN, TilePos(6, 29)),
-    (Direction.LEFT, TilePos(3, 29)),
-    (Direction.UP, TilePos(3, 26)),
-    (Direction.LEFT, TilePos(1, 26)),
-)
 _GHOST_STARTS = {
     GhostId.CHASER: HOUSE_EXIT,
     GhostId.AMBUSHER: HOUSE_SLOT_CENTER,
@@ -90,11 +79,7 @@ def _run_until(
 
 
 def _one_dot_flow() -> GameFlow:
-    return GameFlow(Maze.from_rows((_WALLS, _ONE_DOT_ROW, _WALLS), row_offset=25))
-
-
-def _ghost_poses(flow: GameFlow) -> dict[GhostId, PixelPos]:
-    return {ghost_id: ghost.position for ghost_id, ghost in flow.world.ghosts.items()}
+    return GameFlow(corridor_maze(ONE_DOT_ROW))
 
 
 def _chaser(flow: GameFlow) -> ChaserGhost:
@@ -129,12 +114,12 @@ def test_actors_appear_for_the_second_half_of_the_new_game_ready() -> None:
 def test_nothing_moves_during_ready() -> None:
     # Actors stay at their start positions; input is not read.
     flow = GameFlow(Maze.classic())
-    before = (flow.world.player.position, _ghost_poses(flow))
+    before = (flow.world.player.position, ghost_poses(flow.world))
 
     for _ in range(READY_NEW_GAME_TICKS - 1):
         flow.tick(Intent(direction=Direction.RIGHT))
 
-    assert (flow.world.player.position, _ghost_poses(flow)) == before
+    assert (flow.world.player.position, ghost_poses(flow.world)) == before
 
 
 # ---------------------------------------------------------------- new life
@@ -159,7 +144,7 @@ def test_death_runs_dying_then_the_short_ready_then_playing() -> None:
 def test_dying_freezes_with_ghosts_visible_then_hides_them() -> None:
     flow = GameFlow(Maze.classic())
     _run_until(flow, GamePhaseKind.DYING)
-    frozen = (flow.world.player.position, _ghost_poses(flow))
+    frozen = (flow.world.player.position, ghost_poses(flow.world))
 
     looks = []
     for _ in range(DEATH_FREEZE_TICKS + 1):
@@ -169,7 +154,7 @@ def test_dying_freezes_with_ghosts_visible_then_hides_them() -> None:
     assert looks[0] == (True, False)
     assert looks[DEATH_FREEZE_TICKS - 1] == (True, False)
     assert looks[DEATH_FREEZE_TICKS] == (False, True)
-    assert (flow.world.player.position, _ghost_poses(flow)) == frozen
+    assert (flow.world.player.position, ghost_poses(flow.world)) == frozen
 
 
 def test_a_new_life_applies_every_reset() -> None:
@@ -186,7 +171,7 @@ def test_a_new_life_applies_every_reset() -> None:
 
     assert world.pellets.remaining == remaining_at_death
     assert (world.player.position, world.player.direction) == (PLAYER_START, Direction.LEFT)
-    assert _ghost_poses(flow) == _GHOST_STARTS
+    assert ghost_poses(flow.world) == _GHOST_STARTS
     assert [ghost.is_waiting for ghost in world.ghosts.values()] == [False, True, True, True]
     assert _chaser(flow).elroy_suspended
     assert (world.mode, world.fright.is_active, world.bonus.is_active) == (
@@ -279,16 +264,16 @@ def test_a_new_level_applies_every_reset() -> None:
     # ends an Elroy suspension, restarts the mode schedule, ends any fright, removes the
     # bonus item and re-seeds the RNG.
     rng = GameRng(_SEED)
-    flow = GameFlow(Maze.from_rows((_WALLS, _ONE_DOT_ROW, _WALLS), row_offset=25), rng=rng)
+    flow = GameFlow(corridor_maze(ONE_DOT_ROW), rng=rng)
     flow.world.suspend_elroy()
 
     _run_until(flow, GamePhaseKind.LEVEL_CLEAR)
     _run_until(flow, GamePhaseKind.READY)
     world = flow.world
 
-    assert (world.pellets.remaining, world.score) == (1, DOT_POINTS)
+    assert (world.pellets.remaining, world.scores.score) == (1, DOT_POINTS)
     assert (world.player.position, world.player.direction) == (PLAYER_START, Direction.LEFT)
-    assert _ghost_poses(flow) == _GHOST_STARTS
+    assert ghost_poses(flow.world) == _GHOST_STARTS
     assert not _chaser(flow).elroy_suspended
     assert (world.mode, world.fright.is_active, world.bonus.is_active) == (
         GhostMode.SCATTER,
@@ -317,13 +302,17 @@ def test_eating_a_ghost_freezes_everything_and_hides_the_player() -> None:
     # GHOST_EATEN lasts 60 ticks, then PLAYING resumes.
     flow = GameFlow(Maze.classic())
     _run_until(flow, GamePhaseKind.PLAYING)
-    for direction, tile in _ENERGIZER_ROUTE:
+    for direction, tile in ENERGIZER_ROUTE:
         for _ in range(_TICK_LIMIT):
             if flow.world.player.tile == tile:
                 break
             flow.tick(Intent(direction=direction))
     _run_until(flow, GamePhaseKind.GHOST_EATEN)
-    frozen = (flow.world.player.position, _ghost_poses(flow), flow.world.fright.remaining_ticks)
+    frozen = (
+        flow.world.player.position,
+        ghost_poses(flow.world),
+        flow.world.fright.remaining_ticks,
+    )
     eaten = flow.phase.eaten_ghosts
     shown_in_freeze = (flow.phase.player_visible, flow.phase.ghosts_visible)
 
@@ -334,9 +323,11 @@ def test_eating_a_ghost_freezes_everything_and_hides_the_player() -> None:
     assert (flow.phase.player_visible, flow.phase.ghosts_visible) == (True, True)
     assert freeze_ticks == GHOST_EATEN_FREEZE_TICKS
     assert _kind(flow) is GamePhaseKind.PLAYING
-    assert (flow.world.player.position, _ghost_poses(flow), flow.world.fright.remaining_ticks) == (
-        frozen
-    )
+    assert (
+        flow.world.player.position,
+        ghost_poses(flow.world),
+        flow.world.fright.remaining_ticks,
+    ) == (frozen)
 
 
 # --------------------------------------------------------------- game over
@@ -361,7 +352,7 @@ def test_losing_the_last_life_ends_the_game() -> None:
         flow.tick(NO_INTENT)
         over_ticks += 1
 
-    assert events == [GameOver(flow.world.score)]
+    assert events == [GameOver(flow.world.scores.score)]
     assert flow.world.scores.lives == 0
     assert shown == (False, False)
     assert over_ticks == GAME_OVER_TICKS

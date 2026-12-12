@@ -1,4 +1,4 @@
-"""Test doubles shared by the ghost tests."""
+"""Test doubles shared by the tests."""
 
 from typing import override
 

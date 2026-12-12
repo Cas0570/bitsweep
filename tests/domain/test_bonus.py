@@ -7,6 +7,7 @@ from pacman.config.constants import (
     BONUS_MIN_LIFETIME_TICKS,
     BONUS_POINTS_DISPLAY_TICKS,
     BONUS_POSITION,
+    BONUS_SPAWN_PELLETS,
     BONUS_TILE,
     RNG_SEED,
 )
@@ -18,8 +19,6 @@ from pacman.domain.events import BonusEaten, BonusExpired, BonusSpawned, DomainE
 from pacman.domain.levels import level_spec
 
 _ELSEWHERE = TilePos(1, 1)
-_FIRST_SPAWN = 70  # pellets eaten this level
-_SECOND_SPAWN = 170
 
 
 def _lifetime(seed: int) -> int:
@@ -29,7 +28,7 @@ def _lifetime(seed: int) -> int:
 
 def _spawned(level: int = 1, seed: int = RNG_SEED) -> BonusItem:
     bonus = BonusItem(level)
-    bonus.on_pellets_eaten(_FIRST_SPAWN, GameRng(seed))
+    bonus.on_pellets_eaten(BONUS_SPAWN_PELLETS[0], GameRng(seed))
     return bonus
 
 
@@ -50,7 +49,7 @@ def test_a_new_level_has_no_bonus() -> None:
     assert bonus.tick(BONUS_TILE) is None
 
 
-@pytest.mark.parametrize("eaten", [_FIRST_SPAWN, _SECOND_SPAWN])
+@pytest.mark.parametrize("eaten", [70, 170])
 def test_spawns_at_70_and_170_pellets_eaten(eaten: int) -> None:
     # At pixel (111, 164) when the pellets eaten this level reach 70 and 170.
     bonus = BonusItem(1)
@@ -73,7 +72,7 @@ def test_each_threshold_spawns_once_per_level() -> None:
     bonus = _spawned()
     bonus.remove()
 
-    assert bonus.on_pellets_eaten(_FIRST_SPAWN, GameRng(RNG_SEED)) is None
+    assert bonus.on_pellets_eaten(BONUS_SPAWN_PELLETS[0], GameRng(RNG_SEED)) is None
 
 
 @pytest.mark.parametrize("seed", [RNG_SEED, 1, 2, 3])
@@ -153,7 +152,7 @@ def test_second_spawn_still_comes_after_a_removal() -> None:
     bonus = _spawned()
     bonus.remove()
 
-    event = bonus.on_pellets_eaten(_SECOND_SPAWN, GameRng(RNG_SEED))
+    event = bonus.on_pellets_eaten(BONUS_SPAWN_PELLETS[1], GameRng(RNG_SEED))
 
     assert event == BonusSpawned(BonusKind.CHERRY, BONUS_POSITION)
 
@@ -163,7 +162,7 @@ def test_reset_starts_a_new_level_with_its_item() -> None:
     bonus = _spawned()
 
     bonus.reset(13)
-    event = bonus.on_pellets_eaten(_FIRST_SPAWN, GameRng(RNG_SEED))
+    event = bonus.on_pellets_eaten(BONUS_SPAWN_PELLETS[0], GameRng(RNG_SEED))
 
     assert event == BonusSpawned(BonusKind.KEY, BONUS_POSITION)
     assert bonus.points == 5000

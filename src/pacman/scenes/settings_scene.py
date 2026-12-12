@@ -19,6 +19,7 @@ from pacman.config.settings import (
     MIN_STARTING_LIVES,
     Settings,
 )
+from pacman.controls.keyboard import RESERVED_KEYS
 from pacman.rendering.animation import Animation
 from pacman.rendering.sprite_sheet import SpriteSheet
 from pacman.rendering.text import BitmapFont
@@ -50,8 +51,6 @@ SLIDER_SPACING: Final = TILE_SIZE
 _DOT_SIZE: Final = 2  # px, the size of a maze dot
 _DISC_RADIUS: Final = TILE_SIZE // 2  # px, an 8 x 8 disc like an energizer
 _PERCENT: Final = 100
-# Keys the game itself uses (quit/cancel, debug overlay, invincibility, fullscreen).
-RESERVED_KEYS: Final = frozenset((pygame.K_ESCAPE, pygame.K_F1, pygame.K_F2, pygame.K_F11))
 
 
 def slider_mark(volume: float) -> int:

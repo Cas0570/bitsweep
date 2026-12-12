@@ -13,14 +13,12 @@ from pacman.domain.enums import BonusKind
 from pacman.domain.events import BonusEaten, BonusSpawned, DomainEvent, PelletEaten
 from pacman.domain.maze import Maze
 from pacman.domain.world import World
+from tests.support.mazes import DOT_ROW, WALL_ROW
 
 # Rows 20-26 open and full of dots; the player starts on (13, 26).
-_WALLS = "#" * 28
 _DOTS = "#" + "." * 26 + "#"
-_START_ROW = "#" + "." * 12 + "  " + "." * 12 + "#"
-_ROWS = (_WALLS, *([_DOTS] * 6), _START_ROW, _WALLS)
+_ROWS = (WALL_ROW, *([_DOTS] * 6), DOT_ROW, WALL_ROW)
 _ROW_OFFSET = 19
-_FIRST_SPAWN = 70  # pellets eaten this level
 _TICK_LIMIT = 5_000
 
 
@@ -71,7 +69,7 @@ def test_bonus_spawns_on_the_seventieth_pellet() -> None:
     events = _follow(world, _SNAKE, BonusSpawned)
 
     eaten = [event for event in events if isinstance(event, PelletEaten)]
-    assert len(eaten) == _FIRST_SPAWN
+    assert len(eaten) == 70
     assert events[-1] == BonusSpawned(BonusKind.CHERRY, BONUS_POSITION)
     lifetime = world.bonus.remaining_ticks
     lifetime_range = range(
@@ -84,13 +82,13 @@ def test_eating_the_bonus_scores_its_points() -> None:
     # Eaten on tile (13, 20), cherry 100 on level 1.
     world = _world()
     _follow(world, _SNAKE, BonusSpawned)
-    score_before = world.score
+    score_before = world.scores.score
 
     events = _follow(world, [TilePos(13, world.player.tile.row), BONUS_TILE], BonusEaten)
 
     dots = sum(event.awarded_points for event in events if isinstance(event, PelletEaten))
     assert events[-1] == BonusEaten(BonusKind.CHERRY, 100, BONUS_POSITION)
-    assert world.score == score_before + dots + 100
+    assert world.scores.score == score_before + dots + 100
     assert dots % DOT_POINTS == 0
     assert (world.bonus.is_active, world.bonus.shown_points) == (False, 100)
 

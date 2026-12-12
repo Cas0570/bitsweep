@@ -28,6 +28,7 @@ from pacman.scenes.settings_scene import (
     slider_volume,
     slider_volume_at,
 )
+from tests.support.pygame_events import key_down
 
 _THEME = ThemeLoader.load(DEFAULT_THEME_NAME)
 
@@ -66,10 +67,6 @@ class _Preview:
         self.calls.append(("stop_all", None))
 
 
-def _key(key: int) -> pygame.event.Event:
-    return pygame.event.Event(pygame.KEYDOWN, key=key)
-
-
 def _scene(
     settings: Settings | None = None, theme: Theme = _THEME, preview: _Preview | None = None
 ) -> tuple[SettingsScene, _Recorder]:
@@ -93,7 +90,7 @@ def _rebinding(scene: SettingsScene) -> str | None:
 def _select(scene: SettingsScene, label: str) -> None:
     labels = [entry.label for entry in scene.entries]
     for _ in range(labels.index(label)):
-        scene.handle_event(_key(pygame.K_DOWN))
+        scene.handle_event(key_down(pygame.K_DOWN))
 
 
 def test_slider_maths_round_trips_and_clamps() -> None:
@@ -131,16 +128,16 @@ def test_every_setting_has_a_line() -> None:
 def test_volume_keys_step_and_preview_the_sound() -> None:
     preview = _Preview()
     scene, recorder = _scene(Settings(volume=0.5), preview=preview)
-    scene.handle_event(_key(pygame.K_LEFT))
-    scene.handle_event(_key(pygame.K_LEFT))
-    scene.handle_event(_key(pygame.K_RIGHT))
+    scene.handle_event(key_down(pygame.K_LEFT))
+    scene.handle_event(key_down(pygame.K_LEFT))
+    scene.handle_event(key_down(pygame.K_RIGHT))
     assert [change.volume for change in recorder.changes] == [0.4, 0.3, 0.4]
     assert preview.calls[:2] == [("volume", 0.4), ("play", "munch_a")]
 
 
 def test_volume_stops_at_the_ends() -> None:
     scene, recorder = _scene(Settings(volume=1.0))
-    scene.handle_event(_key(pygame.K_RIGHT))
+    scene.handle_event(key_down(pygame.K_RIGHT))
     assert not recorder.changes
 
 
@@ -161,10 +158,10 @@ def test_lives_selector_runs_from_one_to_five() -> None:
     scene, recorder = _scene()
     _select(scene, "LIVES")
     for _ in range(5):
-        scene.handle_event(_key(pygame.K_RIGHT))
+        scene.handle_event(key_down(pygame.K_RIGHT))
     assert scene.settings.starting_lives == 5
     for _ in range(7):
-        scene.handle_event(_key(pygame.K_LEFT))
+        scene.handle_event(key_down(pygame.K_LEFT))
     assert scene.settings.starting_lives == 1
     assert [change.starting_lives for change in recorder.changes] == [4, 5, 4, 3, 2, 1]
 
@@ -181,24 +178,24 @@ def test_choosers_for_scale_fullscreen_and_theme() -> None:
     scene, _ = _scene()
     _select(scene, "SCALE")
     for _ in range(MAX_SCALE + 1):
-        scene.handle_event(_key(pygame.K_RIGHT))
+        scene.handle_event(key_down(pygame.K_RIGHT))
     assert scene.settings.scale == MAX_SCALE
-    scene.handle_event(_key(pygame.K_DOWN))
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_DOWN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     on = scene.settings
-    scene.handle_event(_key(pygame.K_RIGHT))
+    scene.handle_event(key_down(pygame.K_RIGHT))
     assert (on.fullscreen, scene.settings.fullscreen) == (True, False)
-    scene.handle_event(_key(pygame.K_DOWN))
-    scene.handle_event(_key(pygame.K_LEFT))
+    scene.handle_event(key_down(pygame.K_DOWN))
+    scene.handle_event(key_down(pygame.K_LEFT))
     assert scene.settings.theme == "mytheme"  # the default "original" steps to the other one
 
 
 def test_rebinding_sets_the_first_key_and_keeps_the_others() -> None:
     scene, recorder = _scene()
     _select(scene, "KEY UP")
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert _rebinding(scene) == "up"
-    scene.handle_event(_key(pygame.K_i))
+    scene.handle_event(key_down(pygame.K_i))
     assert _rebinding(scene) is None
     assert recorder.changes[-1].key_bindings["up"] == ("i", "w")
 
@@ -206,33 +203,33 @@ def test_rebinding_sets_the_first_key_and_keeps_the_others() -> None:
 def test_rebinding_refuses_a_key_of_another_action() -> None:
     scene, recorder = _scene()
     _select(scene, "KEY UP")
-    scene.handle_event(_key(pygame.K_RETURN))
-    scene.handle_event(_key(pygame.K_a))  # bound to left
+    scene.handle_event(key_down(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_a))  # bound to left
     assert _rebinding(scene) == "up"
     assert scene.message == KEY_IN_USE_TEXT.format(action="LEFT")
     assert not recorder.changes
-    scene.handle_event(_key(pygame.K_F1))
+    scene.handle_event(key_down(pygame.K_F1))
     assert scene.message == KEY_RESERVED_TEXT
-    scene.handle_event(_key(pygame.K_ESCAPE))  # cancels, does not leave
+    scene.handle_event(key_down(pygame.K_ESCAPE))  # cancels, does not leave
     assert (_rebinding(scene), recorder.backs, len(recorder.changes)) == (None, 0, 0)
 
 
 def test_rebinding_to_an_own_alternate_key_is_allowed() -> None:
     scene, recorder = _scene()
     _select(scene, "KEY UP")
-    scene.handle_event(_key(pygame.K_RETURN))
-    scene.handle_event(_key(pygame.K_w))
+    scene.handle_event(key_down(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_w))
     assert recorder.changes[-1].key_bindings["up"] == ("w",)
 
 
 def test_reset_restores_defaults_and_back_leaves() -> None:
     scene, recorder = _scene(Settings(volume=0.2, starting_lives=5, scale=1))
     _select(scene, "RESET DEFAULTS")
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert recorder.changes == [Settings()]
-    scene.handle_event(_key(pygame.K_DOWN))
-    scene.handle_event(_key(pygame.K_SPACE))
-    scene.handle_event(_key(pygame.K_ESCAPE))
+    scene.handle_event(key_down(pygame.K_DOWN))
+    scene.handle_event(key_down(pygame.K_SPACE))
+    scene.handle_event(key_down(pygame.K_ESCAPE))
     assert recorder.backs == 2
 
 
@@ -261,9 +258,9 @@ def test_draws_with_every_available_theme(name: str) -> None:
     row_y = 5 * TILE_SIZE + TILE_SIZE // 2
     assert surface.get_at((slider_mark_x(0), row_y))[:3] == pellet  # a lit mark
     assert surface.get_at((slider_mark_x(9), row_y))[:3] == theme.colors["wall"]  # dim mark
-    scene.handle_event(_key(pygame.K_DOWN))
+    scene.handle_event(key_down(pygame.K_DOWN))
     _select(scene, "KEY UP")
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     scene.draw(surface)
 
 
@@ -323,7 +320,7 @@ def test_app_refuses_a_theme_that_cannot_load_and_escape_returns(tmp_path: Path)
     assert app.settings.theme == DEFAULT_THEME_NAME
     assert scene.settings.theme == DEFAULT_THEME_NAME
     assert not path.exists()  # nothing changed, nothing saved
-    scene.handle_event(_key(pygame.K_ESCAPE))
+    scene.handle_event(key_down(pygame.K_ESCAPE))
     assert isinstance(app._scenes.active_scene, MenuScene)
 
 

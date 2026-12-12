@@ -1,3 +1,5 @@
+from functools import partial
+
 import pygame
 import pytest
 
@@ -16,16 +18,14 @@ from pacman.scenes.menu_scene import (
 from pacman.scenes.replay_list_scene import ReplayListScene
 from pacman.scenes.settings_scene import SettingsScene
 from pacman.scenes.title_scene import TitleScene
-
-
-def _key(key: int) -> pygame.event.Event:
-    return pygame.event.Event(pygame.KEYDOWN, key=key)
+from tests.support.app_state import app_theme
+from tests.support.pygame_events import key_down
 
 
 def _scene(pressed: list[str]) -> MenuScene:
     theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     labels = (BUTTON_START, BUTTON_SETTINGS, BUTTON_REPLAY, BUTTON_LEAVE)
-    return MenuScene(theme, [Button(x, lambda x=x: pressed.append(x)) for x in labels])  # type: ignore[misc]
+    return MenuScene(theme, [Button(x, partial(pressed.append, x)) for x in labels])
 
 
 def test_a_menu_without_buttons_is_refused() -> None:
@@ -36,13 +36,13 @@ def test_a_menu_without_buttons_is_refused() -> None:
 def test_up_down_wrap_and_enter_presses() -> None:
     pressed: list[str] = []
     scene = _scene(pressed)
-    scene.handle_event(_key(pygame.K_UP))
+    scene.handle_event(key_down(pygame.K_UP))
     assert scene.selected == 3
-    scene.handle_event(_key(pygame.K_DOWN))
-    scene.handle_event(_key(pygame.K_DOWN))
+    scene.handle_event(key_down(pygame.K_DOWN))
+    scene.handle_event(key_down(pygame.K_DOWN))
     assert scene.selected == 1
-    scene.handle_event(_key(pygame.K_RETURN))
-    scene.handle_event(_key(pygame.K_SPACE))
+    scene.handle_event(key_down(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_SPACE))
     assert pressed == [BUTTON_SETTINGS, BUTTON_SETTINGS]
 
 
@@ -63,7 +63,7 @@ def test_mouse_hover_selects_and_click_presses() -> None:
 def test_escape_does_nothing_on_the_menu() -> None:
     pressed: list[str] = []
     scene = _scene(pressed)
-    scene.handle_event(_key(pygame.K_ESCAPE))
+    scene.handle_event(key_down(pygame.K_ESCAPE))
     assert not pressed
     assert scene.selected == 0
 
@@ -83,22 +83,22 @@ def test_settings_and_replay_open_their_screens_and_escape_returns() -> None:
     app = App()
     scenes = app._scenes
     for index, kind in ((1, SettingsScene), (2, ReplayListScene)):
-        scenes.switch(app._menu_scene(app._theme))  # type: ignore[arg-type]
+        scenes.switch(app._menu_scene(app_theme(app)))
         for _ in range(index):
-            scenes.handle_event(_key(pygame.K_DOWN))
-        scenes.handle_event(_key(pygame.K_RETURN))
+            scenes.handle_event(key_down(pygame.K_DOWN))
+        scenes.handle_event(key_down(pygame.K_RETURN))
         assert isinstance(scenes.active_scene, kind)
         scenes.active_scene.draw(VirtualScreen().surface)
-        scenes.handle_event(_key(pygame.K_ESCAPE))
+        scenes.handle_event(key_down(pygame.K_ESCAPE))
         assert isinstance(scenes.active_scene, MenuScene)
 
 
 def test_leave_game_requests_quit_and_title_escape_goes_to_menu() -> None:
     app = App()
     scenes = app._scenes
-    scenes.handle_event(_key(pygame.K_UP))
-    scenes.handle_event(_key(pygame.K_RETURN))
+    scenes.handle_event(key_down(pygame.K_UP))
+    scenes.handle_event(key_down(pygame.K_RETURN))
     assert app._quit_requested
-    scenes.handle_event(_key(pygame.K_DOWN))
-    scenes.switch(app._title_scene(app._theme))  # type: ignore[arg-type]
+    scenes.handle_event(key_down(pygame.K_DOWN))
+    scenes.switch(app._title_scene(app_theme(app)))
     assert isinstance(scenes.active_scene, TitleScene)

@@ -264,7 +264,7 @@ class Dying(GamePhase):
     @override
     def _finish(self, world: World, events: list[DomainEvent]) -> GamePhase:
         if world.scores.lose_life() == 0:
-            events.append(GameOverEvent(world.score))
+            events.append(GameOverEvent(world.scores.score))
             return GameOver()
         world.restart_life()
         return Ready.new_round()

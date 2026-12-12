@@ -44,10 +44,8 @@ from pacman.scenes.title_scene import (
     attract_space_count,
 )
 from tests.audio.test_sound_manager import FakePlayer
-
-
-def _key(key: int) -> pygame.event.Event:
-    return pygame.event.Event(pygame.KEYDOWN, key=key)
+from tests.support.app_state import app_theme
+from tests.support.pygame_events import key_down
 
 
 def test_enter_starts_a_game_and_other_keys_do_not() -> None:
@@ -55,9 +53,9 @@ def test_enter_starts_a_game_and_other_keys_do_not() -> None:
     scene = TitleScene(
         ThemeLoader.load(DEFAULT_THEME_NAME), ScoreKeeper(), lambda: started.append(True)
     )
-    scene.handle_event(_key(pygame.K_SPACE))
+    scene.handle_event(key_down(pygame.K_SPACE))
     assert not started
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert started
 
 
@@ -74,33 +72,33 @@ def test_app_starts_on_menu_and_start_leads_to_title_then_game() -> None:
     app = App()
     scenes = app._scenes
     assert isinstance(scenes.active_scene, MenuScene)
-    scenes.handle_event(_key(pygame.K_RETURN))  # Start is selected first
+    scenes.handle_event(key_down(pygame.K_RETURN))  # Start is selected first
     assert isinstance(scenes.active_scene, TitleScene)
-    scenes.handle_event(_key(pygame.K_RETURN))
+    scenes.handle_event(key_down(pygame.K_RETURN))
     assert isinstance(scenes.active_scene, PlayScene)
 
 
 def test_app_title_enter_plays() -> None:
     app = App()
-    app._show_title(app._theme)  # type: ignore[arg-type]
+    app._show_title(app_theme(app))
     title = app._scenes.active_scene
     assert isinstance(title, TitleScene)
-    app._scenes.handle_event(_key(pygame.K_RETURN))
+    app._scenes.handle_event(key_down(pygame.K_RETURN))
     assert isinstance(app._scenes.active_scene, PlayScene)
 
 
 def test_escape_flow_game_to_title_to_menu_then_nothing() -> None:
     app = App()
     scenes = app._scenes
-    scenes.handle_event(_key(pygame.K_RETURN))  # menu -> title
-    scenes.handle_event(_key(pygame.K_RETURN))  # title -> game
+    scenes.handle_event(key_down(pygame.K_RETURN))  # menu -> title
+    scenes.handle_event(key_down(pygame.K_RETURN))  # title -> game
     assert isinstance(scenes.active_scene, PlayScene)
-    scenes.handle_event(_key(pygame.K_ESCAPE))
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
     scenes.update()
     assert isinstance(scenes.active_scene, TitleScene)
-    scenes.handle_event(_key(pygame.K_ESCAPE))
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
     assert isinstance(scenes.active_scene, MenuScene)
-    scenes.handle_event(_key(pygame.K_ESCAPE))
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
     assert isinstance(scenes.active_scene, MenuScene)
     assert not app._quit_requested
 
@@ -130,7 +128,7 @@ def test_p_pauses_and_resumes_everything() -> None:
     )
     for _ in range(READY_NEW_GAME_TICKS + 5):
         scene.update()
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert scene.is_paused
     snapshot = (scene.world.player.position, scene.flow.phase)
@@ -140,7 +138,7 @@ def test_p_pauses_and_resumes_everything() -> None:
 
     surface = VirtualScreen().surface
     scene.draw(surface)
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert not scene.is_paused
 
@@ -150,7 +148,7 @@ def test_p_is_ignored_during_ready() -> None:
         ThemeLoader.load(DEFAULT_THEME_NAME), player=FakePlayer(), on_exit=lambda: None
     )
     scene.update()
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert not scene.is_paused
 
@@ -161,7 +159,7 @@ def test_pause_stops_the_loop_sound() -> None:
     for _ in range(READY_NEW_GAME_TICKS + 2):
         scene.update()
     player.calls.clear()
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert ("stop", "") in player.calls
     assert not player.loops()
@@ -259,7 +257,7 @@ def test_enter_starts_the_game_at_every_stage_including_both_chases() -> None:
 
             scene = TitleScene(_attract_theme(), ScoreKeeper(), on_start)
             _to_stage(scene, stage)
-            scene.handle_event(_key(key))
+            scene.handle_event(key_down(key))
             assert calls[0] == 1, (stage, key)
 
 
@@ -268,7 +266,7 @@ def test_enter_works_at_once_without_an_introduction() -> None:
     plain = replace(theme, manifest=replace(theme.manifest, attract=None))
     started: list[bool] = []
     TitleScene(plain, ScoreKeeper(), lambda: started.append(True)).handle_event(
-        _key(pygame.K_RETURN)
+        key_down(pygame.K_RETURN)
     )
     assert started
 
@@ -563,7 +561,7 @@ def test_enter_starts_at_the_prompt() -> None:
     started: list[bool] = []
     scene = TitleScene(_attract_theme(), ScoreKeeper(), lambda: started.append(True))
     _to_stage(scene, TitleStage.PROMPT)
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert started
 
 

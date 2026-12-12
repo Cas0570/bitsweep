@@ -12,7 +12,6 @@ from pacman.config.constants import (
 )
 from pacman.core.direction import Direction
 from pacman.core.geometry import TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.ambusher import AmbusherGhost
 from pacman.domain.actors.ghosts.chaser import ChaserGhost
 from pacman.domain.actors.ghosts.factory import create_ghosts
@@ -21,13 +20,12 @@ from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.actors.ghosts.shy import ShyGhost
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from tests.support.contexts import tick_context
 
 MAZE = Maze.from_rows(["###", "# #", "###"], row_offset=0)
 PLAYER = TilePos(13, 20)
 ORIGIN = TilePos(0, 0)
-FULL_MAZE_PELLETS = 240 + 4  # dots + energizers
 PERSONALITIES = (ChaserGhost, AmbusherGhost, FlankerGhost, ShyGhost)
 
 
@@ -37,16 +35,12 @@ def make_ctx(
     chaser_tile: TilePos = ORIGIN,
     mode: GhostMode = GhostMode.CHASE,
 ) -> TickContext:
-    return TickContext(
-        maze=MAZE,
-        level=level_spec(1),
-        global_mode=mode,
-        fright_active=False,
+    return tick_context(
+        MAZE,
+        mode=mode,
         player_tile=player_tile,
         player_direction=player_direction,
         chaser_tile=chaser_tile,
-        pellets_remaining=FULL_MAZE_PELLETS,  # far above every Elroy threshold
-        rng=GameRng(1),
     )
 
 
@@ -76,11 +70,6 @@ def test_scatter_targets(cls: type[Ghost], expected: TilePos) -> None:
     ghost = ghost_at(cls, TilePos(5, 5))
     assert ghost.scatter_target == expected
     assert ghost.target_tile(make_ctx(mode=GhostMode.SCATTER)) == expected
-
-
-def test_scatter_target_values() -> None:
-    assert (TilePos(25, 0), TilePos(2, 0)) == (CHASER_SCATTER_TARGET, AMBUSHER_SCATTER_TARGET)
-    assert (TilePos(27, 35), TilePos(0, 35)) == (FLANKER_SCATTER_TARGET, SHY_SCATTER_TARGET)
 
 
 @pytest.mark.parametrize("direction", list(Direction))

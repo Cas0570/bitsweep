@@ -2,8 +2,6 @@
 
 import os
 import shutil
-from collections.abc import Callable
-from importlib.resources.abc import Traversable
 from pathlib import Path
 
 import pytest
@@ -12,8 +10,7 @@ from pacman.app import main
 from pacman.config import settings
 from pacman.config.settings import DEFAULT_THEME_NAME, Settings, save_settings
 from tests.conftest import SYNTHETIC_ROOT
-
-type _UseRoot = Callable[[Traversable | None], None]
+from tests.support.local_themes import UseRoot
 
 
 def _exit_code(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int | str | None, str]:
@@ -61,7 +58,7 @@ def test_screenshot_to_read_only_folder_is_a_clean_cli_error(
     assert "cannot write screenshot" in err
 
 
-def _themes_with_a_broken_one(root: Path, themes_root: _UseRoot) -> None:
+def _themes_with_a_broken_one(root: Path, themes_root: UseRoot) -> None:
     """Point the loader at the default theme and a ``broken`` folder with an unreadable manifest."""
     shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, root / DEFAULT_THEME_NAME)
     (root / "broken").mkdir()
@@ -73,7 +70,7 @@ def _themes_with_a_broken_one(root: Path, themes_root: _UseRoot) -> None:
 def test_broken_saved_theme_falls_back_to_the_default(
     saved_theme: str,
     tmp_path: Path,
-    themes_root: _UseRoot,
+    themes_root: UseRoot,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     _themes_with_a_broken_one(tmp_path / "themes", themes_root)
@@ -89,7 +86,7 @@ def test_broken_saved_theme_falls_back_to_the_default(
 def test_broken_theme_on_the_command_line_is_still_an_error(
     cli_theme: str,
     tmp_path: Path,
-    themes_root: _UseRoot,
+    themes_root: UseRoot,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _themes_with_a_broken_one(tmp_path / "themes", themes_root)

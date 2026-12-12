@@ -32,9 +32,9 @@ from pacman.domain.actors.ghosts.states import (
 )
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
-from tests.domain.actors.ghosts.fakes import FixedRng
+from tests.support.contexts import tick_context
+from tests.support.fakes import FixedRng
 
 MAZE = Maze.classic()
 MAX_TICKS = 2000
@@ -43,16 +43,12 @@ OPEN_TILE = TilePos(6, 5)  # a corridor tile away from the tunnel
 
 
 def make_ctx(level: int = 1, mode: GhostMode = GhostMode.SCATTER) -> TickContext:
-    return TickContext(
-        maze=MAZE,
-        level=level_spec(level),
-        global_mode=mode,
-        fright_active=False,
+    return tick_context(
+        MAZE,
+        level=level,
+        mode=mode,
         player_tile=TilePos(13, 26),
-        player_direction=Direction.LEFT,
         chaser_tile=HOUSE_EXIT.tile,
-        pellets_remaining=244,
-        rng=GameRng(1),
     )
 
 

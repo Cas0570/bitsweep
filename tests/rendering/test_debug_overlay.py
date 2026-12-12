@@ -1,24 +1,19 @@
 import pygame
 
-from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, TILE_SIZE
+from pacman.config.constants import SCREEN_HEIGHT, TILE_SIZE
 from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.domain.maze import Maze
 from pacman.domain.world import World
 from pacman.rendering.debug_overlay import DebugOverlay
 from pacman.resources.theme import ThemeLoader
-
-
-def _drawn(overlay: DebugOverlay) -> pygame.Surface:
-    surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-    overlay.draw(surface)
-    return surface
+from tests.support.drawing import drawn
 
 
 def test_overlay_starts_hidden_and_draws_nothing() -> None:
     overlay = DebugOverlay(World(Maze.classic()), ThemeLoader.load(DEFAULT_THEME_NAME))
 
     assert not overlay.visible
-    assert _drawn(overlay).get_bounding_rect().width == 0
+    assert drawn(overlay).get_bounding_rect().width == 0
 
 
 def test_toggle_shows_the_grid_targets_and_mode() -> None:
@@ -26,7 +21,7 @@ def test_toggle_shows_the_grid_targets_and_mode() -> None:
     overlay = DebugOverlay(world, ThemeLoader.load(DEFAULT_THEME_NAME))
 
     overlay.toggle()
-    surface = _drawn(overlay)
+    surface = drawn(overlay)
 
     assert overlay.visible
     # A cross on every ghost's target tile: both diagonal corners are painted opaque.
@@ -46,10 +41,10 @@ def test_invincible_label_shows_next_to_the_mode_only_while_on() -> None:
     overlay = DebugOverlay(world, ThemeLoader.load(DEFAULT_THEME_NAME))
     overlay.toggle()
 
-    plain = pygame.image.tobytes(_drawn(overlay), "RGBA")
+    plain = pygame.image.tobytes(drawn(overlay), "RGBA")
     world.invincible = True
-    labelled = pygame.image.tobytes(_drawn(overlay), "RGBA")
+    labelled = pygame.image.tobytes(drawn(overlay), "RGBA")
     world.invincible = False
-    again = pygame.image.tobytes(_drawn(overlay), "RGBA")
+    again = pygame.image.tobytes(drawn(overlay), "RGBA")
 
     assert (plain != labelled, plain == again) == (True, True)

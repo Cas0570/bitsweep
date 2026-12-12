@@ -7,7 +7,6 @@ import pytest
 from pacman.config.constants import CHASER_SCATTER_TARGET, HOUSE_EXIT, TUNNEL_ROW
 from pacman.core.direction import Direction
 from pacman.core.geometry import TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.ambusher import AmbusherGhost
 from pacman.domain.actors.ghosts.chaser import ChaserGhost
 from pacman.domain.actors.ghosts.flanker import FlankerGhost
@@ -16,8 +15,8 @@ from pacman.domain.actors.ghosts.shy import ShyGhost
 from pacman.domain.actors.ghosts.states import Frightened
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from tests.support.contexts import tick_context
 
 MAZE = Maze.classic()
 PLAYER = TilePos(13, 26)
@@ -26,16 +25,13 @@ TUNNEL_TILE = TilePos(2, TUNNEL_ROW)
 
 
 def make_ctx(level: int, pellets: int, mode: GhostMode = GhostMode.CHASE) -> TickContext:
-    return TickContext(
-        maze=MAZE,
-        level=level_spec(level),
-        global_mode=mode,
-        fright_active=False,
+    return tick_context(
+        MAZE,
+        level=level,
+        mode=mode,
         player_tile=PLAYER,
-        player_direction=Direction.LEFT,
         chaser_tile=HOUSE_EXIT.tile,
         pellets_remaining=pellets,
-        rng=GameRng(1),
     )
 
 

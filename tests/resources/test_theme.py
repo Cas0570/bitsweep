@@ -1,8 +1,6 @@
 import json
 import shutil
 import wave
-from collections.abc import Callable
-from importlib.resources.abc import Traversable
 from pathlib import Path
 from zipfile import Path as ZipPath
 from zipfile import ZipFile
@@ -25,6 +23,7 @@ from pacman.resources.manifest import (
 )
 from pacman.resources.theme import NO_THEME_MESSAGE, ThemeLoader, ThemeNotFoundError
 from tests.conftest import SYNTHETIC_ROOT
+from tests.support.local_themes import UseRoot
 
 # Animation keys every theme manifest must provide.
 _DIRECTIONS = tuple(direction.name.lower() for direction in Direction)
@@ -151,11 +150,8 @@ def test_manifest_rejects_a_font_without_room_for_its_charset(theme_folder: Path
         ThemeManifest.from_dict(data, theme_folder)
 
 
-type _UseRoot = Callable[[Traversable | None], None]
-
-
 def test_loader_reads_theme_with_and_without_mixer(
-    theme_folder: Path, themes_root: _UseRoot
+    theme_folder: Path, themes_root: UseRoot
 ) -> None:
     themes_root(theme_folder.parent)
     pygame.mixer.quit()
@@ -176,7 +172,7 @@ def test_loader_reads_theme_with_and_without_mixer(
         pygame.mixer.quit()
 
 
-def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: _UseRoot) -> None:
+def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: UseRoot) -> None:
     archive_path = theme_folder.parent / "themes.zip"
     with ZipFile(archive_path, "w") as archive:
         for asset in theme_folder.iterdir():
@@ -189,7 +185,7 @@ def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: _UseRo
         assert theme.sound_paths["death"].read_bytes().startswith(b"RIFF")
 
 
-def test_loads_every_local_theme(themes_root: _UseRoot) -> None:
+def test_loads_every_local_theme(themes_root: UseRoot) -> None:
     # Every theme folder present in the package loads (none in a fresh clone).
     themes_root(None)
     for name in ThemeLoader.available():
@@ -201,9 +197,7 @@ def test_loads_the_synthetic_test_theme_as_the_default() -> None:
     assert ThemeLoader.load(DEFAULT_THEME_NAME).manifest.name == "Synthetic"
 
 
-def test_cli_loads_selected_theme(
-    theme_folder: Path, tmp_path: Path, themes_root: _UseRoot
-) -> None:
+def test_cli_loads_selected_theme(theme_folder: Path, tmp_path: Path, themes_root: UseRoot) -> None:
     themes_root(theme_folder.parent)
     screenshot = tmp_path / "capture.png"
     args = ["--theme", "sample", "--screenshot", str(screenshot), "--ticks", "0"]
@@ -217,7 +211,7 @@ def test_cli_loads_selected_theme(
 
 
 def test_cli_explains_how_to_create_a_theme_when_there_is_none(
-    tmp_path: Path, themes_root: _UseRoot, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, themes_root: UseRoot, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # A fresh clone ships no theme.
     themes_root(tmp_path)
@@ -230,7 +224,7 @@ def test_cli_explains_how_to_create_a_theme_when_there_is_none(
     assert "tools.make_theme" in NO_THEME_MESSAGE
 
 
-def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: _UseRoot) -> None:
+def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: UseRoot) -> None:
     themes_root(tmp_path)
     shot = tmp_path / "pattern.png"
     assert main(["--test-pattern", "--screenshot", str(shot), "--ticks", "0"]) == 0
@@ -238,7 +232,7 @@ def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: _UseRo
 
 
 def test_a_missing_default_falls_back_to_another_local_theme(
-    tmp_path: Path, themes_root: _UseRoot, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, themes_root: UseRoot, caplog: pytest.LogCaptureFixture
 ) -> None:
     shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, tmp_path / "mine")
     themes_root(tmp_path)
@@ -247,7 +241,7 @@ def test_a_missing_default_falls_back_to_another_local_theme(
     assert "'mine'" in caplog.text
 
 
-def test_theme_maze_image_is_optional(themes_root: _UseRoot, tmp_path: Path) -> None:
+def test_theme_maze_image_is_optional(themes_root: UseRoot, tmp_path: Path) -> None:
     # maze.png in a theme folder is optional.
     shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, tmp_path / "mine")
     (tmp_path / "mine" / "maze.png").unlink()
@@ -348,7 +342,7 @@ def test_manifest_accepts_font_blocks_and_rejects_bad_ones(theme_folder: Path) -
 
 @pytest.mark.parametrize("name", ["", ".", "..", "../x", "a/b", "a\\b", "C:x", "bad\0name"])
 def test_loader_rejects_a_theme_name_that_is_not_a_single_folder(
-    name: str, theme_folder: Path, themes_root: _UseRoot
+    name: str, theme_folder: Path, themes_root: UseRoot
 ) -> None:
     themes_root(theme_folder.parent)
     with pytest.raises(ThemeError, match="single folder name") as error:
@@ -356,7 +350,7 @@ def test_loader_rejects_a_theme_name_that_is_not_a_single_folder(
     assert not isinstance(error.value, ThemeNotFoundError)
 
 
-def test_loader_reports_a_corrupt_manifest(theme_folder: Path, themes_root: _UseRoot) -> None:
+def test_loader_reports_a_corrupt_manifest(theme_folder: Path, themes_root: UseRoot) -> None:
     themes_root(theme_folder.parent)
     (theme_folder / "manifest.json").write_text("{not json", encoding="utf-8")
     with pytest.raises(ThemeError, match=r"sample/manifest\.json"):
@@ -364,7 +358,7 @@ def test_loader_reports_a_corrupt_manifest(theme_folder: Path, themes_root: _Use
 
 
 def test_loader_reports_an_image_that_fails_to_load(
-    theme_folder: Path, themes_root: _UseRoot
+    theme_folder: Path, themes_root: UseRoot
 ) -> None:
     themes_root(theme_folder.parent)
     # Keep the PNG signature and size header the manifest checks; drop the pixel data.
@@ -378,7 +372,7 @@ def test_loader_reports_an_image_that_fails_to_load(
     assert "sprite_sheet" not in str(error.value)
 
 
-def test_loader_reports_a_missing_image(theme_folder: Path, themes_root: _UseRoot) -> None:
+def test_loader_reports_a_missing_image(theme_folder: Path, themes_root: UseRoot) -> None:
     themes_root(theme_folder.parent)
     (theme_folder / "sprites.png").unlink()
     with pytest.raises(ThemeError, match=r"sprite_sheet\.file.*sprites\.png"):
@@ -386,7 +380,7 @@ def test_loader_reports_a_missing_image(theme_folder: Path, themes_root: _UseRoo
 
 
 def test_loader_reports_a_sound_that_fails_to_decode(
-    theme_folder: Path, themes_root: _UseRoot
+    theme_folder: Path, themes_root: UseRoot
 ) -> None:
     themes_root(theme_folder.parent)
     (theme_folder / "broken.wav").write_bytes(b"not a wav")

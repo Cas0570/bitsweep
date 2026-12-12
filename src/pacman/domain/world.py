@@ -152,11 +152,6 @@ class World:
         return self.__player_caught
 
     @property
-    def score(self) -> int:
-        """Return the running score."""
-        return self.__scores.score
-
-    @property
     def scores(self) -> ScoreKeeper:
         """Return the game's score, lives and high score."""
         return self.__scores

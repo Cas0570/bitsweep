@@ -11,12 +11,10 @@ from pacman.config.constants import (
 )
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.actor import Actor
 from pacman.domain.context import TickContext
-from pacman.domain.enums import GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from tests.support.contexts import tick_context
 
 
 class StraightActor(Actor):
@@ -34,16 +32,12 @@ class StraightActor(Actor):
 @pytest.fixture
 def ctx() -> TickContext:
     maze = Maze.from_rows(["T" + " " * (SCREEN_COLS - 2) + "T"], row_offset=TUNNEL_ROW)
-    return TickContext(
-        maze=maze,
-        level=level_spec(1),
-        global_mode=GhostMode.SCATTER,
-        fright_active=False,
+    return tick_context(
+        maze,
         player_tile=TilePos(0, TUNNEL_ROW),
         player_direction=Direction.RIGHT,
         chaser_tile=TilePos(SCREEN_COLS - 1, TUNNEL_ROW),
         pellets_remaining=0,
-        rng=GameRng(1),
     )
 
 

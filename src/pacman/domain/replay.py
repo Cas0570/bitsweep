@@ -81,32 +81,53 @@ class Recording:
                 the range the settings allow, or the recording is longer than
                 ``MAX_REPLAY_TICKS``.
         """
-        seed = data.get("seed")
-        lives = data.get("starting_lives", STARTING_LIVES)
-        runs = data.get("intents")
-        if not _is_int(seed) or not _is_int(lives) or not isinstance(runs, list):
-            msg = "recording needs an integer seed and starting_lives and an intents list"
+        seed, lives, runs = _header(data)
+        return cls(seed, _decode_runs(runs), lives)
+
+
+def _header(data: Mapping[str, object]) -> tuple[int, int, list[object]]:
+    """Return the seed, starting lives and raw intent runs of recording JSON.
+
+    Raises:
+        ValueError: If a field is missing or has the wrong type, or the lives are out of range.
+    """
+    seed = data.get("seed")
+    lives = data.get("starting_lives", STARTING_LIVES)
+    runs = data.get("intents")
+    if not _is_int(seed) or not _is_int(lives) or not isinstance(runs, list):
+        msg = "recording needs an integer seed and starting_lives and an intents list"
+        raise ValueError(msg)
+    if not MIN_STARTING_LIVES <= lives <= MAX_STARTING_LIVES:
+        msg = f"starting_lives must be {MIN_STARTING_LIVES} to {MAX_STARTING_LIVES}, got {lives}"
+        raise ValueError(msg)
+    return seed, lives, runs
+
+
+def _decode_runs(runs: list[object]) -> tuple[Intent, ...]:
+    """Expand ``[code, count]`` runs into one intent per tick.
+
+    Raises:
+        ValueError: If a run is malformed or the recording gets longer than ``MAX_REPLAY_TICKS``.
+    """
+    intents: list[Intent] = []
+    for run in runs:
+        code, count = _run_fields(run)
+        # Check the length before expanding, so a corrupt count cannot exhaust memory.
+        if len(intents) + count > MAX_REPLAY_TICKS:
+            msg = f"intent run {run!r} makes the recording longer than {MAX_REPLAY_TICKS} ticks"
             raise ValueError(msg)
-        if not MIN_STARTING_LIVES <= lives <= MAX_STARTING_LIVES:
-            msg = (
-                f"starting_lives must be {MIN_STARTING_LIVES} to {MAX_STARTING_LIVES}, got {lives}"
-            )
-            raise ValueError(msg)
-        intents: list[Intent] = []
-        for run in runs:
-            if not isinstance(run, list) or len(run) != _RUN_FIELDS:
-                msg = f"invalid intent run {run!r}"
-                raise ValueError(msg)
-            code, count = run
-            if not isinstance(code, str) or not _is_int(count) or count < 1:
-                msg = f"invalid intent run {run!r}"
-                raise ValueError(msg)
-            # Check the length before expanding, so a corrupt count cannot exhaust memory.
-            if len(intents) + count > MAX_REPLAY_TICKS:
-                msg = f"intent run {run!r} makes the recording longer than {MAX_REPLAY_TICKS} ticks"
-                raise ValueError(msg)
-            intents.extend([_decode(code)] * count)
-        return cls(seed, tuple(intents), lives)
+        intents.extend([_decode(code)] * count)
+    return tuple(intents)
+
+
+def _run_fields(run: object) -> tuple[str, int]:
+    """Return the code and positive tick count of one intent run, or raise ``ValueError``."""
+    if isinstance(run, list) and len(run) == _RUN_FIELDS:
+        code, count = run
+        if isinstance(code, str) and _is_int(count) and count >= 1:
+            return code, count
+    msg = f"invalid intent run {run!r}"
+    raise ValueError(msg)
 
 
 def _is_int(value: object) -> TypeGuard[int]:

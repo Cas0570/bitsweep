@@ -4,12 +4,11 @@ import pytest
 
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from tests.support.contexts import tick_context
 
 MAX_TICKS = 2000
 
@@ -30,17 +29,7 @@ class TargetGhost(Ghost):
 
 
 def make_ctx(maze: Maze, mode: GhostMode = GhostMode.CHASE) -> TickContext:
-    return TickContext(
-        maze=maze,
-        level=level_spec(1),
-        global_mode=mode,
-        fright_active=False,
-        player_tile=TilePos(0, 0),
-        player_direction=Direction.RIGHT,
-        chaser_tile=TilePos(0, 0),
-        pellets_remaining=0,
-        rng=GameRng(1),
-    )
+    return tick_context(maze, mode=mode, player_direction=Direction.RIGHT, pellets_remaining=0)
 
 
 def tick_until(ghost: Ghost, ctx: TickContext, done: Callable[[], bool]) -> None:

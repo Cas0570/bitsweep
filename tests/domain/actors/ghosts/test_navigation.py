@@ -7,7 +7,7 @@ from pacman.core.rng import GameRng
 from pacman.domain.actors.actor import neighbor
 from pacman.domain.actors.ghosts.navigation import choose_direction, choose_random_direction
 from pacman.domain.maze import Maze
-from tests.domain.actors.ghosts.fakes import FixedRng
+from tests.support.fakes import FixedRng
 
 CROSS = Maze.from_rows(["#####", "## ##", "#   #", "## ##", "#####"], row_offset=0)
 JUNCTION = TilePos(2, 2)

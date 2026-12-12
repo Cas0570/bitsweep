@@ -24,6 +24,7 @@ from pacman.config.settings import (
     load_settings,
     save_settings,
 )
+from pacman.controls.keyboard import FULLSCREEN_KEY
 from pacman.core.fixed_step import FixedStepper
 from pacman.core.rng import GameRng
 from pacman.data.high_score_store import HighScoreStore
@@ -352,7 +353,7 @@ class App:
                 for event in pygame.event.get():
                     if event.type == pygame.QUIT:
                         return
-                    if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
+                    if event.type == pygame.KEYDOWN and event.key == FULLSCREEN_KEY:
                         self._toggle_fullscreen()
                         continue
                     self._scenes.handle_event(self._to_logical(event, self._window))
@@ -443,8 +444,8 @@ def _changed_fields(new: Settings, old: Settings) -> dict[str, Any]:
     }
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Parse CLI options and run the requested display mode."""
+def _argument_parser() -> argparse.ArgumentParser:
+    """Return the parser for the command-line options."""
     parser = argparse.ArgumentParser(description="Run the game or capture a headless frame.")
     parser.add_argument(
         "--scale", type=int, help=f"initial window scale (max {MAX_SCALE}); default: saved setting"
@@ -470,6 +471,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--screenshot", type=Path, help="save a native-resolution PNG to this path")
     parser.add_argument("--ticks", type=int, help="simulation ticks before capturing")
+    return parser
+
+
+def _parse_args(parser: argparse.ArgumentParser, argv: Sequence[str] | None) -> argparse.Namespace:
+    """Parse ``argv`` and exit with a usage error on values argparse cannot check alone."""
     args = parser.parse_args(argv)
     if args.scale is not None and args.scale < MIN_SCALE:
         parser.error("--scale must be a positive integer")
@@ -477,9 +483,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--screenshot and --ticks must be supplied together")
     if args.ticks is not None and args.ticks < 0:
         parser.error("--ticks must be non-negative")
+    return args
 
+
+def _create_app(parser: argparse.ArgumentParser, args: argparse.Namespace) -> App:
+    """Build the app from the parsed options, exiting cleanly when no usable theme loads."""
     try:
-        app = App(
+        return App(
             scale=args.scale,
             seed=args.seed,
             theme=args.theme,
@@ -492,6 +502,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.exit(1, f"{NO_THEME_MESSAGE}\n")
     except ThemeError as exc:
         parser.error(str(exc))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Parse CLI options and run the requested display mode."""
+    parser = _argument_parser()
+    args = _parse_args(parser, argv)
+    app = _create_app(parser, args)
     if args.screenshot is None:
         app.run()
     else:

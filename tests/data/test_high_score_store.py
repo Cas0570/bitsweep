@@ -101,9 +101,9 @@ def test_plain_number_written_by_hand_is_rejected(tmp_path: Path) -> None:
 def test_wrong_version_is_rejected_even_with_a_valid_mac(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import pacman.data.high_score_store as module  # noqa: PLC0415
-
-    monkeypatch.setattr(module, "HIGH_SCORE_FORMAT_VERSION", HIGH_SCORE_FORMAT_VERSION + 1)
+    monkeypatch.setattr(
+        "pacman.data.high_score_store.HIGH_SCORE_FORMAT_VERSION", HIGH_SCORE_FORMAT_VERSION + 1
+    )
     text = encode_high_score(1230, bytes(SALT_BYTES))
     monkeypatch.undo()
     with pytest.raises(ValueError, match="version"):
