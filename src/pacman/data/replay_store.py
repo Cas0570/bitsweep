@@ -66,11 +66,7 @@ class SavedReplay:
         if not isinstance(data, dict):
             msg = "a replay file holds a JSON object"
             raise ValueError(msg)
-        version = data.get("version")
-        # Exactly the integer version: not a bool, a float or a missing key.
-        if type(version) is not int or version != REPLAY_FORMAT_VERSION:
-            msg = f"unsupported replay format version {version!r}"
-            raise ValueError(msg)
+        _check_version(data.get("version"))
         created = data.get("created")
         state_hash = data.get("state_hash")
         numbers = (data.get("score"), data.get("level"), data.get("start_high_score", 0))
@@ -147,6 +143,13 @@ class ReplayStore:
                 replay.path.unlink()
             except OSError as exc:
                 _LOG.warning("Cannot delete old replay %s: %s", replay.path, exc)
+
+
+def _check_version(version: object) -> None:
+    # Exactly the integer version: not a bool, a float or a missing key.
+    if type(version) is not int or version != REPLAY_FORMAT_VERSION:
+        msg = f"unsupported replay format version {version!r}"
+        raise ValueError(msg)
 
 
 def _checked_int(value: object) -> int:
