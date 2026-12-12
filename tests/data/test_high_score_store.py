@@ -131,6 +131,41 @@ def test_bad_file_is_logged_once_moved_aside_and_only_the_latest_kept(
     assert store.load() == 500
 
 
+def test_read_error_is_logged_once_and_keeps_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _store(tmp_path)
+    store.save(1230)
+    before = store.path.read_bytes()
+    real_read_text = Path.read_text
+
+    def locked(self: Path, encoding: str | None = None, errors: str | None = None) -> str:
+        if self == store.path:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_read_text(self, encoding, errors)
+
+    monkeypatch.setattr(Path, "read_text", locked)
+    with caplog.at_level(logging.WARNING):
+        assert store.load() == 0
+    monkeypatch.undo()
+    assert len(caplog.records) == 1
+    assert store.path.read_bytes() == before
+    assert not store.bad_path.exists()
+    assert store.load() == 1230  # the score is back once the file can be read
+
+
+def test_directory_at_the_path_is_logged_and_left_alone(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _store(tmp_path)
+    store.path.mkdir()
+    with caplog.at_level(logging.WARNING):
+        assert store.load() == 0
+    assert len(caplog.records) == 1
+    assert store.path.is_dir()
+    assert not store.bad_path.exists()
+
+
 def test_atomic_write_leaves_no_temp_file(tmp_path: Path) -> None:
     store = HighScoreStore(tmp_path / "new" / "high_score.dat")
     assert store.save(1230)

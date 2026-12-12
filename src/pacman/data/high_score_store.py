@@ -125,14 +125,19 @@ class HighScoreStore:
         """Return the stored high score; 0 when the file is missing, unreadable or invalid.
 
         An invalid file is logged once and moved to ``bad_path`` (replacing an older one),
-        so the next save does not silently overwrite it.
+        so the next save does not silently overwrite it. A file that cannot be read
+        (no permission, locked by other software, a folder at the path) may be fine,
+        so it is logged once and left in place.
         """
         try:
             text = self._path.read_text(encoding="ascii")
         except FileNotFoundError:
             return 0
-        except (OSError, UnicodeDecodeError) as exc:
-            self._reject(f"cannot read it ({exc})")
+        except UnicodeDecodeError as exc:
+            self._reject(f"it is not ASCII text ({exc})")
+            return 0
+        except OSError as exc:
+            _LOG.warning("Cannot read high score file %s: %s; treating it as 0", self._path, exc)
             return 0
         try:
             return decode_high_score(text)
