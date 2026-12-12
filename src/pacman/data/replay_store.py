@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Final
 
 from pacman.config import settings
+from pacman.core.files import atomic_write_text
 from pacman.domain.replay import Recording
 
 _LOG = logging.getLogger(__name__)
@@ -107,15 +108,14 @@ class ReplayStore:
         return self._directory
 
     def save(self, replay: SavedReplay) -> Path | None:
-        """Write ``replay`` as a new file and delete the oldest past the cap.
+        """Write ``replay`` atomically as a new file and delete the oldest past the cap.
 
         Returns:
             The new file, or ``None`` when writing failed (logged).
         """
         path = self._directory / (replay.created.strftime(_FILE_TIME_FORMAT) + _SUFFIX)
         try:
-            self._directory.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(replay.to_json(), separators=(",", ":")), encoding="utf-8")
+            atomic_write_text(path, json.dumps(replay.to_json(), separators=(",", ":")), "utf-8")
         except OSError as exc:
             _LOG.warning("Cannot save replay %s: %s", path, exc)
             return None

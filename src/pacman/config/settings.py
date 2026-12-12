@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from pacman.config.constants import STARTING_LIVES, TICKS_PER_SECOND
+from pacman.core.files import atomic_write_text
 
 _LOG = logging.getLogger(__name__)
 
@@ -169,10 +170,9 @@ def load_settings(path: Path | None = None) -> Settings:
 
 
 def save_settings(settings: Settings, path: Path | None = None) -> None:
-    """Write settings as JSON; a write failure is logged, not raised."""
+    """Write settings as JSON atomically; a write failure is logged, not raised."""
     path = SETTINGS_PATH if path is None else path
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(settings.to_json(), indent=2) + "\n", encoding="utf-8")
+        atomic_write_text(path, json.dumps(settings.to_json(), indent=2) + "\n", "utf-8")
     except OSError as exc:
         _LOG.warning("Cannot save settings %s: %s", path, exc)

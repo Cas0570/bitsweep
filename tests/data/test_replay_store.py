@@ -16,6 +16,7 @@ from pacman.domain.maze import Maze
 from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
 from tests.domain.test_replay import scripted_intents
+from tests.support.files import fail_writes_halfway
 from tests.support.intents import NO_INTENT
 from tests.support.replay import replay_recording
 
@@ -138,6 +139,24 @@ def test_write_failure_is_logged_not_raised(
     with caplog.at_level(logging.WARNING):
         assert ReplayStore(blocker / "replays").save(_replay()) is None
     assert "Cannot save replay" in caplog.text
+
+
+def test_failed_write_leaves_no_partial_or_temp_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A crash or full disk mid-write must not leave a cut-short replay behind."""
+    store = ReplayStore(tmp_path)
+    kept = store.save(_replay())
+    assert kept is not None
+    before = kept.read_bytes()
+    fail_writes_halfway(monkeypatch)
+    with caplog.at_level(logging.WARNING):
+        assert store.save(_replay(minutes=1)) is None
+        assert store.save(_replay()) is None  # the same file name as the kept replay
+    monkeypatch.undo()
+    assert "Cannot save replay" in caplog.text
+    assert kept.read_bytes() == before
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == [kept.name]
 
 
 def _replay_json(**overrides: object) -> str:

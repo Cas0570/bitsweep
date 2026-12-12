@@ -19,16 +19,15 @@ does not depend on the folder or the machine, so a copied file stays valid.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import hmac
 import logging
-import os
 import secrets
 from pathlib import Path
 from typing import Final
 
 from pacman.config import settings
+from pacman.core.files import atomic_write_text
 
 _LOG = logging.getLogger(__name__)
 
@@ -39,7 +38,6 @@ MAC_BYTES: Final = hashlib.sha256().digest_size
 RECORD_BYTES: Final = 1 + SALT_BYTES + SCORE_BYTES + MAC_BYTES
 MAX_STORED_SCORE: Final = 2 ** (8 * SCORE_BYTES) - 1
 BAD_SUFFIX: Final = ".bad"  # a rejected file is moved aside to <name>.bad (only the latest kept)
-_TEMP_SUFFIX: Final = ".tmp"
 # Hex digits written as letters, so the file contains no decimal digits.
 _ALPHABET: Final = "abcdefghijklmnop"
 _DECODE: Final = {char: value for value, char in enumerate(_ALPHABET)}
@@ -155,18 +153,10 @@ class HighScoreStore:
             ValueError: If ``score`` is negative or too big (a programming error).
         """
         text = encode_high_score(score, secrets.token_bytes(SALT_BYTES))
-        temp = self._path.with_name(self._path.name + _TEMP_SUFFIX)
         try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            with temp.open("w", encoding="ascii") as file:
-                file.write(text)
-                file.flush()
-                os.fsync(file.fileno())
-            temp.replace(self._path)
+            atomic_write_text(self._path, text, "ascii")
         except OSError as exc:
             _LOG.warning("Cannot save the high score to %s: %s", self._path, exc)
-            with contextlib.suppress(OSError):
-                temp.unlink(missing_ok=True)
             return False
         return True
 

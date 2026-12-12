@@ -14,6 +14,7 @@ from pacman.config.settings import (
 )
 from pacman.controls.keyboard import KeyboardController
 from pacman.core.direction import Direction
+from tests.support.files import fail_writes_halfway
 
 
 def test_round_trip(tmp_path: Path) -> None:
@@ -117,6 +118,23 @@ def test_unwritable_path_does_not_crash(tmp_path: Path, caplog: pytest.LogCaptur
     with caplog.at_level(logging.WARNING):
         save_settings(Settings(), blocker / "settings.json")
     assert caplog.records
+
+
+def test_failed_write_keeps_the_previous_file_and_leaves_no_temp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A crash or full disk mid-write must not cut the saved settings short."""
+    path = tmp_path / "settings.json"
+    save_settings(Settings(scale=4), path)
+    before = path.read_bytes()
+    fail_writes_halfway(monkeypatch)
+    with caplog.at_level(logging.WARNING):
+        save_settings(Settings(scale=2), path)
+    monkeypatch.undo()
+    assert "Cannot save settings" in caplog.text
+    assert path.read_bytes() == before
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["settings.json"]
+    assert load_settings(path).scale == 4
 
 
 def test_custom_bindings_move_keys() -> None:
