@@ -445,5 +445,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.screenshot is None:
         app.run()
     else:
-        app.screenshot(args.screenshot, args.ticks)
+        try:
+            app.screenshot(args.screenshot, args.ticks)
+        except OSError as exc:
+            # A missing or read-only folder, or a directory as the target.
+            parser.error(f"cannot write screenshot {args.screenshot}: {exc.strerror or exc}")
     return 0
