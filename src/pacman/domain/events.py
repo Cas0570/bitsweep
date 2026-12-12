@@ -13,7 +13,7 @@ class DomainEvent(ABC):  # noqa: B024 - Marker base for event values.
 
     @property
     def awarded_points(self) -> int:
-        """Return the points this event adds to the score (MECHANICS 11.1); 0 by default."""
+        """Return the points this event adds to the score; 0 by default."""
         return 0
 
 

@@ -1,4 +1,4 @@
-"""Draw the bonus item and the points shown after it is eaten (MECHANICS 11.3, ASSETS 3.1)."""
+"""Draw the bonus item and the points shown where it was eaten."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class BonusView:
             self._clips[self._bonus.kind].tick()
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Blit the item anchored on its center point (ASSETS 3.2), or the shown points."""
+        """Blit the item anchored on its center point, or the shown points."""
         position = self._bonus.position
         if self._bonus.is_active:
             frame = self._clips[self._bonus.kind].current_frame

@@ -1,4 +1,4 @@
-"""The high score kept between sessions in a file a text editor cannot change (T717, D-065).
+"""The high score kept between sessions in a file a text editor cannot change.
 
 File layout (``HIGH_SCORE_FORMAT_VERSION`` 1), before the text encoding::
 

@@ -1,7 +1,8 @@
 """Ghost-house release rules: personal and global pellet counters and the idle timer.
 
-MECHANICS 9.3 (personal counters), 9.4 (global counter after a life is lost),
-9.5 (idle timer) and 12 (the global counter always switches off at 32).
+Covers the personal pellet counters, the global counter used after a life is lost, the idle
+timer that forces a ghost out after a pause in eating, and the fix that always switches the
+global counter off at ``GLOBAL_COUNTER_OFF_AT``.
 """
 
 from __future__ import annotations
@@ -24,11 +25,12 @@ class GhostHouse:
 
     The house tracks which of the ambusher, flanker and shy ghost still wait
     and returns, from each call, the ghosts the world must release, in release
-    order. The chaser never waits at level start (MECHANICS 9.3).
+    order. The chaser never waits at level start.
 
     Per PLAYING tick the world calls ``on_pellet_eaten()`` when the player ate
     a pellet that tick and ``tick()`` otherwise, so the idle timer counts the
-    ticks since the last pellet (MECHANICS 9.5).
+    ticks since the last pellet. The two calls are alternatives, not a sequence:
+    a pellet tick resets the idle timer instead of advancing it.
     """
 
     def __init__(self, level: int) -> None:
@@ -58,17 +60,17 @@ class GhostHouse:
 
     @property
     def personal_counters(self) -> Mapping[GhostId, int]:
-        """Return a snapshot of each ghost's personal pellet counter (MECHANICS 9.3)."""
+        """Return a snapshot of each ghost's personal pellet counter."""
         return MappingProxyType(dict(self.__personal))
 
     @property
     def global_counter(self) -> int | None:
-        """Return the global pellet counter, or ``None`` while it is off (9.4)."""
+        """Return the global pellet counter, or ``None`` while it is off."""
         return self.__global
 
     @property
     def idle_ticks(self) -> int:
-        """Return the ticks counted since the last pellet was eaten (9.5)."""
+        """Return the ticks counted since the last pellet was eaten."""
         return self.__idle_ticks
 
     def on_pellet_eaten(self) -> tuple[GhostId, ...]:
@@ -79,7 +81,7 @@ class GhostHouse:
         """
         self.__idle_ticks = 0
         if self.__global is None:
-            # MECHANICS 9.3: only the most-preferred waiting ghost counts.
+            # Only the most-preferred waiting ghost counts.
             if self.__waiting:
                 self.__personal[self.__waiting[0]] += 1
             return self.__release_by_personal_counter()
@@ -94,10 +96,12 @@ class GhostHouse:
         released: list[GhostId] = []
         self.__idle_ticks += 1
         if self.__idle_ticks >= self.__idle_limit:
-            # MECHANICS 9.5: force the most-preferred waiting ghost out.
+            # Force the most-preferred waiting ghost out.
             self.__idle_ticks = 0
             if self.__waiting:
                 released.append(self.__waiting.pop(0))
+        # The global counter only moves on eaten pellets, so an idle tick never releases by it;
+        # only the personal counters are re-checked after a forced release.
         if self.__global is None:
             released.extend(self.__release_by_personal_counter())
         return tuple(released)
@@ -105,8 +109,8 @@ class GhostHouse:
     def on_life_lost(self) -> tuple[GhostId, ...]:
         """Return all three ghosts to the house and start the global counter.
 
-        Personal counters keep their values while paused (MECHANICS 9.4). The
-        idle timer keeps running: only an eaten pellet resets it (9.5).
+        Personal counters keep their values while paused. The idle timer keeps
+        running: only an eaten pellet resets it.
 
         Returns:
             The ghosts to release now (none: the global counter starts at 0).
@@ -116,7 +120,7 @@ class GhostHouse:
         return ()
 
     def admit(self, ghost: GhostId) -> tuple[GhostId, ...]:
-        """Make a revived ghost wait in the house again (MECHANICS 9.1).
+        """Make a revived ghost wait in the house again.
 
         Its personal counter keeps its value, so it usually leaves at once.
         The chaser never waits: it is returned to leave again at once.
@@ -128,7 +132,7 @@ class GhostHouse:
             The ghosts to release now, in release order.
         """
         if ghost not in RELEASE_ORDER:
-            return (ghost,)  # MECHANICS 9.1: the chaser leaves again at once.
+            return (ghost,)  # The chaser leaves again at once.
         if ghost not in self.__waiting:
             self.__waiting.append(ghost)
             self.__waiting.sort(key=RELEASE_ORDER.index)
@@ -152,7 +156,7 @@ class GhostHouse:
         return self.__release_by_personal_counter()
 
     def __reset(self, level: int) -> None:
-        """Make the house fresh for ``level`` (MECHANICS 9.3: counters reset per level)."""
+        """Make the house fresh for ``level``; the personal counters reset every level."""
         self.__idle_limit = house_idle_limit_ticks(level)  # validates the level
         self.__level = level
         self.__waiting = list(RELEASE_ORDER)
@@ -161,15 +165,18 @@ class GhostHouse:
         self.__idle_ticks = 0
 
     def __count_global(self, count: int) -> tuple[GhostId, ...]:
-        """Set the global counter to ``count`` and apply its release points (9.4, 12)."""
+        """Set the global counter to ``count`` and apply its release points."""
         self.__global = count
-        # Each ghost only if it is still waiting (MECHANICS 9.4).
+        # Release on equality, which works because the counter rises by exactly 1 per pellet.
+        # Only ghosts still waiting at that count leave; one that was not waiting then is skipped
+        # for good and waits for the switch-off or the idle timer.
         released = [ghost for ghost in self.__waiting if GLOBAL_RELEASE_AT[ghost] == count]
         for ghost in released:
             self.__waiting.remove(ghost)
         if count >= GLOBAL_COUNTER_OFF_AT:
-            # Bug fix (MECHANICS 12): switch off at 32 even if the shy ghost already
-            # left, and let the personal counters resume.
+            # Deliberate fix of an arcade bug: switch off here even if the shy ghost already
+            # left (the arcade kept counting and trapped later ghosts), and let the personal
+            # counters resume.
             self.__global = None
             released.extend(self.__release_by_personal_counter())
         return tuple(released)

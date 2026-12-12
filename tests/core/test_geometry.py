@@ -4,7 +4,7 @@ from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
 
 
-# MECHANICS 0
+# A tile's center is pixel (8 * col + 3, 8 * row + 4).
 @pytest.mark.parametrize(
     ("tile", "center"),
     [

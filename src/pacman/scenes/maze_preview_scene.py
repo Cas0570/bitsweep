@@ -30,6 +30,7 @@ class MazePreviewScene(Scene):
     """Show the maze renderer on a small sample layout."""
 
     def __init__(self, theme: Theme) -> None:
+        # Pad the sample with walls to the screen width and centre it vertically.
         padding = "#" * ((SCREEN_COLS - len(_PREVIEW_ROWS[0])) // 2)
         row_offset = (SCREEN_ROWS - len(_PREVIEW_ROWS)) // 2
         maze = Maze.from_rows((padding + row for row in _PREVIEW_ROWS), row_offset=row_offset)

@@ -1,4 +1,4 @@
-"""The persistent, hand-edit-proof high score file (T717, D-065)."""
+"""The persistent, hand-edit-proof high score file."""
 
 import logging
 from pathlib import Path

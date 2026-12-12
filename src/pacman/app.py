@@ -1,3 +1,5 @@
+"""Composition root: command line, window, main loop and scene wiring."""
+
 import argparse
 import contextlib
 import logging
@@ -56,7 +58,7 @@ _LOG = logging.getLogger(__name__)
 
 
 class MenuScreen(Enum):
-    """The screens behind menu buttons that other tasks supply (T714, T715)."""
+    """The menu buttons whose screen the App builds when pressed (settings, replay list)."""
 
     SETTINGS = BUTTON_SETTINGS
     REPLAY = BUTTON_REPLAY
@@ -100,7 +102,7 @@ class App:
             # The test pattern needs no theme; everything else reports how to create one.
             if not test_pattern:
                 raise
-        # The saved high score seeds the session (T717); it is written back only when beaten.
+        # The saved high score seeds the session; it is written back only when beaten.
         self._high_scores = HighScoreStore() if high_score_store is None else high_score_store
         self._stored_high_score = self._high_scores.load()
         self._scores = ScoreKeeper(high_score=self._stored_high_score)
@@ -204,12 +206,13 @@ class App:
 
     @staticmethod
     def _first_theme(name: str) -> Theme:
-        """Load ``name``, else the default theme, else the first local theme (D-050, T716).
+        """Load ``name``, else the default theme, else the first theme folder present.
 
         Raises:
             NoThemeError: No theme folder exists (a fresh clone ships none).
         """
         candidates = [name, DEFAULT_THEME_NAME, *ThemeLoader.available()]
+        # dict.fromkeys removes duplicates and keeps the order of preference.
         for candidate in dict.fromkeys(candidates):
             try:
                 theme = ThemeLoader.load(candidate)
@@ -332,16 +335,22 @@ class App:
                 self._scenes.draw(self._screen.surface)
                 self._screen.present(self._window)
                 pygame.display.flip()
+                # Caps rendering at the simulation rate; FixedStepper turns real time into
+                # whole ticks.
                 elapsed_ms = clock.tick(TICKS_PER_SECOND)
         finally:
-            # Window close, Leave game or an error: keep a beaten high score (T719, D-065).
+            # Window close, Leave game or an error: keep a beaten high score.
             # The shared keeper only changes in a real game; replays use their own.
             self._save_high_score()
             self._window = None
             pygame.display.quit()
 
     def _to_logical(self, event: pygame.event.Event, window: pygame.Surface) -> pygame.event.Event:
-        """Return mouse events with ``pos`` in logical screen pixels (others unchanged)."""
+        """Return mouse events with ``pos`` in logical screen pixels (others unchanged).
+
+        The window shows the canvas letterboxed at a whole-number scale, so ``pos``
+        becomes canvas pixels; it can be negative or past the edge in the black bars.
+        """
         if event.type not in _MOUSE_EVENTS:
             return event
         viewport = self._screen.viewport(window.get_size())

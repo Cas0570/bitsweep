@@ -1,3 +1,5 @@
+"""Find local theme folders and load them into ready-to-draw assets."""
+
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -22,7 +24,7 @@ class ThemeNotFoundError(ThemeError):
 
 
 class NoThemeError(ThemeNotFoundError):
-    """Report that no theme folder exists at all (a fresh clone ships none, T716)."""
+    """Report that no theme folder exists at all (the repository ships none)."""
 
     def __init__(self) -> None:
         super().__init__([NO_THEME_MESSAGE])
@@ -44,7 +46,7 @@ class Theme:
 class ThemeLoader:
     """Load themes from resources in the installed package.
 
-    Theme folders are local and gitignored (D-050, T716); the repository ships none.
+    Theme folders are local and gitignored; the repository ships none.
     """
 
     _root: ClassVar[Traversable | None] = None
@@ -66,7 +68,7 @@ class ThemeLoader:
     def available(cls) -> tuple[str, ...]:
         """Return the names of the theme folders that hold a manifest, sorted.
 
-        Local gitignored themes (D-050) are listed only when present.
+        Themes are local folders, so the result may be empty.
         """
         root = cls.root()
         if not root.is_dir():
@@ -84,8 +86,8 @@ class ThemeLoader:
         """Load a theme, decoding sounds only when the mixer is ready.
 
         A theme folder may hold an optional ``maze.png`` with transparent wall
-        artwork that replaces the generated maze walls. Gitignored local themes
-        (D-050) live in the same themes folder.
+        artwork that replaces the generated maze walls. Local, gitignored themes
+        live in the same themes folder.
         """
         if (
             not name

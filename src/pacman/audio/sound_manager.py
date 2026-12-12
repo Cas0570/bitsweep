@@ -19,7 +19,8 @@ from pacman.domain.events import (
 from pacman.domain.game_flow import GameFlow
 
 DEFAULT_VOLUME: Final = 1.0
-# (est.) Siren level by pellets remaining: the first pair whose limit covers the count wins.
+# Estimated; not in the original arcade data. Siren level by pellets remaining: the first
+# pair whose limit covers the count wins.
 SIREN_LEVEL_LIMITS: Final = ((20, 5), (60, 4), (100, 3), (160, 2))
 SIREN_BASE_LEVEL: Final = 1
 _LOOPING_PHASES: Final = frozenset({GamePhaseKind.PLAYING, GamePhaseKind.GHOST_EATEN})
@@ -89,6 +90,7 @@ class SoundManager:
         phase = self._flow.phase
         if id(phase) != self._last_phase_id:
             self._last_phase_id = id(phase)
+            # Only a new game's READY lasts READY_NEW_GAME_TICKS; a new life's READY is shorter.
             if phase.kind is GamePhaseKind.READY and phase.duration_ticks == READY_NEW_GAME_TICKS:
                 self._player.play("game_start")
         if phase.kind in _LOOPING_PHASES:

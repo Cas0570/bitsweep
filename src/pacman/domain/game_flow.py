@@ -1,4 +1,4 @@
-"""The game flow: READY, PLAYING, freezes, deaths, levels and game over (MECHANICS 2.2)."""
+"""The game flow: READY, PLAYING, freezes, deaths, levels and game over."""
 
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ from pacman.domain.world import World
 class GameFlow:
     """Own the ``World`` and the current ``GamePhase`` and advance whichever phase is active.
 
-    The phases are states (ARCHITECTURE 4.4): each runs one tick and returns
-    the phase for the next tick, applying the new-life and new-level resets of
-    MECHANICS 2.2 through the world.
+    The phases are State objects: each runs one tick and returns the phase for
+    the next tick, and applies the new-life and new-level resets through the
+    world.
     """
 
     def __init__(
@@ -33,7 +33,7 @@ class GameFlow:
             maze: The maze layout to play in.
             rng: The game RNG; a ``GameRng(RNG_SEED)`` when omitted.
             scores: The session's score keeper (keeps the high score); a new one when omitted.
-            starting_lives: Lives for this and later games (T714); the score keeper's
+            starting_lives: Lives for this and later games; the score keeper's
                 own value (``STARTING_LIVES`` by default) when omitted.
         """
         if scores is None:
@@ -59,7 +59,7 @@ class GameFlow:
 
     @property
     def is_over(self) -> bool:
-        """Return whether GAME_OVER has run its course (MECHANICS 2.2)."""
+        """Return whether GAME_OVER has run its course."""
         return self.__phase.is_finished
 
     def tick(self, intent: Intent) -> list[DomainEvent]:
@@ -77,7 +77,7 @@ class GameFlow:
         return events
 
     def new_game(self) -> None:
-        """Start a new game on level 1, keeping the session high score (MECHANICS 11.2)."""
+        """Start a new game on level 1, keeping the session high score."""
         self.__world.scores.new_game()
         self.__world.invincible = False
         self.__world.start_level(1)

@@ -499,7 +499,7 @@ def test_title_shows_00_under_1up_and_nothing_under_the_zero_high_score() -> Non
 
 
 def test_title_1up_never_blinks() -> None:
-    """D-057 amendment 8: the title keeps 1UP visible on ticks the HUD hides it."""
+    """The title keeps 1UP visible even on the ticks where the in-game HUD blinks it off."""
     theme = _attract_theme()
     text = theme.colors["text"]
     scene = TitleScene(theme, ScoreKeeper(), lambda: None)

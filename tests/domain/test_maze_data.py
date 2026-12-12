@@ -1,4 +1,4 @@
-"""Sanity checks for the maze layout file (docs/spec/MECHANICS.md section 1)."""
+"""Sanity checks for the classic maze layout file."""
 
 from collections import deque
 from importlib.resources import files

@@ -1,4 +1,4 @@
-"""Tests for the zip theme creator (T716); every source picture and sound is synthetic."""
+"""Tests for the zip theme creator; every source picture and sound is synthetic."""
 
 import array
 import io
@@ -94,7 +94,7 @@ def _template_files() -> dict[str, bytes]:
 
 
 def test_template_validates_against_the_manifest_schema(tmp_path: Path) -> None:
-    # ASSETS 3: the fill-in template, comments and build options removed, is a valid manifest.
+    # The fill-in template, with comments and build options removed, is a valid manifest.
     data = load_template()
     assert "build" in data
     del data["build"]

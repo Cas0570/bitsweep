@@ -1,4 +1,4 @@
-"""Direction choice for ghosts: toward a target (MECHANICS 5.2) or at random (8.2)."""
+"""Direction choice for ghosts: toward a target, or at random when frightened."""
 
 from pacman.config.constants import TUNNEL_ROW
 from pacman.core.direction import CLOCKWISE_ORDER, TIE_BREAK_ORDER, Direction
@@ -18,6 +18,8 @@ def neighbor(tile: TilePos, direction: Direction) -> TilePos:
         The neighbouring tile, with the column wrapped on the tunnel row.
     """
     target = tile.step(direction)
+    # The tunnel row is a 32-tile virtual ring (cols -2..29); wrap through the pixel centre so
+    # the column lands back in that range.
     if direction.is_horizontal and target.row == TUNNEL_ROW:
         center = target.center
         target = PixelPos(Maze.wrap_x(center.x), center.y).tile
@@ -49,7 +51,6 @@ def choose_direction(
     Returns:
         The chosen direction, or ``current`` when no direction qualifies.
     """
-    # MECHANICS 5.2
     best = current
     best_distance: int | None = None
     for direction in TIE_BREAK_ORDER:
@@ -82,7 +83,8 @@ def choose_random_direction(
     Returns:
         The chosen direction, or ``current`` when no direction qualifies.
     """
-    # MECHANICS 8.2
+    # Always exactly one RNG draw per decision, even in a corridor, so the RNG sequence and
+    # thus replays stay reproducible.
     start = rng.randrange(len(CLOCKWISE_ORDER))
     for offset in range(len(CLOCKWISE_ORDER)):
         direction = CLOCKWISE_ORDER[(start + offset) % len(CLOCKWISE_ORDER)]

@@ -1,3 +1,5 @@
+"""The chaser: targets the player's tile and speeds up as Elroy when few pellets remain."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, override
@@ -13,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class ChaserGhost(Ghost):
-    """The ghost that heads straight for the player and upgrades to Elroy (6.2, 6.6)."""
+    """The ghost that heads straight for the player and upgrades to Elroy."""
 
     def __init__(
         self,
@@ -28,28 +30,29 @@ class ChaserGhost(Ghost):
             start: The start position.
             facing: The start direction.
             state: The start state; ``Roaming`` when omitted.
-            house_slot: The slot where its eyes revive (MECHANICS 9.1).
+            house_slot: The slot where its eyes revive.
         """
         super().__init__(start, facing, state, house_slot)
         self.__elroy_suspended = False
 
     @property
     def scatter_target(self) -> TilePos:
-        """Return the top-right scatter corner (MECHANICS 6.1)."""
+        """Return the top-right scatter corner."""
         return CHASER_SCATTER_TARGET
 
     @property
     def elroy_suspended(self) -> bool:
-        """Return whether Elroy is suspended after a life was lost (MECHANICS 6.6)."""
+        """Return whether Elroy is suspended after a life was lost."""
         return self.__elroy_suspended
 
     def chase_target(self, ctx: TickContext) -> TilePos:
-        """Return the player's tile (MECHANICS 6.2)."""
+        """Return the player's tile."""
         return ctx.player_tile
 
     @override
     def elroy_level(self, ctx: TickContext) -> int:
-        # MECHANICS 6.6, 3.1: from pellets remaining, unless suspended.
+        # Elroy stage from the level's pellets-remaining thresholds, unless suspended after a
+        # lost life (until the shy ghost starts leaving the house).
         if self.__elroy_suspended:
             return 0
         if ctx.pellets_remaining <= ctx.level.elroy2_dots:

@@ -13,7 +13,6 @@ class SpecialNotice(Notice):
     pass
 
 
-# ARCHITECTURE 6
 def test_publish_delivers_the_event_in_subscription_order() -> None:
     bus = EventBus()
     calls: list[tuple[str, Notice]] = []

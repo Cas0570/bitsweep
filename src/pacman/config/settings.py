@@ -1,4 +1,4 @@
-"""User settings saved as JSON between runs (ARCHITECTURE 5)."""
+"""User settings (window, audio, theme, keys, starting lives) saved as JSON between runs."""
 
 from __future__ import annotations
 
@@ -15,13 +15,14 @@ _LOG = logging.getLogger(__name__)
 
 DATA_DIR: Final = Path.home() / ".pacman-replica"  # the user data folder
 SETTINGS_PATH: Final = DATA_DIR / "settings.json"
-REPLAY_DIR: Final = DATA_DIR / "replays"  # T715: one JSON file per saved game
-HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # T717: obfuscated, integrity-checked
+REPLAY_DIR: Final = DATA_DIR / "replays"  # one JSON file per saved game
+HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # obfuscated, integrity-checked high score
+# Window pixels per logical pixel (integer scaling of the 224 x 288 px screen).
 DEFAULT_SCALE: Final = 3
 MAX_SCALE: Final = 5
 DEFAULT_THEME_NAME: Final = "original"
 MIN_STARTING_LIVES: Final = 1
-MAX_STARTING_LIVES: Final = 5  # user decision T714: 1 to 5 lives
+MAX_STARTING_LIVES: Final = 5  # starting lives can be set from 1 to 5
 
 # Action name -> pygame key names (``pygame.key.key_code`` spelling).
 DEFAULT_KEY_BINDINGS: Final[Mapping[str, tuple[str, ...]]] = {
@@ -44,7 +45,7 @@ class Settings:
 
     scale: int = DEFAULT_SCALE
     fullscreen: bool = False
-    volume: float = 1.0
+    volume: float = 1.0  # 0.0 (silent) to 1.0 (full)
     theme: str = DEFAULT_THEME_NAME
     key_bindings: dict[str, tuple[str, ...]] = field(default_factory=_default_bindings)
     starting_lives: int = STARTING_LIVES

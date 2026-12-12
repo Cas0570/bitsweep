@@ -1,4 +1,4 @@
-"""Recording games in play and the replay list and playback screens (T715)."""
+"""Recording games in play and the replay list and playback screens."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta

@@ -3,7 +3,7 @@ import pytest
 from pacman.core.timer import TickTimer, seconds_to_ticks
 
 
-# MECHANICS 0, 7
+# One second is 60 ticks; fractions round to the nearest tick.
 @pytest.mark.parametrize(
     ("seconds", "ticks"),
     [(0.0, 0), (1 / 60, 1), (0.026, 2), (7.0, 420), (1033.0, 61980)],
@@ -12,7 +12,6 @@ def test_seconds_to_ticks(seconds: float, ticks: int) -> None:
     assert seconds_to_ticks(seconds) == ticks
 
 
-# MECHANICS 7
 def test_expires_on_final_tick_and_stays_at_zero() -> None:
     timer = TickTimer(2)
 
@@ -25,7 +24,6 @@ def test_expires_on_final_tick_and_stays_at_zero() -> None:
     assert timer.remaining == 0
 
 
-# MECHANICS 7
 def test_paused_ticks_do_not_reduce_remaining_time() -> None:
     timer = TickTimer(2)
     timer.tick()
@@ -38,7 +36,6 @@ def test_paused_ticks_do_not_reduce_remaining_time() -> None:
     assert (timer.remaining, timer.expired) == (0, True)
 
 
-# MECHANICS 7
 def test_restart_resets_duration_and_pause_state() -> None:
     timer = TickTimer(0)
     assert (timer.remaining, timer.expired) == (0, True)

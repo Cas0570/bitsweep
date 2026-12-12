@@ -35,7 +35,6 @@ def test_ghosts_follow_the_player_in_order() -> None:
     assert gaps == [CHASE_GHOST_SPACING * n for n in (1, 2, 3, 4)]
 
 
-# MECHANICS 8.4: the energizer is eaten when the player reaches it
 def test_energizer_is_eaten_when_the_player_reaches_it() -> None:
     chase = _chase()
     centre = CHASE_ENERGIZER_COL * 8 + 4
@@ -43,7 +42,7 @@ def test_energizer_is_eaten_when_the_player_reaches_it() -> None:
     assert chase.player_x == centre
 
 
-# MECHANICS 8.4: 200, 400, 800, 1600 in order, one ghost at a time
+# Ghost points: 200, 400, 800, 1600 in order, one ghost at a time
 def test_ghost_points_come_in_order_from_the_scoring_constants() -> None:
     chase = _chase()
     shown: list[int] = []

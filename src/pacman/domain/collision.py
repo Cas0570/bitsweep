@@ -1,4 +1,4 @@
-"""Player-ghost collisions after all movement of a tick (MECHANICS 10, 12)."""
+"""Player-ghost collisions after all movement of a tick."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 def touches(
     player_before: TilePos, player_now: TilePos, ghost_before: TilePos, ghost_now: TilePos
 ) -> bool:
-    """Return whether a player and a ghost collide this tick (MECHANICS 10, 12).
+    """Return whether a player and a ghost collide this tick.
 
     They collide when they share a tile after all movement, or when they swapped
     tiles during the tick (the arcade's pass-through bug, fixed).
@@ -41,7 +41,7 @@ class CollisionResolver:
     """Resolve the tick's collisions in personality order and count the ghost combo.
 
     The combo counts ghosts eaten since the last energizer and picks their
-    points (MECHANICS 8.4).
+    points from ``GHOST_POINTS`` in order; past the last entry it stays there.
     """
 
     def __init__(self) -> None:
@@ -66,7 +66,7 @@ class CollisionResolver:
         return self.__eaten_since_energizer
 
     def on_energizer(self) -> None:
-        """Restart the ghost combo at 200 points (MECHANICS 8.4)."""
+        """Restart the ghost combo at its first value (200 points)."""
         self.__eaten_since_energizer = 0
 
     def resolve(
@@ -78,7 +78,7 @@ class CollisionResolver:
         *,
         invincible: bool = False,
     ) -> list[DomainEvent]:
-        """Resolve every ghost touching the player, in personality order (MECHANICS 10).
+        """Resolve every ghost touching the player, in personality order.
 
         A frightened ghost is eaten and turns into eyes; a scatter/chase ghost
         kills the player and stops the resolution; eyes, ghosts entering the
@@ -113,7 +113,7 @@ class CollisionResolver:
         return [*eaten, *died]
 
     def __next_points(self) -> int:
-        """Return the next ghost's points and advance the combo (MECHANICS 8.4)."""
+        """Return the next ghost's points and advance the combo."""
         index = min(self.__eaten_since_energizer, len(GHOST_POINTS) - 1)
         self.__eaten_since_energizer += 1
         return GHOST_POINTS[index]

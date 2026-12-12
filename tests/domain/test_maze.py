@@ -9,7 +9,6 @@ from pacman.domain.tile import TileType
 
 
 def test_classic_pellets() -> None:
-    # MECHANICS 0, 1.1
     maze = Maze.classic()
     pellets = dict(maze.pellet_tiles())
     assert Counter(pellets.values()) == {PelletKind.DOT: 240, PelletKind.ENERGIZER: 4}
@@ -17,7 +16,8 @@ def test_classic_pellets() -> None:
 
 
 def test_closed_door_and_house() -> None:
-    # MECHANICS 1.2, 1.4
+    # Door and house tiles are closed to normal movement; leaving ghosts and returning eyes
+    # cross them on fixed paths instead.
     maze = Maze.classic()
     for col in (13, 14):
         door = TilePos(col, 15)
@@ -33,7 +33,8 @@ def test_closed_door_and_house() -> None:
 
 
 def test_tunnel_and_wrap() -> None:
-    # MECHANICS 1.3
+    # Tunnel row 17: cols 0-5 and 22-27 plus 2 hidden tiles beyond each edge; x wraps
+    # within [-16, 240), a 256 px wide virtual row.
     maze = Maze.classic()
     for col in (*range(-2, 6), *range(22, 30)):
         tile = TilePos(col, 17)
@@ -51,7 +52,7 @@ def test_tunnel_and_wrap() -> None:
 
 
 def test_classic_no_up_tiles() -> None:
-    # MECHANICS 1.3
+    # Ghosts in scatter/chase may not choose UP on these tiles.
     maze = Maze.classic()
     assert {
         TilePos(col, row)
@@ -62,7 +63,7 @@ def test_classic_no_up_tiles() -> None:
 
 
 def test_custom_maze_uses_screen_coordinates_and_preserves_spaces() -> None:
-    # MECHANICS 0, 1.1, 1.4
+    # row_offset maps layout rows to screen rows; tiles outside the layout read as walls.
     maze = Maze.from_rows(["#.o "], row_offset=5)
     assert maze.tile_type(TilePos(3, 5)) is TileType.CORRIDOR
     assert maze.is_passable_for_player(TilePos(3, 5))
@@ -77,13 +78,13 @@ def test_custom_maze_uses_screen_coordinates_and_preserves_spaces() -> None:
 
 
 def test_classic_hud_rows_are_walls() -> None:
-    # MECHANICS 0, 1.1
+    # The classic layout fills screen rows 3-33; rows 0-2 and 34-35 hold the HUD.
     maze = Maze.classic()
     for row in (0, 1, 2, 34, 35):
         assert maze.tile_type(TilePos(13, row)) is TileType.WALL
 
 
 def test_unknown_symbol_reports_screen_row_and_column() -> None:
-    # MECHANICS 0, 1.1
+    # Errors report screen rows (layout row + row_offset), not file rows.
     with pytest.raises(MazeFormatError, match="row 6, column 2"):
         Maze.from_rows(["###", "##?"], row_offset=5)

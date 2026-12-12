@@ -25,7 +25,14 @@ class MazeFormatError(ValueError):
 
 
 class Maze:
-    """A fixed maze layout indexed by screen tile coordinates."""
+    """A fixed maze layout indexed by screen tile coordinates.
+
+    Coordinates are screen tiles (column, row), not rows of the layout file:
+    ``row_offset`` is the screen row of the file's first row (``MAZE_ROW_OFFSET``
+    for the classic maze, which leaves room for the score lines above it). Outside
+    the layout every tile is a wall, except ``TUNNEL_HIDDEN_TILES`` hidden tunnel
+    tiles beyond each screen edge of the tunnel row.
+    """
 
     def __init__(self, rows: tuple[tuple[TileType, ...], ...], row_offset: int) -> None:
         """Store parsed rows with their first screen row."""
@@ -69,7 +76,8 @@ class Maze:
         if 0 <= col < len(row):
             return row[col]
 
-        # MECHANICS 1.3
+        # The tunnel row continues TUNNEL_HIDDEN_TILES tiles past each screen edge, off
+        # screen; those tiles are tunnel too so actors can wrap around.
         if tile.row == TUNNEL_ROW and len(row) == SCREEN_COLS:
             if -TUNNEL_HIDDEN_TILES <= col < 0 and row[0] is TileType.TUNNEL:
                 return TileType.TUNNEL
@@ -114,6 +122,11 @@ class Maze:
 
     @staticmethod
     def wrap_x(x: int) -> int:
-        """Wrap an x pixel coordinate into the virtual tunnel interval."""
+        """Wrap an x pixel coordinate into the virtual tunnel interval.
+
+        The tunnel row acts as a ring of pixels that includes the hidden tiles
+        beyond both screen edges, so x is wrapped into
+        ``[TUNNEL_WRAP_MIN_X, TUNNEL_WRAP_MAX_X)``.
+        """
         width = TUNNEL_WRAP_MAX_X - TUNNEL_WRAP_MIN_X
         return (x - TUNNEL_WRAP_MIN_X) % width + TUNNEL_WRAP_MIN_X

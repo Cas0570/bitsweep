@@ -4,7 +4,10 @@ from enum import Enum
 
 
 class Direction(Enum):
-    """Cardinal directions in screen coordinates."""
+    """Cardinal directions as unit steps in screen coordinates.
+
+    x grows to the right and y grows downwards, so UP is ``(0, -1)``.
+    """
 
     UP = (0, -1)
     LEFT = (-1, 0)
@@ -32,5 +35,9 @@ class Direction(Enum):
         return self.dx != 0
 
 
+# When two exits are equally close to a ghost's target, the earlier direction here wins,
+# as in the arcade.
 TIE_BREAK_ORDER = (Direction.UP, Direction.LEFT, Direction.DOWN, Direction.RIGHT)
+# A frightened ghost starts at a random index here and tries each direction clockwise until
+# one is open and is not a reversal.
 CLOCKWISE_ORDER = (Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.LEFT)

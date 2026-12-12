@@ -40,13 +40,15 @@ _HIGH_LABEL = "HIGH SCORE"
 _TITLE_ROW = 11
 _ZERO_SCORE = "00"  # the arcade shows 00 under 1UP from the start
 _PROMPT_ROW = 20
-PROMPT_BLINK_TICKS = 30  # (est.) half period of the PRESS ENTER blink
+# Estimated, not from the original arcade data: half period of the PRESS ENTER blink, in ticks.
+PROMPT_BLINK_TICKS = 30
 
-# Ghost introduction (T710, T711). Presentation-only (est.) timings in ticks. The order
-# is explicit in ``TitleStage``: header, then for each ghost its sprite, name and
-# nickname in the manifest's first language; the pellet legend; the chase (once); the
-# second language on all rows with the legend hidden; the legend again; the chase again;
-# PRESS ENTER. Enter starts the game at any moment. Afterwards the screen stays as it is.
+# Ghost introduction. Timings in ticks; presentation only and estimated (not from the
+# original arcade data). The order is explicit in ``TitleStage``: header, then for each
+# ghost its sprite, name and nickname in the manifest's first language; the pellet legend;
+# the chase (once); the second language on all rows with the legend hidden; the legend
+# again; the chase again; PRESS ENTER. Enter starts the game at any moment. Afterwards the
+# screen stays as it is.
 ATTRACT_HEADER_TICKS = 30  # header alone before the first sprite
 ATTRACT_NAME_DELAY_TICKS = 30  # sprite appears, then the name
 ATTRACT_NICKNAME_DELAY_TICKS = 30  # name appears, then the nickname
@@ -138,7 +140,7 @@ def attract_tail(name: str, nickname: str, header: str, language: int) -> str:
 
 
 class TitleStage(Enum):
-    """The start screen's steps, in the order they happen (T711)."""
+    """The start screen's steps, in the order they happen."""
 
     NAMES_FIRST = auto()  # header, ghosts one by one in the first language
     LEGEND_FIRST = auto()  # pellet legend visible, chase about to start
@@ -176,7 +178,12 @@ _NEXT_STAGE = {
 
 
 class TitleScene(Scene):
-    """Show the game name, the session high score and a blinking PRESS ENTER."""
+    """Title screen with the score header and a blinking PRESS ENTER.
+
+    Without a theme ``attract`` section it shows the game name. With one it plays the ghost
+    introduction, the pellet legend and the chase before the prompt. Enter starts the game;
+    Escape goes back when an ``on_back`` callback is given.
+    """
 
     def __init__(
         self,
@@ -199,8 +206,8 @@ class TitleScene(Scene):
         self._font = BitmapFont(theme.font, theme.manifest.font)
         self._text_color = theme.colors["text"]
         self._accent_color = theme.colors["text_accent"]
-        self._tick = 0
-        self._stage_tick = 0
+        self._tick = 0  # ticks since the screen opened: the introduction timeline, pellet blink
+        self._stage_tick = 0  # ticks since the current stage began: its length, prompt blink
         self._attract = theme.manifest.attract
         self._stage = TitleStage.PROMPT if self._attract is None else TitleStage.NAMES_FIRST
         self._unit = (
@@ -297,7 +304,7 @@ class TitleScene(Scene):
             self._on_back()
 
     def update(self) -> None:
-        """Advance the prompt blink clock."""
+        """Advance the introduction stages, sprite animations and chase by one tick."""
         self._tick += 1
         self._stage_tick += 1
         for sprite in self._sprites:
@@ -307,7 +314,7 @@ class TitleScene(Scene):
         self._advance_stage()
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Draw the title, high score and prompt."""
+        """Draw the score header, the title or the ghost introduction, and the prompt."""
         surface.fill((0, 0, 0))
         self._font.draw(surface, "1UP", SCORE_LABEL_COL, LABEL_ROW, self._text_color)
         score = str(self._scores.score) if self._scores.score else _ZERO_SCORE
@@ -345,6 +352,7 @@ class TitleScene(Scene):
                 continue
             row = _ATTRACT_FIRST_ROW + index * _ATTRACT_ROW_STEP
             x = (_ATTRACT_SPRITE_COL + shift) * TILE_SIZE
+            # Lift the 16 px sprite so it is vertically centred on the 8 px text row.
             y = row * TILE_SIZE - (SPRITE_SIZE - TILE_SIZE) // 2
             surface.blit(self._sprites[index].current_frame, (x, y))
             second = self.second_language_shown(index)

@@ -1,4 +1,4 @@
-"""Saved replays: one JSON file per finished or abandoned game (T715, D-063)."""
+"""Saved replays: one JSON file per finished or abandoned game."""
 
 from __future__ import annotations
 
@@ -143,4 +143,5 @@ def _checked_int(value: object) -> int:
 
 
 def _sort_key(replay: SavedReplay) -> tuple[datetime, str]:
+    # The file name breaks ties between replays saved at the same time.
     return (replay.created, "" if replay.path is None else replay.path.name)

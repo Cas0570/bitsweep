@@ -1,3 +1,5 @@
+"""The player: buffered input, cornering and eating pauses."""
+
 from pacman.config.constants import TUNNEL_ROW
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos
@@ -43,6 +45,8 @@ class Player(Actor):
         return ctx.level.player_speed_pct
 
     def _step_pixel(self, ctx: TickContext) -> None:
+        # Pre-turn and post-turn: a perpendicular turn is allowed anywhere in the tile, as long as
+        # the tile on that side is open; the corner step below then aligns the player.
         if self.__desired.is_horizontal != self.direction.is_horizontal and self._can_enter(
             ctx, self.__desired
         ):
@@ -50,7 +54,8 @@ class Player(Actor):
 
         direction = self.direction
         center = self.tile.center
-        # A corner spends the same pixel step on both axes until aligned.
+        # A corner spends the same pixel step on both axes until aligned. at_center_on_axis is
+        # measured before the cross-axis correction, so a corner step moves on both axes.
         if direction.is_horizontal:
             at_center_on_axis = self.position.x == center.x
             if self.position.y != center.y:

@@ -5,7 +5,6 @@ from pacman.domain.pellets import PelletField
 
 
 def test_classic_field_starts_full() -> None:
-    # MECHANICS 1.1
     maze = Maze.classic()
     field = PelletField.from_maze(maze)
 
@@ -16,7 +15,6 @@ def test_classic_field_starts_full() -> None:
 
 
 def test_eating_returns_kind_and_updates_remaining_pellets() -> None:
-    # MECHANICS 1.1, 11.1
     field = PelletField.from_maze(Maze.from_rows([".o "], row_offset=5))
     dot, energizer, empty = (TilePos(col, 5) for col in range(3))
 
@@ -36,7 +34,6 @@ def test_eating_returns_kind_and_updates_remaining_pellets() -> None:
 
 
 def test_reset_restores_initial_pellets() -> None:
-    # MECHANICS 1.1
     maze = Maze.from_rows([".o"], row_offset=5)
     field = PelletField.from_maze(maze)
     field.eat(TilePos(0, 5))

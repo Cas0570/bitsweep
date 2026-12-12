@@ -1,4 +1,4 @@
-"""Tests for the scatter/chase mode controller (MECHANICS 7, 5.4)."""
+"""Tests for the scatter/chase mode controller and the mode changes it reports."""
 
 import pytest
 
@@ -24,7 +24,8 @@ def test_starts_in_scatter_unpaused() -> None:
     assert (controller.mode, controller.is_paused) == (SCATTER, False)
 
 
-# MECHANICS 7
+# Level 1: scatter 7 s, chase 20 s, scatter 7 s, chase 20 s, scatter 5 s, chase 20 s,
+# scatter 5 s, then chase forever.
 def test_level_1_switch_points() -> None:
     controller = ModeController(1)
     assert switches(controller, 20_000) == [
@@ -39,7 +40,7 @@ def test_level_1_switch_points() -> None:
     assert controller.mode is CHASE
 
 
-# MECHANICS 7: 5 s scatters, 1037 s third chase, 1-tick final scatter.
+# Level 5: 5 s scatters, 1037 s third chase, 1-tick final scatter.
 def test_level_5_schedule() -> None:
     third_chase_end = 300 + 1200 + 300 + 1200 + 300 + 62220
     assert switches(ModeController(5), third_chase_end + 10) == [
@@ -53,7 +54,7 @@ def test_level_5_schedule() -> None:
     ]
 
 
-# MECHANICS 7, 5.4: the 1-tick scatter on levels 2+ still reports both changes.
+# The 1-tick scatter on levels 2+ still reports both changes (each forces a reversal).
 @pytest.mark.parametrize("level", [2, 4])
 def test_one_tick_scatter_on_levels_2_to_4(level: int) -> None:
     third_chase_end = 420 + 1200 + 420 + 1200 + 300 + 61980
@@ -68,7 +69,7 @@ def test_tick_returns_mode_changed_event() -> None:
     assert controller.tick() == ModeChanged(mode=CHASE)
 
 
-# MECHANICS 7: the timer is paused while a fright is active.
+# The timer is paused while a fright is active.
 def test_pausing_shifts_switch_points() -> None:
     controller = ModeController(1)
     for _ in range(100):
@@ -92,7 +93,7 @@ def test_pause_and_resume_are_idempotent() -> None:
     assert switches(controller, 420) == [(420, CHASE)]
 
 
-# MECHANICS 7: the schedule restarts at every new level and every life lost.
+# The schedule restarts at every new level and every life lost.
 def test_restart_resets_schedule_and_pause() -> None:
     controller = ModeController(1)
     switches(controller, 500)

@@ -1,4 +1,4 @@
-"""Player-ghost collisions (MECHANICS 10, 12, 8.4)."""
+"""Player-ghost collisions: same-tile and tile-swap touches, resolved in personality order."""
 
 from pacman.config.constants import GHOST_POINTS
 from pacman.core.direction import Direction
@@ -49,19 +49,20 @@ def _unmoved(ghosts: dict[GhostId, Ghost]) -> dict[GhostId, TilePos]:
 
 
 def test_same_tile_touches() -> None:
-    # MECHANICS 10
+    # Collision is tile-based: sharing a tile after the tick's movement counts.
     assert touches(HERE, HERE, LEFT, HERE)
     assert not touches(HERE, HERE, LEFT, LEFT)
 
 
 def test_swapping_tiles_touches() -> None:
-    # MECHANICS 10, 12: the arcade's pass-through bug is fixed.
+    # Deliberate fix of an arcade bug: a player and ghost that swap tiles in one tick
+    # collide instead of passing through each other.
     assert touches(LEFT, HERE, HERE, LEFT)
     assert not touches(LEFT, HERE, FAR, LEFT)
 
 
 def test_head_on_swap_kills_the_player() -> None:
-    # MECHANICS 10, 12: the player moved LEFT -> HERE while the ghost moved HERE -> LEFT.
+    # The player moved LEFT -> HERE while the ghost moved HERE -> LEFT.
     player = _player(HERE)
     ghosts = _ghosts((Roaming(), LEFT))
 
@@ -71,7 +72,6 @@ def test_head_on_swap_kills_the_player() -> None:
 
 
 def test_roaming_ghost_on_the_player_tile_kills_him() -> None:
-    # MECHANICS 10
     player = _player()
     ghosts = _ghosts((Roaming(), HERE))
 
@@ -81,7 +81,7 @@ def test_roaming_ghost_on_the_player_tile_kills_him() -> None:
 
 
 def test_eyes_and_house_ghosts_pass_through() -> None:
-    # MECHANICS 10: eyes, entering or waiting in the house -> no effect.
+    # Eyes, eyes entering the house and ghosts waiting in it -> no effect.
     player = _player()
     ghosts = _ghosts(
         (Eyes(), HERE), (EnteringHouse(), HERE), (WaitingInHouse(frightened=True), HERE)
@@ -98,7 +98,7 @@ def test_eyes_and_house_ghosts_pass_through() -> None:
 
 
 def test_two_frightened_ghosts_on_one_tile_are_both_eaten_in_order() -> None:
-    # MECHANICS 10, 8.4: personality order, 200 then 400 points.
+    # Resolved in personality order: 200 then 400 points.
     player = _player()
     ghosts = _ghosts((Roaming(), FAR), (Frightened(), HERE), (Frightened(), HERE))
     positions = {ghost_id: ghost.position for ghost_id, ghost in ghosts.items()}
@@ -115,7 +115,7 @@ def test_two_frightened_ghosts_on_one_tile_are_both_eaten_in_order() -> None:
 
 
 def test_a_lethal_ghost_stops_the_resolution() -> None:
-    # MECHANICS 10: the ghosts before the killer are eaten, those after it are ignored.
+    # The ghosts before the killer are eaten, those after it are ignored.
     player = _player()
     ghosts = _ghosts((Frightened(), HERE), (Roaming(), HERE), (Frightened(), HERE))
 
@@ -126,7 +126,7 @@ def test_a_lethal_ghost_stops_the_resolution() -> None:
 
 
 def test_combo_doubles_per_ghost_and_restarts_per_energizer() -> None:
-    # MECHANICS 8.4: 200, 400, 800, 1600 for the 1st to 4th ghost of one energizer.
+    # 200, 400, 800, 1600 for the 1st to 4th ghost of one energizer.
     resolver = CollisionResolver()
     player = _player()
     all_frightened = _ghosts(*((Frightened(), HERE) for _ in GhostId))
@@ -142,7 +142,7 @@ def test_combo_doubles_per_ghost_and_restarts_per_energizer() -> None:
 
 
 def test_invincible_player_survives_a_lethal_touch() -> None:
-    # MECHANICS 10, debug flag (T706)
+    # The F2 invincibility debug flag.
     player = _player()
     ghosts = _ghosts((Roaming(), HERE))
     resolver = CollisionResolver()
@@ -153,7 +153,7 @@ def test_invincible_player_survives_a_lethal_touch() -> None:
 
 
 def test_invincible_player_still_eats_frightened_ghosts() -> None:
-    # MECHANICS 8.4, 10, debug flag (T706)
+    # The F2 invincibility debug flag does not stop the player eating frightened ghosts.
     player = _player()
     ghosts = _ghosts((Frightened(), HERE))
 

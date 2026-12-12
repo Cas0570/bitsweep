@@ -27,7 +27,6 @@ from pacman.domain.events import (
 _POSITION = PixelPos(3, 4)
 
 
-# ARCHITECTURE 6
 @pytest.mark.parametrize(
     "event",
     [

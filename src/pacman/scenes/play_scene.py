@@ -24,7 +24,7 @@ from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
 _PAUSED_TEXT = "PAUSED"
-_PAUSED_ROW = 20  # the READY! row (MECHANICS 2.2)
+_PAUSED_ROW = 20  # the tile row where READY! and GAME OVER appear
 
 
 class PlayScene(Scene):
@@ -56,7 +56,7 @@ class PlayScene(Scene):
             key_bindings: Action name to key names; the defaults when omitted.
             seed: The seed of the game RNG (recorded for the replay).
             on_game_end: Called with the recording and the flow when a game ends or ESC
-                leaves it, unless the player never pressed a direction (T715).
+                leaves it, unless the player never pressed a direction (such games are not saved).
         """
         self._seed = seed
         self._flow = GameFlow(Maze.classic(), GameRng(seed), scores=scores)
@@ -132,15 +132,19 @@ class PlayScene(Scene):
             self._end_game()
             self._on_exit()
             return
+        # Pause cannot start during READY but can always end. Paused ticks are neither recorded
+        # nor ticked, so a replay needs no pause information.
         if intent.pause and (self._paused or self._flow.phase.kind is not GamePhaseKind.READY):
             self._paused = not self._paused
             if self._paused:
                 self._sounds.silence_loop()
         if self._paused:
             return
+        # Toggle invincibility before the tick, in the same order as InputReplayer.step, or
+        # replays diverge.
         if intent.invincible_toggle:
             self._flow.world.invincible = not self._flow.world.invincible
-        # Only the fields that change the game are recorded (T715).
+        # Only direction and the invincibility toggle change the game, so only they are recorded.
         self._recorder.record(
             Intent(direction=intent.direction, invincible_toggle=intent.invincible_toggle)
         )
@@ -157,6 +161,7 @@ class PlayScene(Scene):
         self._views.update()
 
     def _end_game(self) -> None:
+        # A game in which the player never pressed a direction is not passed on (not saved).
         recording = self._recorder.recording()
         if self._on_game_end is not None and recording.has_player_input:
             self._on_game_end(recording, self._flow)

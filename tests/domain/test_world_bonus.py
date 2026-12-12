@@ -14,13 +14,13 @@ from pacman.domain.events import BonusEaten, BonusSpawned, DomainEvent, PelletEa
 from pacman.domain.maze import Maze
 from pacman.domain.world import World
 
-# Rows 20-26 open and full of dots; the player starts on (13, 26) (MECHANICS 1.2).
+# Rows 20-26 open and full of dots; the player starts on (13, 26).
 _WALLS = "#" * 28
 _DOTS = "#" + "." * 26 + "#"
 _START_ROW = "#" + "." * 12 + "  " + "." * 12 + "#"
 _ROWS = (_WALLS, *([_DOTS] * 6), _START_ROW, _WALLS)
 _ROW_OFFSET = 19
-_FIRST_SPAWN = 70  # MECHANICS 11.3
+_FIRST_SPAWN = 70  # pellets eaten this level
 _TICK_LIMIT = 5_000
 
 
@@ -65,7 +65,7 @@ def _follow(world: World, waypoints: list[TilePos], stop: type[DomainEvent]) -> 
 
 
 def test_bonus_spawns_on_the_seventieth_pellet() -> None:
-    # MECHANICS 11.3: dots and energizers both count; spawn at (111, 164).
+    # Dots and energizers both count; spawn at pixel (111, 164).
     world = _world()
 
     events = _follow(world, _SNAKE, BonusSpawned)
@@ -81,7 +81,7 @@ def test_bonus_spawns_on_the_seventieth_pellet() -> None:
 
 
 def test_eating_the_bonus_scores_its_points() -> None:
-    # MECHANICS 11.3, 3.2: eaten on tile (13, 20), cherry 100 on level 1.
+    # Eaten on tile (13, 20), cherry 100 on level 1.
     world = _world()
     _follow(world, _SNAKE, BonusSpawned)
     score_before = world.score
@@ -96,7 +96,7 @@ def test_eating_the_bonus_scores_its_points() -> None:
 
 
 def test_same_seed_gives_the_same_lifetime() -> None:
-    # MECHANICS 11.3 and determinism: the lifetime comes from the injected GameRng.
+    # Determinism: the bonus lifetime comes from the injected GameRng.
     first, second = _world(seed=11), _world(seed=11)
 
     _follow(first, _SNAKE, BonusSpawned)

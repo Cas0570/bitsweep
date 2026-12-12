@@ -1,7 +1,7 @@
 """Per-level rules: the level table, scatter/chase schedules and ghost-house limits.
 
-Source: MECHANICS 3.1, 3.2, 7, 9.3, 9.4 and 9.5. Every level from 21 on uses
-the ``21+`` row; the level counter itself is unbounded (MECHANICS 2.3).
+Every level from 21 on uses the ``21+`` row; the level counter itself is
+unbounded.
 """
 
 from collections.abc import Mapping
@@ -15,7 +15,7 @@ from pacman.domain.enums import BonusKind, GhostId, GhostMode
 
 @dataclass(frozen=True, slots=True)
 class LevelSpec:
-    """Everything that changes from level to level (MECHANICS 3.1, 3.2).
+    """Everything that changes from level to level.
 
     Speeds are percentages of the base speed. On levels without a fright
     (``fright_ticks == 0``) the fright speeds equal the normal speeds, so code
@@ -43,14 +43,14 @@ class LevelSpec:
 
 
 class ModePhase(NamedTuple):
-    """One phase of the scatter/chase schedule (MECHANICS 7)."""
+    """One phase of the scatter/chase schedule."""
 
     mode: GhostMode
     duration_ticks: int | None  # None = lasts forever
 
 
 # --------------------------------------------------------------------------
-# Bonus items (MECHANICS 3.2): (first level, kind, points), ascending.
+# Bonus items: (first level, kind, points), ascending.
 # --------------------------------------------------------------------------
 _BONUS_TABLE: Final = (
     (1, BonusKind.CHERRY, 100),
@@ -114,7 +114,7 @@ def _spec(
 
 
 # --------------------------------------------------------------------------
-# Level table (MECHANICS 3.1). Index 0 = level 1, last row = levels 21+.
+# Level table. Index 0 = level 1, last row = levels 21+.
 # --------------------------------------------------------------------------
 _SLOW: Final = (90, 85, 45)  # levels 2-4
 _FAST: Final = (100, 95, 50)  # levels 5-20
@@ -158,7 +158,7 @@ def level_spec(level: int) -> LevelSpec:
 
 
 # --------------------------------------------------------------------------
-# Scatter/chase schedule (MECHANICS 7)
+# Scatter/chase schedule
 # --------------------------------------------------------------------------
 _ONE_TICK: Final = 1  # the 1/60 s scatter on levels 2+
 _FIRST_MIDDLE_LEVEL: Final = 2
@@ -198,11 +198,11 @@ def mode_schedule(level: int) -> tuple[ModePhase, ...]:
 
 
 # --------------------------------------------------------------------------
-# Ghost house (MECHANICS 9.3, 9.4, 9.5)
+# Ghost house: personal counters, global counter after a lost life, idle timer
 # --------------------------------------------------------------------------
 RELEASE_ORDER: Final = (GhostId.AMBUSHER, GhostId.FLANKER, GhostId.SHY)
 
-# Personal dot limits for level 1, level 2, levels 3+ (MECHANICS 9.3).
+# Personal dot limits for level 1, level 2, levels 3+.
 _PERSONAL_DOT_LIMITS: Final[Mapping[GhostId, tuple[int, int, int]]] = MappingProxyType(
     {
         GhostId.CHASER: (0, 0, 0),
@@ -212,24 +212,24 @@ _PERSONAL_DOT_LIMITS: Final[Mapping[GhostId, tuple[int, int, int]]] = MappingPro
     }
 )
 
-# Global counter values that release each ghost after a life is lost (9.4).
+# Global counter values that release each ghost after a life is lost.
 GLOBAL_RELEASE_AT: Final[Mapping[GhostId, int]] = MappingProxyType(
     {GhostId.AMBUSHER: 7, GhostId.FLANKER: 17, GhostId.SHY: 32}
 )
-GLOBAL_COUNTER_OFF_AT: Final = 32  # switched off here regardless (bug fix, 12)
+GLOBAL_COUNTER_OFF_AT: Final = 32  # switched off here regardless (deliberate arcade bug fix)
 
 _IDLE_LIMIT_EARLY_TICKS: Final = seconds_to_ticks(4)  # levels 1-4
 _IDLE_LIMIT_LATE_TICKS: Final = seconds_to_ticks(3)  # levels 5+
 
 
 def house_dot_limit(ghost: GhostId, level: int) -> int:
-    """Pellets the ghost's personal counter must reach before release (9.3)."""
+    """Pellets the ghost's personal counter must reach before release."""
     level_spec(level)  # validates the level
     limits = _PERSONAL_DOT_LIMITS[ghost]
     return limits[min(level, len(limits)) - 1]
 
 
 def house_idle_limit_ticks(level: int) -> int:
-    """Ticks without a pellet eaten before a waiting ghost is forced out (9.5)."""
+    """Ticks without a pellet eaten before a waiting ghost is forced out."""
     level_spec(level)  # validates the level
     return _IDLE_LIMIT_EARLY_TICKS if level < _FIRST_LATE_LEVEL else _IDLE_LIMIT_LATE_TICKS

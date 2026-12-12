@@ -1,4 +1,4 @@
-"""Create a local theme from one zip of art, font and sounds (T716).
+"""Create a local theme from one zip of art, font and sounds.
 
 Usage:
     uv run python -m tools.make_theme THEME.zip [--name NAME] [--force]
@@ -18,9 +18,9 @@ The manifest's optional ``build`` section says how to cut the sources (sheet
 region, transparent colour, wall/door/pellet colours of a maze picture, font
 colour blocks, which sound file and blip feeds which sound key); keys starting
 with ``_`` are comments. Both are dropped from the written ``manifest.json``.
-All arcade-specific names and layout values live in the user's zip, never here
-(D-050). The theme is written to ``src/pacman/assets/themes/<name>/``, which is
-gitignored: themes stay local.
+All arcade-specific names and layout values come from the user's zip, never from this script,
+so the committed project stays original. The theme is written to
+``src/pacman/assets/themes/<name>/``, which is gitignored: themes stay local.
 """
 
 import argparse
@@ -250,6 +250,7 @@ def extract_walls(
         seen.add(start)
         while queue:
             x, y = queue.popleft()
+            # 8-neighbour groups: diagonal pixels at rounded corners belong to the same wall line.
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     nxt = (x + dx, y + dy)
@@ -293,6 +294,8 @@ def door_offset(
     if not rows:
         raise BuildError(f"build.maze.door_color {_hex(door)} is not in the maze picture")
     first = min(rows) + top
+    # The game draws a 2 px door bar centred on the tile centre, so its top row is
+    # ``center.y - 1``; the offset is measured from that row.
     return first - (TilePos(0, first // TILE_SIZE).center.y - 1)
 
 
@@ -343,6 +346,8 @@ def cut_pellets(
         ("dot", min(groups, key=len), 0),
         ("energizer", max(groups, key=len), cell),
     ):
+        # Snap to the 8 px tile grid of the region (not of the source image), so the region
+        # must start on a tile boundary for the copied pellet to line up with its tile.
         box_x = min(x for x, _ in group) // TILE_SIZE * TILE_SIZE
         box_y = min(y for _, y in group) // TILE_SIZE * TILE_SIZE
         for x, y in group:
@@ -366,7 +371,10 @@ def used_rects(manifest: Json) -> list[pygame.Rect]:
 
 
 def blank_unused(sheet: pygame.Surface, rects: list[pygame.Rect]) -> None:
-    """Make every pixel of ``sheet`` outside ``rects`` fully transparent (D-055)."""
+    """Make every pixel of ``sheet`` outside ``rects`` fully transparent.
+
+    Nothing is moved, so the manifest's frame and sprite rects stay valid.
+    """
     keep = pygame.Surface(sheet.get_size(), pygame.SRCALPHA)
     for rect in rects:
         keep.blit(sheet, rect.topleft, rect)
@@ -383,7 +391,9 @@ def cut_font(image: pygame.Surface, font: Json, options: Json) -> tuple[pygame.S
     ``options`` (``build.font``): ``transparent`` colour, ``keep`` (only the cells
     of these characters are copied; default every cell) and ``block_rows`` (the
     sheet repeats the charset every ``block_rows`` glyph rows in another colour;
-    each block's most common colour becomes a ``font.blocks`` entry, D-056).
+    each block's most common colour becomes a ``font.blocks`` entry that maps the colour
+    to the block's first glyph row, so the game can draw text in that exact colour
+    untinted).
     """
     width, height = font.get("glyph_size", [8, 8])
     charset = font.get("charset")
@@ -397,6 +407,7 @@ def cut_font(image: pygame.Surface, font: Json, options: Json) -> tuple[pygame.S
         return cut_region(image, image.get_rect(), transparent), entry
     columns = image.get_width() // width
     kept = set(charset if keep is None else keep)
+    # ``rows``, ``first_row`` and the ``font.blocks`` values count glyph rows, not pixels.
     rows = block_rows if isinstance(block_rows, int) and block_rows > 0 else image.get_height()
     out = pygame.Surface(image.get_size(), pygame.SRCALPHA)
     blocks: dict[str, int] = {}
@@ -510,6 +521,7 @@ def decode(name: str, data: bytes, rate: int) -> array.array[int]:
         if result.returncode != 0:
             raise BuildError(f"{name}: {result.stderr.decode(errors='replace').strip()}")
         samples = array.array("h")
+        # Drop a trailing odd byte: ffmpeg output may end mid-sample, which array("h") rejects.
         samples.frombytes(result.stdout[: len(result.stdout) // 2 * 2])
         if sys.byteorder == "big":
             samples.byteswap()

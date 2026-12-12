@@ -1,4 +1,4 @@
-"""Optional access to the user's local, gitignored themes (D-050) from tests."""
+"""Optional access to the user's local, gitignored themes from tests."""
 
 from pacman.resources.manifest import ThemeError
 from pacman.resources.theme import Theme, ThemeLoader

@@ -1,4 +1,4 @@
-"""The title screen's energizer chase (T711): presentation only, no domain World."""
+"""The title screen's energizer chase: presentation only, no domain World."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from pacman.rendering.text import BitmapFont
     from pacman.resources.theme import Theme
 
-# Presentation-only (est.) values; the spec has no numbers for the attract chase.
+# Estimated presentation values; the original arcade data gives no numbers for the attract chase.
 # Rows 19-21 hold the 16 px sprites (centre line = row 20 + 4 px, spanning pixel rows
 # 156..172): clear of the last ghost row (its sprite ends at pixel 140) and of the pellet
 # legend (row 23 starts at pixel 184).

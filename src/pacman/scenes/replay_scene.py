@@ -1,4 +1,4 @@
-"""Play back a saved game with the normal views and sounds (T715)."""
+"""Play back a saved game with the normal views and sounds."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ _LOG = logging.getLogger(__name__)
 
 REPLAY_FINISHED_TEXT = "REPLAY FINISHED"
 REPLAY_MISMATCH_TEXT = "REPLAY DIFFERS"  # the final state hash does not match the saved one
-_TEXT_ROW = 20  # the READY! row (MECHANICS 2.2), as PAUSED uses
+_TEXT_ROW = 20  # the tile row where READY! appears; PAUSED uses it too
 _BACK_KEYS = (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
@@ -103,13 +103,14 @@ class ReplayScene(Scene):
         if self.is_finished:
             return
         intents = self._replay.recording.intents
+        # One recorded intent per update, so playback runs at the game's real tick rate.
         if self._index < len(intents):
             for event in self._replayer.step(self._flow, intents[self._index]):
                 self._bus.publish(event)
             self._index += 1
             self._sounds.update()
             self._views.update()
-        if self._index >= len(intents):
+        if self._index >= len(intents):  # right after the last tick: check the state hash
             self._finish()
 
     def _finish(self) -> None:

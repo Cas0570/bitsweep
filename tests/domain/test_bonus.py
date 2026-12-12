@@ -18,12 +18,12 @@ from pacman.domain.events import BonusEaten, BonusExpired, BonusSpawned, DomainE
 from pacman.domain.levels import level_spec
 
 _ELSEWHERE = TilePos(1, 1)
-_FIRST_SPAWN = 70  # MECHANICS 11.3
+_FIRST_SPAWN = 70  # pellets eaten this level
 _SECOND_SPAWN = 170
 
 
 def _lifetime(seed: int) -> int:
-    """Return the lifetime MECHANICS 11.3 draws from a fresh RNG with ``seed``."""
+    """Return the bonus lifetime in ticks drawn from a fresh RNG with ``seed``."""
     return BONUS_MIN_LIFETIME_TICKS + Random(seed).randrange(BONUS_LIFETIME_RANDOM_TICKS)
 
 
@@ -52,7 +52,7 @@ def test_a_new_level_has_no_bonus() -> None:
 
 @pytest.mark.parametrize("eaten", [_FIRST_SPAWN, _SECOND_SPAWN])
 def test_spawns_at_70_and_170_pellets_eaten(eaten: int) -> None:
-    # MECHANICS 11.3: at (111, 164) when the pellets eaten reach 70 and 170.
+    # At pixel (111, 164) when the pellets eaten this level reach 70 and 170.
     bonus = BonusItem(1)
 
     event = bonus.on_pellets_eaten(eaten, GameRng(RNG_SEED))
@@ -78,7 +78,7 @@ def test_each_threshold_spawns_once_per_level() -> None:
 
 @pytest.mark.parametrize("seed", [RNG_SEED, 1, 2, 3])
 def test_lifetime_is_540_plus_randrange_60(seed: int) -> None:
-    # MECHANICS 11.3: 540 + rng.randrange(60) ticks.
+    # Stays 540 + rng.randrange(60) ticks: a random 9 to 10 s.
     lifetime = _lifetime(seed)
     bonus = _spawned(seed=seed)
 
@@ -98,7 +98,7 @@ def test_lifetime_draws_from_the_shared_rng() -> None:
 
 
 def test_eaten_when_the_player_is_on_tile_13_20() -> None:
-    # MECHANICS 11.3, 3.2: level 3 has the peach for 500.
+    # Level 3 has the peach for 500.
     bonus = _spawned(level=3)
     spec = level_spec(3)
 
@@ -111,7 +111,7 @@ def test_eaten_when_the_player_is_on_tile_13_20() -> None:
 
 
 def test_eaten_points_are_shown_for_120_ticks() -> None:
-    # MECHANICS 11.3: the points are shown there for 120 ticks (est.).
+    # The points are shown there for 120 ticks (estimated; not in the original arcade data).
     bonus = _spawned()
     bonus.tick(BONUS_TILE)
     shown = []
@@ -130,7 +130,7 @@ def test_no_pickup_without_a_bonus() -> None:
 
 
 def test_remove_clears_the_bonus_without_an_event() -> None:
-    # MECHANICS 11.3: removed when the player dies or the level ends.
+    # Removed when the player dies or the level ends.
     bonus = _spawned()
 
     bonus.remove()
@@ -159,7 +159,7 @@ def test_second_spawn_still_comes_after_a_removal() -> None:
 
 
 def test_reset_starts_a_new_level_with_its_item() -> None:
-    # MECHANICS 3.2: level 13 shows the key; both spawns are available again.
+    # Level 13 shows the key; both spawns are available again.
     bonus = _spawned()
 
     bonus.reset(13)

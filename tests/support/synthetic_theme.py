@@ -1,10 +1,9 @@
-"""Build a small synthetic theme folder for tests (T716).
+"""Build a small synthetic theme folder for tests.
 
-The art is our own geometric shapes, drawn in code (formerly the packaged
-placeholder theme): 16 x 16 sprite cells on an 8-column sheet, score popups and
-pellet pictures below the frames, an 8 x 8 bitmap font, the generated wall art
-as ``maze.png`` and short synthesized tones as sounds. Nothing here comes from a
-user's theme.
+The art is original geometric shapes drawn in code: 16 x 16 sprite cells on an
+8-column sheet, score popups and pellet pictures below the frames, an 8 x 8 bitmap
+font, the generated wall art as ``maze.png`` and short synthesized tones as sounds.
+Nothing here comes from a user's theme.
 """
 
 import json
@@ -56,7 +55,7 @@ _GHOST_POINTS_COLOR = "#84DBFF"
 _BONUS_POINTS_COLOR = "#F59CC7"
 _POINTS_HEIGHT = 7
 _POINTS_STRIDE = 6  # 5 px glyph plus a 1 px gap
-# Title introduction (T710): behaviour names, then descriptive nicknames in both "languages".
+# Title introduction: behaviour names, then descriptive nicknames in both "languages".
 _ATTRACT_LINES = {
     GhostId.CHASER: (("CHASER", "HUNTER"), ("CHASER", "STALKER")),
     GhostId.AMBUSHER: (("AMBUSHER", "TRAPPER"), ("AMBUSHER", "LURKER")),
@@ -70,7 +69,7 @@ _COLORS = {
     "pellet": "#FFE9AC",
     "text": _WHITE,
     "text_accent": _LIME,
-    "text_red": "#F0504B",  # GAME OVER (optional colour, T505)
+    "text_red": "#F0504B",  # GAME OVER (optional colour)
     "wall_flash": "#E1EEFF",
 }
 
@@ -354,7 +353,7 @@ def write_sprites(
 
 
 def write_wall_art(folder: Path) -> None:
-    """Write ``maze.png``: the generated wall outlines of the classic maze (D-051)."""
+    """Write ``maze.png``: the generated wall outlines of the classic maze."""
     art = render_wall_art(Maze.classic(), _rgb(_COLORS["wall"]))
     pygame.image.save(art, folder / "maze.png")
 

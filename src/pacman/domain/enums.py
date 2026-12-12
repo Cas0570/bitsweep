@@ -27,7 +27,7 @@ class PelletKind(Enum):
 class BonusKind(Enum):
     """Identify bonus items by tier."""
 
-    # MECHANICS 3.2
+    # The value is the item's tier: the order in which the items first appear across levels.
     CHERRY = 1
     STRAWBERRY = 2
     PEACH = 3
@@ -39,7 +39,7 @@ class BonusKind(Enum):
 
 
 class GamePhaseKind(Enum):
-    """The phases of the game flow (MECHANICS 2.2)."""
+    """The phases of the game flow."""
 
     READY = auto()
     PLAYING = auto()

@@ -38,7 +38,7 @@ from tests.domain.actors.ghosts.fakes import FixedRng
 
 MAZE = Maze.classic()
 MAX_TICKS = 2000
-TUNNEL_TILE = TilePos(2, TUNNEL_ROW)  # MECHANICS 1.3: cols 0-5 of row 17
+TUNNEL_TILE = TilePos(2, TUNNEL_ROW)  # tunnel tiles: cols 0-5 and 22-27 of row 17
 OPEN_TILE = TilePos(6, 5)  # a corridor tile away from the tunnel
 
 
@@ -77,7 +77,6 @@ def exit_trail(ghost: Ghost, ctx: TickContext) -> list[tuple[PixelPos, Direction
 
 
 def test_chaser_starts_roaming_and_the_others_wait_in_their_slots() -> None:
-    # MECHANICS 1.2
     ghosts = create_ghosts()
 
     poses = {gid: (g.position, g.direction, type(g.state)) for gid, g in ghosts.items()}
@@ -92,7 +91,7 @@ def test_chaser_starts_roaming_and_the_others_wait_in_their_slots() -> None:
 
 
 def test_a_ghost_roams_by_default() -> None:
-    # ARCHITECTURE 4.3: personalities without a start state navigate as before.
+    # A ghost created without a start state roams the maze.
     assert isinstance(ShyGhost(HOUSE_EXIT, Direction.LEFT).state, Roaming)
 
 
@@ -101,7 +100,7 @@ def test_a_ghost_roams_by_default() -> None:
 
 @pytest.mark.parametrize("facing", [Direction.UP, Direction.DOWN])
 def test_waiting_ghost_bounces_around_the_slot_row(facing: Direction) -> None:
-    # MECHANICS 9.2: bounce around y = 140 (+-4 px est.) until released.
+    # Waiting ghosts bounce around y = 140 (+-4 px, estimated) until released.
     ghost = waiting(HOUSE_SLOT_CENTER, facing)
     ctx = make_ctx()
     ys = []
@@ -117,7 +116,7 @@ def test_waiting_ghost_bounces_around_the_slot_row(facing: Direction) -> None:
 
 
 def test_waiting_ghost_ignores_a_mode_change() -> None:
-    # MECHANICS 5.4: ghosts inside the house do not reverse.
+    # Ghosts inside the house do not reverse on a mode change.
     ghost = waiting()
     ghost.on_mode_change()
 
@@ -128,7 +127,6 @@ def test_waiting_ghost_ignores_a_mode_change() -> None:
 
 
 def test_release_moves_sideways_then_up_and_roams_facing_left() -> None:
-    # MECHANICS 9.6
     ghost = waiting(HOUSE_SLOT_LEFT)
     ghost.release()
     assert isinstance(ghost.state, LeavingHouse)
@@ -147,7 +145,6 @@ def test_release_moves_sideways_then_up_and_roams_facing_left() -> None:
 
 
 def test_right_slot_ghost_moves_left_to_the_center_line() -> None:
-    # MECHANICS 9.6
     ghost = waiting(HOUSE_SLOT_RIGHT)
     ghost.release()
 
@@ -158,7 +155,7 @@ def test_right_slot_ghost_moves_left_to_the_center_line() -> None:
 
 
 def test_center_ghost_goes_straight_up() -> None:
-    # MECHANICS 9.6: already on x = 111, so no sideways leg.
+    # Already on x = 111 (the house's center line), so no sideways leg.
     ghost = waiting(HOUSE_SLOT_CENTER, Direction.DOWN)
     ghost.release()
 
@@ -169,7 +166,7 @@ def test_center_ghost_goes_straight_up() -> None:
 
 
 def test_mode_change_while_waiting_makes_the_ghost_exit_facing_right() -> None:
-    # MECHANICS 9.6, 5.4
+    # Instead of reversing, a ghost in the house remembers a scatter/chase change.
     ghost = waiting()
     ghost.on_mode_change()
     ghost.release()
@@ -181,7 +178,7 @@ def test_mode_change_while_waiting_makes_the_ghost_exit_facing_right() -> None:
 
 
 def test_mode_change_while_leaving_makes_the_ghost_exit_facing_right() -> None:
-    # MECHANICS 9.6: "while it was inside" covers the exit path.
+    # "While inside the house" includes the path out of it.
     ghost = waiting()
     ghost.release()
     ctx = make_ctx()
@@ -195,7 +192,7 @@ def test_mode_change_while_leaving_makes_the_ghost_exit_facing_right() -> None:
 
 
 def test_ghost_facing_right_heads_right_after_the_exit() -> None:
-    # MECHANICS 9.6, 5.1: it then navigates in the current mode.
+    # After the exit it navigates in the current mode.
     ghost = waiting()
     ghost.on_mode_change()
     ghost.release()
@@ -210,7 +207,7 @@ def test_ghost_facing_right_heads_right_after_the_exit() -> None:
 
 
 def test_release_of_a_roaming_ghost_changes_nothing() -> None:
-    # MECHANICS 9.6: only waiting ghosts are released.
+    # Only waiting ghosts are released.
     ghost = FlankerGhost(HOUSE_EXIT, Direction.LEFT)
     state = ghost.state
     ghost.release()
@@ -219,7 +216,6 @@ def test_release_of_a_roaming_ghost_changes_nothing() -> None:
 
 
 def test_roaming_ghost_reverses_on_a_mode_change() -> None:
-    # MECHANICS 5.4
     ghost = FlankerGhost(HOUSE_EXIT, Direction.LEFT)
     ghost.on_mode_change()
 
@@ -228,9 +224,12 @@ def test_roaming_ghost_reverses_on_a_mode_change() -> None:
 
 # ------------------------------------------------------------------ speed
 
+# Ghost speed priority, first match wins: eyes > in or leaving the house > tunnel tile >
+# frightened > chaser in Elroy > the level's normal ghost speed.
+
 
 def test_roaming_ghost_uses_normal_speed() -> None:
-    # MECHANICS 5.5 rule 6
+    # No higher-priority rule applies, so the level's normal ghost speed.
     ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT)
     ctx = make_ctx()
 
@@ -238,7 +237,7 @@ def test_roaming_ghost_uses_normal_speed() -> None:
 
 
 def test_roaming_ghost_on_a_tunnel_tile_uses_tunnel_speed() -> None:
-    # MECHANICS 5.5 rule 3 beats rule 6
+    # Tunnel speed beats normal speed.
     ghost = FlankerGhost(TUNNEL_TILE.center, Direction.LEFT)
     ctx = make_ctx()
 
@@ -248,14 +247,14 @@ def test_roaming_ghost_on_a_tunnel_tile_uses_tunnel_speed() -> None:
 
 @pytest.mark.parametrize("state", [WaitingInHouse(), LeavingHouse()])
 def test_house_speed_beats_tunnel_speed(state: GhostState) -> None:
-    # MECHANICS 5.5 rule 2 beats rule 3 (a house state on a tunnel tile).
+    # House speed beats tunnel speed (a house state on a tunnel tile).
     ghost = FlankerGhost(TUNNEL_TILE.center, Direction.LEFT, state)
 
     assert ghost.speed_pct(make_ctx()) == HOUSE_SPEED_PCT
 
 
 def test_house_speed_in_the_slot_and_normal_speed_after_the_exit() -> None:
-    # MECHANICS 5.5: 50 % in the house and on the way out, then the level speed.
+    # 50 % in the house and on the way out, then the level speed.
     ghost = waiting()
     ctx = make_ctx(level=5)
     in_house = ghost.speed_pct(ctx)
@@ -272,14 +271,14 @@ def test_house_speed_in_the_slot_and_normal_speed_after_the_exit() -> None:
 
 @pytest.mark.parametrize("state", [Eyes(), EnteringHouse()])
 def test_eyes_speed_beats_every_other_rule(state: GhostState) -> None:
-    # MECHANICS 5.5 rule 1, also for eyes entering the house (before rule 2)
+    # Eyes speed beats every other speed, also for eyes entering the house (before house speed).
     ghost = FlankerGhost(TUNNEL_TILE.center, Direction.LEFT, state)
 
     assert ghost.speed_pct(make_ctx()) == EYES_SPEED_PCT
 
 
 def test_frightened_speed_and_tunnel_priority() -> None:
-    # MECHANICS 5.5 rules 3 and 4
+    # Frightened speed off the tunnel; tunnel speed beats frightened speed.
     ctx = make_ctx(level=1)
     ctx = replace(ctx, level=replace(ctx.level, fright_ghost_speed_pct=55))
     open_ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT, Frightened())
@@ -295,7 +294,7 @@ def test_frightened_speed_and_tunnel_priority() -> None:
 
 
 def test_state_flags() -> None:
-    # ARCHITECTURE 4.3; MECHANICS 8, 9.1
+    # Each state's flags: frightened, lethal (kills the player), edible, may pass the house door.
     def flags(state: GhostState) -> tuple[bool, bool, bool, bool]:
         return (state.is_frightened, state.is_lethal, state.is_edible, state.can_use_door)
 
@@ -308,7 +307,6 @@ def test_state_flags() -> None:
 
 
 def test_eyes_target_the_house_exit_tile() -> None:
-    # MECHANICS 9.1
     ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT, Eyes())
 
     assert ghost.target_tile(make_ctx(mode=GhostMode.CHASE)) == EYES_TARGET_TILE
@@ -318,7 +316,7 @@ def test_eyes_target_the_house_exit_tile() -> None:
 
 
 def test_energizer_reverses_a_roaming_ghost_and_frightens_it() -> None:
-    # MECHANICS 8.1, 5.4
+    # An energizer frightens a ghost in scatter/chase and forces it to reverse.
     ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT)
 
     ghost.on_energizer(frightens=True)
@@ -328,7 +326,7 @@ def test_energizer_reverses_a_roaming_ghost_and_frightens_it() -> None:
 
 
 def test_energizer_without_fright_only_reverses() -> None:
-    # MECHANICS 8.1: levels with no fright
+    # Levels with no fright: the energizer only reverses the ghosts.
     ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT)
 
     ghost.on_energizer(frightens=False)
@@ -338,7 +336,7 @@ def test_energizer_without_fright_only_reverses() -> None:
 
 
 def test_energizer_during_a_fright_does_not_reverse_a_frightened_ghost() -> None:
-    # MECHANICS 8.1, 5.4: only ghosts in scatter/chase reverse.
+    # Only ghosts in scatter/chase reverse.
     state = Frightened()
     ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT, state)
 
@@ -349,7 +347,6 @@ def test_energizer_during_a_fright_does_not_reverse_a_frightened_ghost() -> None
 
 @pytest.mark.parametrize("state", [Eyes(), EnteringHouse()])
 def test_energizer_leaves_eyes_unaffected(state: GhostState) -> None:
-    # MECHANICS 8.1: eyes are unaffected.
     ghost = FlankerGhost(HOUSE_EXIT, Direction.DOWN, state)
 
     ghost.on_energizer(frightens=True)
@@ -362,7 +359,7 @@ def test_energizer_leaves_eyes_unaffected(state: GhostState) -> None:
 
 
 def test_waiting_ghost_turns_frightened_but_stays_inside() -> None:
-    # MECHANICS 8.1: ghosts in the house become frightened but stay inside.
+    # Ghosts in the house become frightened (edible, harmless) but stay inside.
     ghost = waiting()
     ctx = make_ctx()
 
@@ -376,7 +373,7 @@ def test_waiting_ghost_turns_frightened_but_stays_inside() -> None:
 
 
 def test_energizer_inside_is_not_a_mode_change() -> None:
-    # MECHANICS 9.6: only a scatter/chase change makes the ghost exit facing right.
+    # Only a scatter/chase change makes the ghost exit facing right.
     ghost = waiting()
     ghost.on_energizer(frightens=True)
     ghost.release()
@@ -387,7 +384,6 @@ def test_energizer_inside_is_not_a_mode_change() -> None:
 
 
 def test_ghost_released_during_a_fright_leaves_frightened() -> None:
-    # MECHANICS 8.1, 9.6
     ghost = waiting()
     ghost.on_energizer(frightens=True)
     ghost.release()
@@ -399,7 +395,6 @@ def test_ghost_released_during_a_fright_leaves_frightened() -> None:
 
 
 def test_fright_end_while_inside_restores_the_normal_look() -> None:
-    # MECHANICS 8.3
     ghost = waiting()
     ghost.on_energizer(frightens=True)
     ghost.release()
@@ -411,7 +406,6 @@ def test_fright_end_while_inside_restores_the_normal_look() -> None:
 
 
 def test_fright_end_returns_to_scatter_chase_without_reversing() -> None:
-    # MECHANICS 8.3
     ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT, Frightened())
 
     ghost.on_fright_end()
@@ -430,7 +424,7 @@ def test_fright_end_does_not_touch_other_states() -> None:
 
 
 def test_frightened_plan_ignores_no_up_tiles() -> None:
-    # MECHANICS 8.2: no-up tiles are ignored; roaming ghosts obey them (1.3).
+    # Frightened ghosts ignore no-up tiles; roaming ghosts obey them.
     no_up = TilePos(12, 14)
     ctx = replace(make_ctx(), rng=FixedRng(0))
     ghost = FlankerGhost(no_up.center, Direction.LEFT)
@@ -442,7 +436,7 @@ def test_frightened_plan_ignores_no_up_tiles() -> None:
 
 
 def test_eyes_plan_ignores_no_up_tiles() -> None:
-    # MECHANICS 1.3, 9.1: eyes may choose UP on a no-up tile. From (12, 14) the
+    # Eyes may choose UP on a no-up tile. From (12, 14) the
     # tile above, (12, 13), is closest to the eyes target (13, 14).
     no_up = TilePos(12, 14)
     ghost = FlankerGhost(no_up.center, Direction.LEFT, Eyes())
@@ -463,13 +457,12 @@ def frightened_trail(seed: int) -> list[PixelPos]:
 
 
 def test_frightened_wandering_is_reproducible_with_a_seeded_rng() -> None:
-    # MECHANICS 8.2: the same seed gives the same path; another seed another path.
+    # The same seed gives the same path; another seed another path.
     assert frightened_trail(1980) == frightened_trail(1980)
     assert frightened_trail(1980) != frightened_trail(7)
 
 
 def test_frightened_ghost_never_turns_back_on_its_own() -> None:
-    # MECHANICS 8.2: the reverse is never chosen.
     ghost = FlankerGhost(OPEN_TILE.center, Direction.LEFT, Frightened())
     ctx = replace(make_ctx(), rng=GameRng(3))
     directions = []

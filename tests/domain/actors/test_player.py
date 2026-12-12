@@ -38,7 +38,7 @@ def ctx() -> TickContext:
 
 
 def test_buffers_input_until_the_adjacent_tile_opens(ctx: TickContext) -> None:
-    # MECHANICS 4.1
+    # The latest direction pressed stays buffered until it can be taken.
     start = TilePos(1, 1).center
     player = Player(start, Direction.RIGHT)
     player.set_desired(Direction.UP)
@@ -52,7 +52,6 @@ def test_buffers_input_until_the_adjacent_tile_opens(ctx: TickContext) -> None:
 
 
 def test_latest_input_replaces_the_buffered_turn(ctx: TickContext) -> None:
-    # MECHANICS 4.1
     player = Player(TilePos(1, 1).center, Direction.RIGHT)
     player.set_desired(Direction.UP)
     player.set_desired(Direction.DOWN)
@@ -64,7 +63,6 @@ def test_latest_input_replaces_the_buffered_turn(ctx: TickContext) -> None:
 
 
 def test_stops_at_tile_center_until_a_passable_turn_is_requested(ctx: TickContext) -> None:
-    # MECHANICS 4.2
     stop = TilePos(2, 1).center
     maze = Maze.from_rows(["## ##", "#  ##", "#####"], row_offset=0)
     ctx = replace(ctx, maze=maze)
@@ -80,7 +78,7 @@ def test_stops_at_tile_center_until_a_passable_turn_is_requested(ctx: TickContex
 
 
 def test_reverses_off_center_on_the_next_tick(ctx: TickContext) -> None:
-    # MECHANICS 4.3
+    # Reversing is allowed at any pixel, not only at tile centers.
     start = TilePos(1, 1).center
     player = Player(start, Direction.RIGHT)
     player.tick(ctx)
@@ -92,7 +90,6 @@ def test_reverses_off_center_on_the_next_tick(ctx: TickContext) -> None:
 
 
 def test_reverses_even_when_no_whole_pixel_is_available(ctx: TickContext) -> None:
-    # MECHANICS 4.3
     ctx = replace(ctx, level=replace(ctx.level, player_speed_pct=50))
     start = TilePos(2, 1).center
     player = Player(start, Direction.RIGHT)
@@ -110,7 +107,9 @@ def test_reverses_even_when_no_whole_pixel_is_available(ctx: TickContext) -> Non
 def test_corner_aligns_from_both_entry_edges(
     ctx: TickContext, incoming: Direction, pre_turn: int, post_turn: int
 ) -> None:
-    # MECHANICS 4.4
+    # The player cuts corners: after an early turn he moves diagonally until back on the
+    # tile's center line. The center sits at (3, 4) inside the 8x8 tile, so entering from
+    # the left gives 3 pre-turn and 4 post-turn pixels, from the right 4 and 3.
     center = TilePos(2, 1).center
     early_start = PixelPos(center.x - pre_turn * incoming.dx, center.y)
     late_start = PixelPos(center.x + post_turn * incoming.dx, center.y)
@@ -132,7 +131,6 @@ def test_corner_aligns_from_both_entry_edges(
 
 
 def test_corner_from_a_vertical_approach(ctx: TickContext) -> None:
-    # MECHANICS 4.4
     center = TilePos(2, 1).center
     player = Player(PixelPos(center.x, center.y - 4), Direction.DOWN)
     player.set_desired(Direction.RIGHT)
@@ -147,7 +145,7 @@ def test_corner_from_a_vertical_approach(ctx: TickContext) -> None:
 
 @pytest.mark.parametrize("pause", [DOT_PAUSE_TICKS, ENERGIZER_PAUSE_TICKS])
 def test_eating_pause_preserves_fractional_movement(ctx: TickContext, pause: int) -> None:
-    # MECHANICS 4.5
+    # The player skips movement for the pause ticks without losing his sub-pixel progress.
     ctx = replace(ctx, level=replace(ctx.level, player_speed_pct=50))
     start = TilePos(1, 1).center
     player = Player(start, Direction.RIGHT)
@@ -164,7 +162,7 @@ def test_eating_pause_preserves_fractional_movement(ctx: TickContext, pause: int
 
 @pytest.mark.parametrize("fright_active", [False, True])
 def test_uses_the_current_level_speed(ctx: TickContext, fright_active: bool) -> None:
-    # MECHANICS 4.6
+    # The player uses the level's fright speed while a fright is active.
     level = level_spec(2)
     maze = Maze.from_rows([" " * 7], row_offset=0)
     ctx = replace(ctx, level=level, maze=maze, fright_active=fright_active)
@@ -180,7 +178,7 @@ def test_uses_the_current_level_speed(ctx: TickContext, fright_active: bool) -> 
 
 
 def test_player_is_not_slowed_on_tunnel_tiles(ctx: TickContext) -> None:
-    # MECHANICS 1.3: only ghosts use tunnel speed; the player keeps his level speed (4.6).
+    # Only ghosts use tunnel speed; the player keeps his level speed.
     level = level_spec(1)
     maze = Maze.from_rows(["T" * 12], row_offset=TUNNEL_ROW)
     ctx = replace(ctx, level=level, maze=maze)
@@ -205,7 +203,7 @@ def test_player_is_not_slowed_on_tunnel_tiles(ctx: TickContext) -> None:
 def test_player_can_pass_the_outer_tunnel_centers(
     ctx: TickContext, start_x: int, direction: Direction, expected_x: int
 ) -> None:
-    # MECHANICS 4.2
+    # The outer tunnel tiles are passable, so the player does not stop there before the wrap.
     maze = Maze.from_rows(["T" + " " * (SCREEN_COLS - 2) + "T"], row_offset=TUNNEL_ROW)
     ctx = replace(ctx, maze=maze)
     y = TilePos(0, TUNNEL_ROW).center.y
@@ -218,7 +216,6 @@ def test_player_can_pass_the_outer_tunnel_centers(
 
 
 def test_reset_clears_the_pause_and_buffered_turn(ctx: TickContext) -> None:
-    # MECHANICS 4.1, 4.5
     start = TilePos(2, 1).center
     player = Player(start, Direction.RIGHT)
     player.set_desired(Direction.UP)

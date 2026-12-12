@@ -1,4 +1,4 @@
-"""The list of saved replays behind the menu's Replay button (T715)."""
+"""The list of saved replays behind the menu's Replay button."""
 
 from __future__ import annotations
 
@@ -103,6 +103,7 @@ class ReplayListScene(Scene):
     @staticmethod
     def row_rect(slot: int) -> pygame.Rect:
         """Return the pixel rectangle of visible list slot ``slot``."""
+        # The 8 px text row plus 2 px padding left and right and 3 px above and below.
         return pygame.Rect(
             ENTRY_COL * TILE_SIZE - 2,
             (FIRST_ENTRY_ROW + slot * ENTRY_ROW_STEP) * TILE_SIZE - 3,

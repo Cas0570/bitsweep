@@ -25,7 +25,7 @@ from pacman.resources.manifest import (
 from pacman.resources.theme import DEFAULT_THEME, NO_THEME_MESSAGE, ThemeLoader
 from tests.conftest import SYNTHETIC_ROOT
 
-# ASSETS 3.1
+# Animation keys every theme manifest must provide.
 _DIRECTIONS = tuple(direction.name.lower() for direction in Direction)
 _ANIMATIONS = (
     "player.death",
@@ -119,7 +119,7 @@ def test_manifest_door_offset_is_optional_and_validated(theme_folder: Path) -> N
 
 
 def test_manifest_pellets_are_optional_and_validated(theme_folder: Path) -> None:
-    # D-054
+    # The manifest's `pellets` section is optional.
     data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
     assert ThemeManifest.from_dict(data, theme_folder).pellets == PelletStyle()
     data["pellets"] = {
@@ -189,7 +189,7 @@ def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: _UseRo
 
 
 def test_loads_every_local_theme(themes_root: _UseRoot) -> None:
-    # ASSETS 5: every theme folder present in the package loads (none in a fresh clone).
+    # Every theme folder present in the package loads (none in a fresh clone).
     themes_root(None)
     for name in ThemeLoader.available():
         assert ThemeLoader.load(name).manifest.name
@@ -218,7 +218,7 @@ def test_cli_loads_selected_theme(
 def test_cli_explains_how_to_create_a_theme_when_there_is_none(
     tmp_path: Path, themes_root: _UseRoot, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # T716: a fresh clone ships no theme.
+    # A fresh clone ships no theme.
     themes_root(tmp_path)
     shot = ["--screenshot", str(tmp_path / "x.png"), "--ticks", "0"]  # never opens a window
     for args in (["--theme", "missing", *shot], shot):
@@ -247,7 +247,7 @@ def test_a_missing_default_falls_back_to_another_local_theme(
 
 
 def test_theme_maze_image_is_optional(themes_root: _UseRoot, tmp_path: Path) -> None:
-    # T707 / D-050: maze.png in a theme folder is optional.
+    # maze.png in a theme folder is optional.
     shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME, tmp_path / "mine")
     (tmp_path / "mine" / "maze.png").unlink()
     themes_root(tmp_path)
@@ -258,7 +258,7 @@ def test_theme_maze_image_is_optional(themes_root: _UseRoot, tmp_path: Path) -> 
 
 
 def test_synthetic_maze_png_is_the_generated_wall_art() -> None:
-    # D-051: the test theme's maze.png is the generated wall style, byte for pixel.
+    # The test theme's maze.png is the generated wall art, pixel for pixel.
     theme = ThemeLoader.load(DEFAULT_THEME)
     assert theme.maze_image is not None
     expected = render_wall_art(Maze.classic(), theme.colors["wall"])
@@ -277,7 +277,7 @@ def test_manifest_points_are_optional_and_validated(theme_folder: Path) -> None:
 
 
 def test_synthetic_sheet_holds_popups_round_frame_and_pellet_cells() -> None:
-    # D-053 / D-054: score popups, the round frame and pellet pictures are on the sheet.
+    # Score popups, the round frame and pellet pictures are on the sheet.
     theme = ThemeLoader.load(DEFAULT_THEME)
     sprites = theme.manifest.pellet_sprites
     assert sprites.dot is not None and sprites.energizer is not None
@@ -303,7 +303,7 @@ def test_synthetic_sheet_holds_popups_round_frame_and_pellet_cells() -> None:
 
 
 def test_manifest_pellet_sprites_are_optional_and_validated(theme_folder: Path) -> None:
-    # D-054
+    # The manifest's `pellet_sprites` section is optional.
     data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
     assert ThemeManifest.from_dict(data, theme_folder).pellet_sprites == PelletSprites()
     data["pellet_sprites"] = {

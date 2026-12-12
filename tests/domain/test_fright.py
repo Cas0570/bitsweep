@@ -5,9 +5,9 @@ from pacman.domain.events import DomainEvent, FrightEnded, FrightFlashing, Frigh
 from pacman.domain.fright import FrightController
 from pacman.domain.levels import level_spec
 
-LEVEL_1_FRIGHT_TICKS = 6 * TICK_RATE  # MECHANICS 3.1: level 1, 6 s
+LEVEL_1_FRIGHT_TICKS = 6 * TICK_RATE  # level 1: 6 s
 LEVEL_1_FLASH_TICKS = 5 * FRIGHT_FLASH_TICKS_PER_FLASH  # 5 flashes
-NO_FRIGHT_LEVEL = 17  # MECHANICS 3.1: level 17 has no fright
+NO_FRIGHT_LEVEL = 17  # level 17 has no fright
 
 
 def run(fright: FrightController, ticks: int) -> dict[int, DomainEvent]:
@@ -28,7 +28,7 @@ def test_a_new_controller_has_no_fright() -> None:
 
 
 def test_start_runs_the_level_fright_time() -> None:
-    # MECHANICS 8.1, 8.3: fright s x 60 ticks
+    # The level's fright time in seconds x 60 ticks.
     fright = FrightController(1)
 
     started = fright.start()
@@ -38,7 +38,7 @@ def test_start_runs_the_level_fright_time() -> None:
 
 
 def test_fright_flashes_for_the_last_flashes_times_14_ticks_and_then_ends() -> None:
-    # MECHANICS 8.3
+    # Ghosts flash during the last (flashes x 14) ticks of the fright.
     fright = FrightController(1)
     fright.start()
 
@@ -50,7 +50,6 @@ def test_fright_flashes_for_the_last_flashes_times_14_ticks_and_then_ends() -> N
 
 
 def test_is_flashing_only_inside_the_window() -> None:
-    # MECHANICS 8.3
     fright = FrightController(1)
     fright.start()
     run(fright, LEVEL_1_FRIGHT_TICKS - LEVEL_1_FLASH_TICKS - 1)
@@ -66,7 +65,7 @@ def test_is_flashing_only_inside_the_window() -> None:
 
 
 def test_each_flash_shows_seven_alternate_then_seven_normal_ticks() -> None:
-    # MECHANICS 8.3 (est.): 7 ticks alternate look, 7 ticks normal look.
+    # Estimated: 7 ticks alternate look, 7 ticks normal look.
     fright = FrightController(1)
     fright.start()
     run(fright, LEVEL_1_FRIGHT_TICKS - LEVEL_1_FLASH_TICKS - 1)
@@ -93,7 +92,6 @@ def test_no_alternate_look_before_the_flashing_window() -> None:
 
 
 def test_an_energizer_during_a_fright_restarts_it_with_the_full_duration() -> None:
-    # MECHANICS 8.1: starts or restarts
     fright = FrightController(1)
     fright.start()
     run(fright, LEVEL_1_FRIGHT_TICKS - 10)
@@ -112,7 +110,7 @@ def test_an_energizer_during_a_fright_restarts_it_with_the_full_duration() -> No
 
 
 def test_a_level_without_fright_never_starts_one() -> None:
-    # MECHANICS 8.1: on levels with no fright, ghosts only reverse.
+    # On levels with no fright, ghosts only reverse.
     fright = FrightController(NO_FRIGHT_LEVEL)
 
     assert fright.start() is None
@@ -126,7 +124,6 @@ def test_a_level_without_fright_never_starts_one() -> None:
 def test_duration_and_flash_window_follow_the_level_table(
     level: int, seconds: int, flashes: int
 ) -> None:
-    # MECHANICS 3.1, 8.3
     fright = FrightController(level)
 
     assert (fright.duration_ticks, fright.flash_ticks) == (

@@ -1,4 +1,4 @@
-"""Tests for the level table, schedules and house limits (MECHANICS 3, 7, 9.3-9.5)."""
+"""Tests for the level table, the scatter/chase schedules and the ghost-house limits."""
 
 from itertools import takewhile
 from pathlib import Path
@@ -18,7 +18,8 @@ from pacman.domain.levels import (
 )
 
 
-# MECHANICS 3.1: player, ghost, tunnel | E1 dots, E1 %, E2 dots, E2 % | fright player %,
+# Speeds in % of base speed: player, ghost, tunnel | Elroy 1 pellets remaining, Elroy 1 %,
+# Elroy 2 pellets remaining, Elroy 2 % | fright player %,
 # fright ghost %, fright ticks, flashes.
 @pytest.mark.parametrize(
     ("level", "row"),
@@ -48,7 +49,7 @@ def test_level_rows(level: int, row: tuple[int, ...]) -> None:
     assert spec.has_fright
 
 
-# MECHANICS 3.1: "—" rows have no fright; fright speeds fall back to normal speeds.
+# Some levels have no fright; their fright speeds fall back to the normal speeds.
 @pytest.mark.parametrize("level", [17, 19, 20, 21, 256, 10_000])
 def test_levels_without_fright(level: int) -> None:
     spec = level_spec(level)
@@ -59,7 +60,7 @@ def test_levels_without_fright(level: int) -> None:
     assert spec.fright_ghost_speed_pct == spec.ghost_speed_pct
 
 
-# MECHANICS 3.1, 2.3: level 21 and beyond share one row; player slows to 90 %.
+# Level 21 and beyond share one row; the player slows to 90 %.
 @pytest.mark.parametrize("level", [21, 256, 10_000])
 def test_levels_21_and_up_share_the_last_row(level: int) -> None:
     spec = level_spec(level)
@@ -81,7 +82,7 @@ def test_level_spec_is_immutable() -> None:
         spec.player_speed_pct = 100  # type: ignore[misc]
 
 
-# MECHANICS 3.2
+# Bonus item and its points per level.
 @pytest.mark.parametrize(
     ("level", "kind", "points"),
     [
@@ -102,7 +103,7 @@ def test_bonus_items(level: int, kind: BonusKind, points: int) -> None:
     assert (spec.bonus_kind, spec.bonus_points) == (kind, points)
 
 
-# MECHANICS 7
+# Scatter/chase phase lengths in ticks, starting with scatter; None means forever.
 @pytest.mark.parametrize(
     ("level", "durations"),
     [
@@ -124,7 +125,7 @@ def test_mode_schedule_unpacks_as_pairs() -> None:
     assert (mode, duration) == (GhostMode.SCATTER, 420)
 
 
-# MECHANICS 9.3
+# Personal dot limits for leaving the house.
 @pytest.mark.parametrize(
     ("ghost", "limits_for_levels_1_2_3_9"),
     [
@@ -143,24 +144,24 @@ def test_release_order_is_ambusher_flanker_shy() -> None:
     assert RELEASE_ORDER == (GhostId.AMBUSHER, GhostId.FLANKER, GhostId.SHY)
 
 
-# MECHANICS 9.4
+# Global counter after a lost life: release thresholds and switch-off point.
 def test_global_release_values() -> None:
     assert dict(GLOBAL_RELEASE_AT) == {GhostId.AMBUSHER: 7, GhostId.FLANKER: 17, GhostId.SHY: 32}
     assert GLOBAL_COUNTER_OFF_AT == 32
 
 
-# MECHANICS 9.5
+# Idle-timer limit in ticks: 4 s on levels 1-4, 3 s from level 5.
 @pytest.mark.parametrize(("level", "ticks"), [(1, 240), (4, 240), (5, 180), (100, 180)])
 def test_house_idle_limit(level: int, ticks: int) -> None:
     assert house_idle_limit_ticks(level) == ticks
 
 
-_EN_DASH = "\N{EN DASH}"  # separates level ranges such as 3-4 in MECHANICS 3.2
+_EN_DASH = "\N{EN DASH}"  # separates level ranges such as 3-4 in the spec's bonus table
 _MECHANICS = Path(__file__).resolve().parents[2] / "docs" / "spec" / "MECHANICS.md"
 
 
 def _table_rows(heading: str) -> list[list[str]]:
-    """Return the body rows of the first table under ``heading`` in MECHANICS."""
+    """Return the body rows of the first table under ``heading`` in the gameplay spec."""
     section = _MECHANICS.read_text(encoding="utf-8").split(heading, 1)[1].splitlines()
     start = next(i for i, line in enumerate(section) if line.startswith("|"))
     lines = list(takewhile(lambda line: line.startswith("|"), section[start:]))
@@ -183,8 +184,8 @@ def _spec_row(spec: LevelSpec) -> tuple[int, ...]:
     )
 
 
-# MECHANICS 3.1: every row of the documented table, levels 1 to 21+.
-def test_every_level_row_matches_the_mechanics_table() -> None:
+# Every row of the spec's level table, levels 1 to 21+.
+def test_every_level_row_matches_the_spec_level_table() -> None:
     rows = _table_rows("### 3.1 ")
     for cells in rows:
         level = int(cells[0].rstrip("+"))
@@ -199,8 +200,8 @@ def test_every_level_row_matches_the_mechanics_table() -> None:
     assert len(rows) == 21
 
 
-# MECHANICS 3.2: every documented level range gets its item and points.
-def test_every_bonus_row_matches_the_mechanics_table() -> None:
+# Every level range in the spec's bonus table gets its item and points.
+def test_every_bonus_row_matches_the_spec_bonus_table() -> None:
     rows = _table_rows("### 3.2 ")
     for levels, kind, points in rows:
         first, _, last = levels.rstrip("+").partition(_EN_DASH)

@@ -1,3 +1,5 @@
+"""Base class for actors that move in whole-pixel steps on fixed ticks."""
+
 from abc import ABC, abstractmethod
 
 from pacman.config.constants import BASE_SPEED_PX_PER_TICK, TUNNEL_ROW
@@ -32,6 +34,8 @@ class Actor(ABC):
 
     def tick(self, ctx: TickContext) -> None:
         """Accumulate the tick's movement and dispatch each whole pixel."""
+        # speed_pct is a percentage of the base speed; the accumulator is in pixels. Each whole
+        # pixel runs the turn logic separately, so a tile centre is never skipped.
         self.__subpixel += self.speed_pct(ctx) / 100 * BASE_SPEED_PX_PER_TICK
         while self.__subpixel >= 1:
             self.__subpixel -= 1

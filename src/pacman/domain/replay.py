@@ -1,4 +1,4 @@
-"""Record and replay per-tick input, and hash the game state (ARCHITECTURE 7)."""
+"""Record and replay per-tick input, and hash the game state."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
 
-# Serialised tick codes (T715): a direction letter (or nothing) plus ``!`` for an
+# Serialised tick codes: a direction letter (or nothing) plus ``!`` for an
 # invincibility toggle. Only these two intent fields change the game.
 _DIRECTION_CODES: Final = {
     Direction.UP: "U",
@@ -33,10 +33,15 @@ _RUN_FIELDS: Final = 2  # [code, tick count]
 class Recording:
     """A replayable game: the RNG seed, the starting lives and one intent per tick.
 
+    The JSON form keeps only the gameplay fields of each intent (the direction and
+    the invincibility toggle), so ``from_json(to_json(r)) == r`` holds only when no
+    intent sets another field such as ``pause``, ``quit``, ``debug_toggle`` or
+    ``mute_toggle``. ``PlayScene`` clears those fields before recording.
+
     Attributes:
         seed: The ``GameRng`` seed the recorded game used.
         intents: The intent passed to ``GameFlow.tick`` on each tick, in order.
-        starting_lives: The lives the recorded game started with (T714); recordings
+        starting_lives: The lives the recorded game started with; recordings
             made before the setting existed use ``STARTING_LIVES``.
     """
 
@@ -191,7 +196,7 @@ class InputReplayer:
     def step(flow: GameFlow, intent: Intent) -> list[DomainEvent]:
         """Run one recorded tick: apply its invincibility toggle, then tick ``flow``.
 
-        The order matches ``PlayScene``, which toggles before ticking (T706).
+        The order matches ``PlayScene``, which toggles before ticking.
 
         Args:
             flow: The game to advance.
@@ -219,9 +224,14 @@ class InputReplayer:
 def world_state_hash(flow: GameFlow) -> str:
     """Return a SHA-256 hex digest of the gameplay state of ``flow``.
 
-    The digest covers the phase, level, score keeper, player, ghosts (in
-    processing order), scatter/chase mode, fright timer, bonus item and the
-    remaining pellets, so two games hash equal only if they play out alike.
+    The digest covers the visible state: the phase and its elapsed ticks, level,
+    scatter/chase mode, score keeper, player position and direction, ghosts (in
+    processing order: position, direction, state, planned direction, pending
+    reversal), fright timer, bonus item and the remaining pellets. It leaves out
+    hidden state that can still change how the game plays on, such as the player's
+    buffered direction, the ghost-house counters and idle timer, the mode timer's
+    progress, the RNG position and the ``invincible`` flag. Equal hashes therefore
+    do not prove that two games will keep playing out alike.
 
     Args:
         flow: The game to hash.

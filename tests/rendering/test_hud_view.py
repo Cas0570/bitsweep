@@ -33,7 +33,7 @@ _ACCENT = _THEME.colors["text_accent"]
 _RED = _THEME.colors["text_red"]
 _MIN_WALL_MARGIN = 4  # px of free corridor between a wall and the text
 _MIN_GAME_OVER_MARGIN = (
-    1  # px: two blank tiles leave 2/3 px (synthetic test theme) and 5/4 px (original), D-058
+    1  # px: two blank tiles leave 2/3 px (synthetic theme), 5/4 px (local `original` theme)
 )
 _MIN_WORD_GAP = 8  # px between GAME and OVER: at least one blank tile
 
@@ -101,7 +101,7 @@ def test_reserve_lives_are_one_less_than_lives() -> None:
 
 
 def test_hud_shows_the_chosen_starting_lives() -> None:
-    """T714: five starting lives show four reserve icons."""
+    """Five starting lives show four reserve icons."""
     surface = _drawn(_hud(GameFlow(Maze.classic(), starting_lives=5)))
     y = (36 - 2) * TILE_SIZE
     for slot in range(4):
@@ -169,14 +169,14 @@ def _ink_and_walls(theme: Theme, flow: GameFlow) -> tuple[list[int], int, int]:
 
 def _themes() -> list[Theme]:
     themes = [_THEME]
-    local = load_local_theme("original")  # the user's local theme, if present (D-052)
+    local = load_local_theme("original")  # the user's gitignored local theme, if present
     if local is not None:
         themes.append(local)
     return themes
 
 
 def test_game_over_fits_between_the_walls_with_a_margin_and_is_centred() -> None:
-    # T505 feedback: the corridor on row 20 is bounded by the two wall pillars.
+    # The corridor on row 20 is bounded by the two wall pillars.
     for theme in _themes():
         ink, left, right = _ink_and_walls(theme, _flow_at(GameOver()))
         assert ink[0] - left - 1 >= _MIN_GAME_OVER_MARGIN, (theme.manifest.name, ink[0], left)
@@ -208,7 +208,7 @@ def test_game_over_falls_back_to_the_accent_colour_without_text_red() -> None:
 
 
 def test_ghost_points_sprite_is_drawn_centred_on_the_eaten_ghost() -> None:
-    # D-053: the theme's score sprite replaces the font text.
+    # The theme's score sprite replaces the font text.
     phase = GhostEatenFreeze((GhostEaten(GhostId.CHASER, 800, PixelPos(60, 100)),))
     x, y, width, height = _THEME.manifest.points["800"]
 

@@ -1,4 +1,4 @@
-"""Elroy: the chaser's upgrade from pellets remaining (MECHANICS 6.6, 5.5)."""
+"""Elroy: the chaser speeds up and stops scattering once few pellets remain."""
 
 from dataclasses import replace
 
@@ -46,13 +46,13 @@ def chaser(tile: TilePos = OPEN_TILE) -> ChaserGhost:
 @pytest.mark.parametrize(
     ("level", "pellets", "stage"),
     [
-        # MECHANICS 3.1 level 1: Elroy 1 at <= 20 pellets, Elroy 2 at <= 10.
+        # Level 1: Elroy 1 at <= 20 pellets remaining, Elroy 2 at <= 10.
         (1, 21, 0),
         (1, 20, 1),
         (1, 11, 1),
         (1, 10, 2),
         (1, 0, 2),
-        # MECHANICS 3.1 level 19: Elroy 1 at <= 120 pellets, Elroy 2 at <= 60.
+        # Level 19: Elroy 1 at <= 120 pellets remaining, Elroy 2 at <= 60.
         (19, 121, 0),
         (19, 120, 1),
         (19, 61, 1),
@@ -60,7 +60,6 @@ def chaser(tile: TilePos = OPEN_TILE) -> ChaserGhost:
     ],
 )
 def test_elroy_stage_follows_the_level_thresholds(level: int, pellets: int, stage: int) -> None:
-    # MECHANICS 6.6
     assert chaser().elroy_level(make_ctx(level, pellets)) == stage
 
 
@@ -76,12 +75,12 @@ def test_elroy_stage_follows_the_level_thresholds(level: int, pellets: int, stag
     ],
 )
 def test_elroy_speed_on_open_tiles(level: int, pellets: int, expected: int) -> None:
-    # MECHANICS 5.5 rules 5 and 6, 3.1
+    # Off the tunnel and not frightened: Elroy speed if in Elroy, else the level's ghost speed.
     assert chaser().speed_pct(make_ctx(level, pellets)) == expected
 
 
 def test_tunnel_and_fright_speeds_come_before_elroy() -> None:
-    # MECHANICS 5.5: rules 3 (tunnel) and 4 (frightened) precede rule 5 (Elroy).
+    # Tunnel speed and frightened speed both beat Elroy speed.
     ctx = make_ctx(1, 0)
     in_tunnel = chaser(TUNNEL_TILE)
     frightened = chaser()
@@ -94,19 +93,17 @@ def test_tunnel_and_fright_speeds_come_before_elroy() -> None:
 
 @pytest.mark.parametrize("pellets", [20, 10])
 def test_chaser_in_elroy_chases_during_scatter(pellets: int) -> None:
-    # MECHANICS 6.6
     ctx = make_ctx(1, pellets, GhostMode.SCATTER)
     assert chaser().target_tile(ctx) == PLAYER
 
 
 def test_chaser_without_elroy_scatters() -> None:
-    # MECHANICS 6.1, 6.6
     assert chaser().target_tile(make_ctx(1, 21, GhostMode.SCATTER)) == CHASER_SCATTER_TARGET
 
 
 @pytest.mark.parametrize("cls", [AmbusherGhost, FlankerGhost, ShyGhost])
 def test_only_the_chaser_has_elroy(cls: type[Ghost]) -> None:
-    # MECHANICS 6.6: the other ghosts keep scatter and normal speed with few pellets.
+    # The other ghosts keep scatter and normal speed with few pellets.
     ghost = cls(OPEN_TILE.center, Direction.LEFT)
     ctx = make_ctx(1, 0, GhostMode.SCATTER)
     assert (ghost.elroy_level(ctx), ghost.speed_pct(ctx), ghost.target_tile(ctx)) == (
@@ -117,7 +114,7 @@ def test_only_the_chaser_has_elroy(cls: type[Ghost]) -> None:
 
 
 def test_suspended_elroy_uses_normal_speed_and_scatter() -> None:
-    # MECHANICS 6.6: after a life is lost Elroy is suspended.
+    # After a life is lost Elroy is suspended until the shy ghost starts leaving the house.
     ghost = chaser()
     ghost.suspend_elroy()
     ctx = make_ctx(1, 5, GhostMode.SCATTER)
@@ -130,7 +127,7 @@ def test_suspended_elroy_uses_normal_speed_and_scatter() -> None:
 
 
 def test_resumed_elroy_follows_pellets_remaining_again() -> None:
-    # MECHANICS 6.6: it resumes based on pellets remaining.
+    # It resumes based on pellets remaining.
     ghost = chaser()
     ghost.suspend_elroy()
     ghost.resume_elroy()
@@ -139,7 +136,7 @@ def test_resumed_elroy_follows_pellets_remaining_again() -> None:
 
 
 def test_elroy_2_speed_comes_from_the_level_spec() -> None:
-    # MECHANICS 3.1, 5.5 rule 5
+    # A chaser in Elroy 2 uses the level table's Elroy 2 speed.
     ctx = make_ctx(1, 0)
     ctx = replace(ctx, level=replace(ctx.level, elroy2_speed_pct=99))
     assert chaser().speed_pct(ctx) == 99

@@ -1,3 +1,5 @@
+"""Validate a theme's manifest.json, collecting every problem before failing."""
+
 import re
 import struct
 from collections.abc import Mapping
@@ -11,7 +13,8 @@ from pacman.core.direction import Direction
 
 _COORDINATE_LENGTH = 2
 _TILE = 8  # pixels per maze tile
-_DOOR_OFFSET_LIMIT = 7  # door bar is 2 px tall inside an 8 px tile
+# Exclusive upper bound: the door bar may move down 0 to 6 px from its default row.
+_DOOR_OFFSET_LIMIT = 7
 _FRAME_SIZE = (16, 16)
 _GLYPH_SIZE = (8, 8)
 _CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!-./:" '
@@ -92,7 +95,7 @@ class AnimationManifest:
 class FontManifest:
     """Describe a font sheet with glyphs in row-major charset order.
 
-    ``blocks`` is optional (D-056): it maps a ``#RRGGBB`` text colour to the glyph
+    ``blocks`` is optional: it maps a ``#RRGGBB`` text colour to the glyph
     row where a pre-coloured copy of the charset starts. Drawing in exactly such
     a colour copies that block as it is; any other colour tints the first copy.
     Themes without blocks tint a single white-on-transparent set.
@@ -129,7 +132,7 @@ class PelletSprite:
 
 @dataclass(frozen=True, slots=True)
 class PelletSprites:
-    """Optional sprite-sheet pictures for dots and energizers (D-054).
+    """Optional sprite-sheet pictures for dots and energizers.
 
     A missing picture falls back to the numeric ``PelletStyle``.
     """
@@ -161,7 +164,7 @@ class AttractGhost:
 
 @dataclass(frozen=True, slots=True)
 class AttractManifest:
-    """Optional title introduction (T710, D-057): a header and one entry per ghost.
+    """Optional title introduction: a header and one entry per ghost.
 
     Every ghost has one line per language; the lines are shown in list order
     (the manifest decides which language comes first). All text uses charset
@@ -180,13 +183,13 @@ class ThemeManifest:
     from the default position (tile centre minus one pixel) to match wall art.
     ``points`` (optional) maps a score popup value (``"200"`` ... ``"5000"``) to
     its ``(x, y, width, height)`` pixel rect on the sprite sheet; a missing value
-    is drawn with the bitmap font instead (D-053). An optional ``player.round``
+    is drawn with the bitmap font instead. An optional ``player.round``
     animation is the full-circle frame shown while a round starts. ``pellets``
     (optional) is a ``PelletStyle`` read from ``dot_size``, ``dot_offset`` and
-    ``energizer_rows`` (D-054). ``pellet_sprites`` (optional) holds ``dot`` and
+    ``energizer_rows``. ``pellet_sprites`` (optional) holds ``dot`` and
     ``energizer`` entries, each ``{"rect": [x, y, w, h], "offset": [x, y]}``: the
     picture on the sheet and where it is drawn inside the 8 px tile; it wins over
-    ``pellets`` for the entries it has (D-054).
+    ``pellets`` for the entries it has.
     """
 
     name: str
@@ -305,6 +308,8 @@ class _Validator:
         if not file:
             return "", None
         try:
+            # Reads only the PNG signature, the IHDR chunk header and the image width and
+            # height (two big-endian u32), without decoding the image.
             with self.base_path.joinpath(file).open("rb") as stream:
                 header = stream.read(len(_PNG_HEADER) + 8)
             if len(header) == len(_PNG_HEADER) + 8 and header.startswith(_PNG_HEADER):
@@ -450,6 +455,7 @@ class _Validator:
             return None
         table = self.table(value, "attract")
         header = self.text(table.get("header"), "attract.header", charset)
+        # The title scene lines up each closing nickname quote under the header's last M.
         if "M" not in header:
             self.problems.append(
                 "attract.header: needs an M (the nickname quotes line up under it)"
@@ -530,6 +536,7 @@ class _Validator:
             self.problems.append("font.blocks: expected an object of #RRGGBB to glyph row")
             return {}
         columns = size[0] // _GLYPH_SIZE[0] if size is not None else 0
+        # Ceiling division: the glyph rows one copy of the charset fills.
         rows_needed = -(-len(charset) // columns) if columns else 0
         sheet_rows = size[1] // _GLYPH_SIZE[1] if size is not None else None
         blocks: dict[str, int] = {}
@@ -556,6 +563,7 @@ class _Validator:
 
 
 def _frame_fits(frame: tuple[int, int], sheet_size: tuple[int, int] | None) -> bool:
+    # Frame coordinates are grid cells (units of _FRAME_SIZE); sheet_size is in pixels.
     x, y = frame
     if x < 0 or y < 0:
         return False
@@ -565,6 +573,7 @@ def _frame_fits(frame: tuple[int, int], sheet_size: tuple[int, int] | None) -> b
 
 
 def _rect_fits(value: object, sheet_size: tuple[int, int] | None) -> bool:
+    # The rect and sheet_size are both in sprite-sheet pixels.
     if not isinstance(value, list) or len(value) != _RECT_LENGTH:
         return False
     if any(type(item) is not int for item in value):

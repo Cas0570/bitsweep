@@ -31,7 +31,7 @@ from pacman.domain.mode_controller import ModeController
 from pacman.domain.pellets import PelletField
 from pacman.domain.scoring import ScoreKeeper
 
-# MECHANICS 11.1 and 4.5
+# Points per pellet kind, and how many ticks the player stops moving after eating one.
 _POINTS = MappingProxyType({PelletKind.DOT: DOT_POINTS, PelletKind.ENERGIZER: ENERGIZER_POINTS})
 _PAUSE_TICKS = MappingProxyType(
     {PelletKind.DOT: DOT_PAUSE_TICKS, PelletKind.ENERGIZER: ENERGIZER_PAUSE_TICKS}
@@ -54,7 +54,8 @@ class World:
             maze: The maze layout to play in.
             level: The 1-based level number.
             rng: The game RNG; a ``GameRng(RNG_SEED)`` when omitted. It is
-                re-seeded here, at the start of the level (MECHANICS 8.2).
+                re-seeded here and at the start of every level and life, so each one
+                replays the same random sequence and patterns work.
             scores: The game's score and lives, carried across levels; a new
                 ``ScoreKeeper`` when omitted.
         """
@@ -92,7 +93,7 @@ class World:
 
     @property
     def level_number(self) -> int:
-        """Return the 1-based, unbounded level number (MECHANICS 2.3)."""
+        """Return the 1-based, unbounded level number."""
         return self.__level_number
 
     @property
@@ -112,7 +113,7 @@ class World:
 
     @property
     def ghosts(self) -> Mapping[GhostId, Ghost]:
-        """Return the ghosts by id, in processing order (MECHANICS 2.1 step 5)."""
+        """Return the ghosts by id, in processing order: chaser, ambusher, flanker, shy."""
         return MappingProxyType(self.__ghosts)
 
     @property
@@ -127,7 +128,7 @@ class World:
 
     @property
     def bonus(self) -> BonusItem:
-        """Return the bonus item; game flow calls ``remove`` on death and level end (11.3)."""
+        """Return the bonus item; game flow calls ``remove`` on death and level end."""
         return self.__bonus
 
     def ghost_targets(self) -> Mapping[GhostId, TilePos]:
@@ -139,12 +140,12 @@ class World:
 
     @property
     def eaten_ghosts(self) -> tuple[GhostEaten, ...]:
-        """Return the ghosts eaten in the latest tick, in personality order (8.4)."""
+        """Return the ghosts eaten in the latest tick, in personality order."""
         return self.__eaten
 
     @property
     def is_player_caught(self) -> bool:
-        """Return whether a ghost killed the player in the latest tick (MECHANICS 10)."""
+        """Return whether a ghost killed the player in the latest tick."""
         return self.__player_caught
 
     @property
@@ -154,36 +155,42 @@ class World:
 
     @property
     def scores(self) -> ScoreKeeper:
-        """Return the game's score, lives and high score (MECHANICS 11)."""
+        """Return the game's score, lives and high score."""
         return self.__scores
 
     def step(self, intent: Intent) -> list[DomainEvent]:
-        """Run one PLAYING tick in the order of MECHANICS 2.1 and return its events."""
-        # MECHANICS 2.1 step 1: read the input intent.
+        """Run one PLAYING tick and return its events.
+
+        The order is: input, timers, player and pellet, house release, ghosts in
+        personality order, collisions, bonus item, scoring.
+        """
+        # Step 1: read the input intent.
         if intent.direction is not None:
             self.__player.set_desired(intent.direction)
-        # Step 2: advance the fright timer, or the scatter/chase timer when no fright
-        # runs (the mode timer is paused meanwhile, MECHANICS 7).
+        # Step 2: advance the timers. The mode timer goes first; it is paused during a fright,
+        # and a fright that ends this tick resumes it from the next tick. Swapping the two calls
+        # would let the mode timer count the fright's last tick.
         events = self.__advance_mode_timer()
         events.extend(self.__advance_fright_timer())
-        # Tiles at the start of the tick, for the swap check (MECHANICS 10, 12).
+        # Tiles at the start of the tick, so a player and ghost that swap tiles still collide.
         player_before = self.__player.tile
         ghosts_before = {ghost_id: ghost.tile for ghost_id, ghost in self.__ghosts.items()}
         # Step 3: move the player (Player skips movement during eating pauses)
-        # and eat the pellet on his tile; an energizer starts a fright (8.1).
+        # and eat the pellet on his tile; an energizer starts a fright.
         self.__player.tick(self.__context())
         pellet_events = self.__eat_pellet()
         events.extend(pellet_events)
         self.__eaten, self.__player_caught = (), False
         if self.__pellets.is_cleared:
-            # MECHANICS 2.2: the last pellet ends PLAYING; nothing else moves this tick.
+            # Eating the last pellet ends the tick at once: no ghost moves or collides, so the
+            # level clears even if a ghost would have caught the player.
             return [*events, *self.__scores.award(events)]
-        # Step 4: ghost-house release logic; the idle timer counts pellet-free ticks
-        # (MECHANICS 9.3-9.5).
+        # Step 4: ghost-house release logic. A pellet tick resets the idle timer instead of
+        # advancing it, so the two house calls are alternatives, not a sequence.
         self.__release(self.__house.on_pellet_eaten() if pellet_events else self.__house.tick())
         # Step 5: move each ghost in personality order; each sees the moves before it.
         self.__move_ghosts()
-        # Step 6: resolve collisions in personality order (MECHANICS 10).
+        # Step 6: resolve collisions in personality order.
         events.extend(
             self.__collisions.resolve(
                 self.__player,
@@ -195,23 +202,23 @@ class World:
         )
         self.__eaten = self.__collisions.last_eaten
         self.__player_caught = self.__collisions.caught_player
-        # Step 7: bonus item pickup and lifetime, then a spawn at 70 or 170 pellets
-        # eaten (MECHANICS 11.3). A caught player freezes everything (2.2): no pickup.
+        # Step 7: bonus item pickup and lifetime, then a spawn check against
+        # BONUS_SPAWN_PELLETS. A caught player freezes everything: no pickup.
         if not self.__player_caught:
             events.extend(self.__advance_bonus(spawn_check=bool(pellet_events)))
-        # Points from pellets, eaten ghosts and the bonus item; reaching 10,000 awards the extra
-        # life (MECHANICS 11.1, 11.2).
+        # Points from pellets, eaten ghosts and the bonus item; reaching EXTRA_LIFE_SCORE awards
+        # the extra life.
         events.extend(self.__scores.award(events))
         # Step 8: emit the tick's events.
         return events
 
     def restart_life(self) -> None:
-        """Start a new life after one was lost (MECHANICS 2.2).
+        """Start a new life after one was lost.
 
         Pellets stay eaten; the actors return to their start poses, the house
-        starts its global counter (9.4), Elroy is suspended (6.6), the mode
-        schedule and the fright stop and restart (7), the RNG is re-seeded (8.2)
-        and the bonus item disappears (11.3).
+        starts its global counter, Elroy is suspended, the mode schedule and the
+        fright stop and restart, the RNG is re-seeded and the bonus item
+        disappears.
         """
         self.__reset_actors(self.__level_number)
         self.__release(self.__house.on_life_lost())
@@ -219,12 +226,12 @@ class World:
         self.__bonus.remove()
 
     def start_level(self, level: int) -> None:
-        """Start ``level`` with the score and lives carried over (MECHANICS 2.2, 2.3).
+        """Start ``level`` with the score and lives carried over.
 
-        The pellets are refilled, the level spec (3) applies, the actors return
-        to their start poses, house counters reset (9.3), Elroy is no longer
-        suspended, the mode schedule restarts (7), the RNG is re-seeded (8.2)
-        and the bonus item is removed with both spawns re-armed (11.3).
+        The pellets are refilled, the level's parameters apply, the actors return
+        to their start poses, house counters reset, Elroy is no longer suspended,
+        the mode schedule restarts, the RNG is re-seeded and the bonus item is
+        removed with both spawns re-armed.
 
         Args:
             level: The 1-based level number; unbounded.
@@ -242,7 +249,7 @@ class World:
         self.__bonus.reset(level)
 
     def suspend_elroy(self) -> None:
-        """Suspend Elroy after the player lost a life (MECHANICS 6.6).
+        """Suspend Elroy after the player lost a life.
 
         Elroy resumes, based on pellets remaining, when the shy ghost starts
         leaving the house.
@@ -260,29 +267,34 @@ class World:
         self.__eaten, self.__player_caught = (), False
 
     def __release(self, ghost_ids: tuple[GhostId, ...]) -> None:
-        """Let the ghosts the house returned leave it (MECHANICS 9.6)."""
+        """Let the ghosts the house returned leave it."""
         for ghost_id in ghost_ids:
             self.__ghosts[ghost_id].release()
-            # MECHANICS 6.6: the shy ghost starting to leave ends an Elroy suspension.
+            # After a lost life the chaser's Elroy speed-up stays off until the shy ghost
+            # starts leaving the house.
             if ghost_id is GhostId.SHY:
                 for ghost in self.__ghosts.values():
                     ghost.resume_elroy()
 
     def __move_ghosts(self) -> None:
-        """Move each ghost; revived ghosts wait under the house rules again (9.1)."""
+        """Move each ghost; revived ghosts wait under the house rules again.
+
+        The ``TickContext`` is rebuilt for each ghost on purpose: the flanker then
+        aims from the chaser's tile after the chaser moved this tick.
+        """
         revived: list[GhostId] = []
         for ghost_id, ghost in self.__ghosts.items():
             was_waiting = ghost.is_waiting
             ghost.tick(self.__context())
             if ghost.is_waiting and not was_waiting:
                 revived.append(ghost_id)
-        # MECHANICS 9.1: the personal counter usually already reached its limit,
+        # The personal counter usually already reached its limit,
         # so the house releases the ghost again at once. The chaser never waits.
         for ghost_id in revived:
             self.__release(self.__house.admit(ghost_id))
 
     def __advance_bonus(self, *, spawn_check: bool) -> list[DomainEvent]:
-        """Run the bonus item's tick and, after a pellet, its spawn check (11.3)."""
+        """Run the bonus item's tick and, after a pellet, its spawn check."""
         events: list[DomainEvent] = []
         bonus_event = self.__bonus.tick(self.__player.tile)
         if bonus_event is not None:
@@ -294,7 +306,11 @@ class World:
         return events
 
     def __advance_mode_timer(self) -> list[DomainEvent]:
-        """Tick the scatter/chase timer; a change reverses or is remembered (5.4, 9.6)."""
+        """Tick the scatter/chase timer.
+
+        A mode change makes the ghosts roaming the maze reverse; ghosts in the house
+        remember it and leave facing right instead of left.
+        """
         mode_change = self.__modes.tick()
         if mode_change is None:
             return []
@@ -303,7 +319,7 @@ class World:
         return [mode_change]
 
     def __advance_fright_timer(self) -> list[DomainEvent]:
-        """Tick a running fright; at its end the ghosts and the mode timer resume (8.3)."""
+        """Tick a running fright; at its end the ghosts and the mode timer resume."""
         event = self.__fright.tick()
         if event is None:
             return []
@@ -314,18 +330,18 @@ class World:
         return [event]
 
     def __start_fright(self) -> list[DomainEvent]:
-        """Start or restart the fright and reverse the ghosts (MECHANICS 8.1, 5.4)."""
+        """Start or restart the fright and reverse the ghosts."""
         started = self.__fright.start()
-        self.__collisions.on_energizer()  # MECHANICS 8.4: the ghost combo restarts.
+        self.__collisions.on_energizer()  # The ghost combo restarts at 200 points.
         for ghost in self.__ghosts.values():
             ghost.on_energizer(frightens=started is not None)
         if started is None:
-            return []  # MECHANICS 8.1: no fright on this level; the ghosts only reverse.
+            return []  # No fright on this level; the ghosts only reverse.
         self.__modes.pause()
         return [started]
 
     def __eat_pellet(self) -> list[DomainEvent]:
-        """Eat the pellet on the player's tile, if any (MECHANICS 4.5, 11.1)."""
+        """Eat the pellet on the player's tile, if any, and start the eating pause."""
         kind = self.__pellets.eat(self.__player.tile)
         if kind is None:
             return []

@@ -1,4 +1,4 @@
-"""The settings screen (T714)."""
+"""The settings screen."""
 
 from dataclasses import fields, replace
 from pathlib import Path

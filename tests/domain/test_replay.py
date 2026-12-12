@@ -1,10 +1,11 @@
-"""Determinism and replay (ARCHITECTURE 7, MECHANICS 8.2).
+"""Determinism and replay: the same seed and per-tick inputs give the same game, including the
+frightened ghosts' random turns.
 
 Golden hash: ``GOLDEN_HASH`` is the state hash after ``scripted_intents()``
 (3000 ticks of level 1 on the classic maze, seed ``RNG_SEED``). It must only
 change when gameplay changes on purpose. To update it, run
 ``uv run python -m tests.domain.test_replay``, paste the printed hash into
-``GOLDEN_HASH`` and name the gameplay change in the task summary.
+``GOLDEN_HASH`` and explain the gameplay change in the commit message.
 """
 
 import json
@@ -68,7 +69,7 @@ def test_recording_is_a_snapshot() -> None:
 
 
 def test_replay_gives_identical_state_hash() -> None:
-    """ARCHITECTURE 7: same seed + same per-tick inputs => same state."""
+    """Same seed + same per-tick inputs => same state."""
     flow, recording = _recorded_game(scripted_intents(1500))
     replayed = InputReplayer(recording).replay(Maze.classic())
     assert world_state_hash(replayed) == world_state_hash(flow)
@@ -96,7 +97,7 @@ def test_feed_continues_an_existing_game() -> None:
 
 
 def test_recording_carries_the_starting_lives() -> None:
-    """T714/T715: a recording replays with the lives its game started with."""
+    """A recording replays with the lives its game started with."""
     assert Recording(RNG_SEED, ()).starting_lives == STARTING_LIVES  # older recordings
     recorder = InputRecorder(RNG_SEED, starting_lives=5)
     recorder.record(NO_INTENT)
@@ -106,7 +107,7 @@ def test_recording_carries_the_starting_lives() -> None:
 
 
 def test_json_round_trip_keeps_gameplay_fields_and_run_length_codes() -> None:
-    """T715: the saved form survives JSON and replays to the same state."""
+    """The saved form survives JSON and replays to the same state."""
     intents = (
         NO_INTENT,
         NO_INTENT,
@@ -150,7 +151,7 @@ def test_has_player_input_needs_a_direction() -> None:
 
 
 def test_replayer_applies_the_invincibility_toggle_before_the_tick() -> None:
-    """T706/T715: F2 changes the game, so a replay repeats it like PlayScene does."""
+    """F2 (invincibility) changes the game, so a replay repeats it the way PlayScene does."""
     recording = Recording(RNG_SEED, (Intent(invincible_toggle=True), NO_INTENT))
     assert InputReplayer(recording).replay(Maze.classic()).world.invincible
 

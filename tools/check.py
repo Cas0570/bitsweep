@@ -1,7 +1,7 @@
 """Run the full quality gate: format, lint, type-check, tests.
 
 Usage:
-    uv run python tools/check.py          # check only (what CI / review uses)
+    uv run python tools/check.py          # check only (what review uses)
     uv run python tools/check.py --fix    # auto-format and auto-fix lint first
 
 Exits non-zero if any step fails. Every step runs even if an earlier one fails,

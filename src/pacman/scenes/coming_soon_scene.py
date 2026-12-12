@@ -19,8 +19,8 @@ _HINT_ROW = 30
 class ComingSoonScene(Scene):
     """Interim screen behind a menu button whose real screen does not exist yet.
 
-    Escape returns to the menu. The App swaps it for the real scene through its screen
-    factories (T714 settings, T715 replay).
+    Escape returns to the menu. The App replaces it with the real screen through its screen
+    factories.
     """
 
     def __init__(self, theme: Theme, title: str, on_back: Callable[[], None]) -> None:

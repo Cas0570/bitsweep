@@ -1,4 +1,4 @@
-"""App wiring of the persistent high score (T717, D-065)."""
+"""App wiring of the persistent high score."""
 
 from dataclasses import replace
 from pathlib import Path

@@ -25,7 +25,7 @@ _ANIMATION_TICKS = 12
 
 
 def _world(start_row: str) -> World:
-    # The player starts on tile (13, 26) facing left (MECHANICS 1.2).
+    # The player starts on tile (13, 26) facing left.
     return World(Maze.from_rows((_WALLS, start_row, _WALLS), row_offset=25))
 
 
@@ -42,7 +42,7 @@ def _advance(world: World, view: PlayerView) -> None:
 
 
 def test_player_view_draws_anchored_on_the_player_center() -> None:
-    # ASSETS 3.2: 16 x 16 sprite, top-left at (x - 7, y - 8).
+    # 16 x 16 sprite, top-left at (x - 7, y - 8).
     view = PlayerView(_world(_WALLS).player, ThemeLoader.load(DEFAULT_THEME))
 
     bounds = _drawn(view).get_bounding_rect()
@@ -55,7 +55,7 @@ def test_player_view_draws_anchored_on_the_player_center() -> None:
 
 
 def test_player_view_holds_its_frame_while_blocked() -> None:
-    # The start tile is boxed in: the player stops at its center (MECHANICS 4.2).
+    # The start tile is boxed in: the player stops at its center.
     world = _world("#" * 13 + " " + "#" * 14)
     view = PlayerView(world.player, ThemeLoader.load(DEFAULT_THEME))
     _advance(world, view)
@@ -78,7 +78,7 @@ def test_player_view_animates_while_moving() -> None:
 
 
 def test_ghost_view_draws_each_ghost_anchored_and_animated() -> None:
-    # ASSETS 3.1 ghost.<id>.move.<dir>, ASSETS 3.2 anchor.
+    # Clip ghost.<id>.move.<dir>, drawn at the sprite anchor.
     theme = ThemeLoader.load(DEFAULT_THEME)
     world = World(Maze.classic())
     views = {
@@ -128,7 +128,7 @@ def _first_frame_of(theme: Theme, key: str, ghost: Ghost) -> bytes:
 def _frightened_view() -> tuple[World, Ghost, GhostView, Theme]:
     theme = ThemeLoader.load(DEFAULT_THEME)
     world = _world(_ENERGIZER_ROW)
-    # The shy ghost waits in the house the whole time, frightened too (MECHANICS 8.1).
+    # The shy ghost waits in the house the whole time, frightened too.
     ghost = world.ghosts[GhostId.SHY]
     view = GhostView(GhostId.SHY, ghost, theme, world.fright)
     while not world.fright.is_active:
@@ -137,7 +137,7 @@ def _frightened_view() -> tuple[World, Ghost, GhostView, Theme]:
 
 
 def test_ghost_view_shows_the_frightened_clip_during_a_fright() -> None:
-    # ASSETS 3.1 ghost.frightened, MECHANICS 8.1
+    # Clip ghost.frightened.
     _, ghost, view, theme = _frightened_view()
 
     drawn = pygame.image.tobytes(_drawn(view), "RGBA")
@@ -146,7 +146,7 @@ def test_ghost_view_shows_the_frightened_clip_during_a_fright() -> None:
 
 
 def test_ghost_view_alternates_flashing_and_frightened_looks() -> None:
-    # MECHANICS 8.3 (est.): 7 ticks alternate look, then 7 ticks normal look.
+    # Estimated, not in the original arcade data: 7 ticks alternate look, 7 ticks normal look.
     world, ghost, view, theme = _frightened_view()
     while not world.fright.shows_alternate_look:
         world.step(NO_INTENT)
@@ -164,7 +164,6 @@ def test_ghost_view_alternates_flashing_and_frightened_looks() -> None:
 
 
 def test_ghost_view_returns_to_the_move_clip_after_the_fright() -> None:
-    # MECHANICS 8.3
     world, ghost, view, theme = _frightened_view()
     while world.fright.is_active:
         world.step(NO_INTENT)
@@ -179,7 +178,7 @@ def test_ghost_view_returns_to_the_move_clip_after_the_fright() -> None:
 
 
 def test_ghost_view_shows_the_eyes_clip_for_an_eaten_ghost() -> None:
-    # ASSETS 3.1 ghost.eyes.<dir>, MECHANICS 9.1
+    # Clip ghost.eyes.<dir>.
     _, ghost, view, theme = _frightened_view()
     ghost.eat()
 
@@ -190,7 +189,7 @@ def test_ghost_view_shows_the_eyes_clip_for_an_eaten_ghost() -> None:
 
 
 def test_player_view_plays_the_death_clip_while_dying_and_restarts_it() -> None:
-    # MECHANICS 2.2 DYING; ASSETS 3.1 player.death
+    # Clip player.death while the player is dying.
     theme = ThemeLoader.load(DEFAULT_THEME)
     view = PlayerView(_world(_WALLS).player, theme)
     alive = _drawn(view).get_view("1").raw

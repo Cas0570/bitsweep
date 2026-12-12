@@ -32,7 +32,7 @@ def test_keys_steer_the_player_and_eaten_pellets_reach_the_bus() -> None:
 
 
 def test_score_is_drawn_top_left() -> None:
-    # T303: the score is drawn on row 1, ending at column 6.
+    # The score is drawn on row 1, ending at column 6.
     theme = ThemeLoader.load(DEFAULT_THEME)
     scene = PlayScene(theme)
     surface = VirtualScreen().surface
@@ -70,7 +70,7 @@ def _is_drawn_at_start(scene: PlayScene, background: tuple[int, int, int]) -> tu
 
 
 def test_actors_appear_for_the_second_half_of_the_new_game_ready() -> None:
-    # MECHANICS 2.2: READY (new game) shows the actors for its second half.
+    # READY (new game) shows the actors for its second half.
     theme = ThemeLoader.load(DEFAULT_THEME)
     scene = PlayScene(theme)
     background = theme.colors["background"]
@@ -96,7 +96,7 @@ def test_f2_toggles_invincibility_and_a_new_game_clears_it() -> None:
 
 
 def test_death_animation_changes_the_player_image_after_the_freeze() -> None:
-    # MECHANICS 2.2: DYING freezes, then the death animation plays.
+    # DYING freezes, then the death animation plays.
     scene = PlayScene(ThemeLoader.load(DEFAULT_THEME))
     for _ in range(20_000):
         if scene.flow.phase.kind is GamePhaseKind.DYING:

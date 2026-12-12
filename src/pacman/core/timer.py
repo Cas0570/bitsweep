@@ -2,7 +2,11 @@ TICKS_PER_SECOND = 60
 
 
 def seconds_to_ticks(seconds: float) -> int:
-    """Convert seconds to the nearest whole simulation tick."""
+    """Convert seconds to whole simulation ticks.
+
+    Uses Python's ``round``, so an exact half goes to the even tick (1.5 ticks gives 2,
+    0.5 ticks gives 0).
+    """
     return round(seconds * TICKS_PER_SECOND)
 
 

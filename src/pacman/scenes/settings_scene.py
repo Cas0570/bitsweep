@@ -1,4 +1,4 @@
-"""The settings screen behind the menu's Settings button (T714)."""
+"""The settings screen behind the menu's Settings button."""
 
 from __future__ import annotations
 
@@ -45,8 +45,8 @@ VOLUME_STEPS: Final = 10
 VOLUME_STEP: Final = 1 / VOLUME_STEPS
 SLIDER_FIRST_X: Final = VALUE_COL * TILE_SIZE + TILE_SIZE // 2  # centre of the 0 mark
 SLIDER_SPACING: Final = TILE_SIZE
-_DOT_SIZE = 2  # px, like a maze dot (ASSETS 3.2)
-_DISC_RADIUS = 4  # px, an 8 x 8 energizer-like disc (ASSETS 3.2)
+_DOT_SIZE = 2  # px, the size of a maze dot
+_DISC_RADIUS = 4  # px, an 8 x 8 disc like an energizer
 _PERCENT = 100
 # Keys the game itself uses (quit/cancel, debug overlay, invincibility, fullscreen).
 RESERVED_KEYS: Final = frozenset((pygame.K_ESCAPE, pygame.K_F1, pygame.K_F2, pygame.K_F11))
@@ -80,6 +80,8 @@ def entry_row(index: int) -> int:
 
 def entry_rect(index: int) -> pygame.Rect:
     """Return the full-width logical pixel band of the entry at ``index``."""
+    # Each band is ENTRY_ROW_STEP tiles tall and centred on the 8 px text row, so adjacent
+    # bands touch without gaps and hover hit-testing has no dead rows.
     top = entry_row(index) * TILE_SIZE - (ENTRY_ROW_STEP * TILE_SIZE - TILE_SIZE) // 2
     return pygame.Rect(0, top, SCREEN_WIDTH, ENTRY_ROW_STEP * TILE_SIZE)
 
@@ -327,6 +329,7 @@ class LivesEntry(ChoiceEntry[int]):
 
     def click(self, editor: SettingsEditor, x: int) -> None:
         """Pick the count of the icon slot under the click; elsewhere cycle."""
+        # Slots are SPRITE_SIZE px wide from the value column; slot n means n + 1 lives.
         slot = (x - VALUE_COL * TILE_SIZE) // SPRITE_SIZE
         if 0 <= slot < MAX_STARTING_LIVES and x >= VALUE_COL * TILE_SIZE:
             self._choose(editor, slot + 1)

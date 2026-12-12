@@ -1,4 +1,4 @@
-"""Global scatter/chase mode timer (MECHANICS 7)."""
+"""Global scatter/chase mode timer."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ class ModeController:
     The controller starts in the first scatter phase. Each unpaused tick counts
     towards the current phase; when the phase's duration is reached the next
     phase begins and a ``ModeChanged`` event is returned, so the world can
-    order the forced reversals of MECHANICS 5.4.
+    order the forced reversal every scatter/chase change causes.
     """
 
     def __init__(self, level: int) -> None:
@@ -61,7 +61,7 @@ class ModeController:
         return ModeChanged(mode=self.mode)
 
     def pause(self) -> None:
-        """Freeze the timer while a fright is active (MECHANICS 7)."""
+        """Freeze the timer while a fright is active."""
         self._paused = True
 
     def resume(self) -> None:

@@ -1,4 +1,4 @@
-"""Saved replay files (T715)."""
+"""Saved replay files."""
 
 import json
 import logging
@@ -47,7 +47,7 @@ def test_save_and_load_round_trip(tmp_path: Path) -> None:
 
 
 def test_loaded_replay_reproduces_the_saved_hash(tmp_path: Path) -> None:
-    """ARCHITECTURE 7: a saved game replays to the hash stored with it."""
+    """A saved game replays to the hash stored with it."""
     recording = Recording(RNG_SEED, scripted_intents(1200), 4)
     played = InputReplayer(recording).replay(Maze.classic(), ScoreKeeper(high_score=5000))
     store = ReplayStore(tmp_path)

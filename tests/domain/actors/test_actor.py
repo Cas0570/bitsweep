@@ -48,7 +48,7 @@ def ctx() -> TickContext:
 
 
 def test_tick_accumulates_fractional_pixels(ctx: TickContext) -> None:
-    # MECHANICS 0
+    # Speed is fractional pixels per tick; the actor moves only in whole 1-px steps.
     start = TilePos(1, 0).center
     actor = StraightActor(start, Direction.RIGHT)
 
@@ -68,7 +68,7 @@ def test_tick_accumulates_fractional_pixels(ctx: TickContext) -> None:
 def test_tick_wraps_in_both_directions(
     ctx: TickContext, x: int, direction: Direction, expected_x: int
 ) -> None:
-    # MECHANICS 1.3
+    # On the tunnel row x wraps within [TUNNEL_WRAP_MIN_X, TUNNEL_WRAP_MAX_X).
     y = TilePos(0, TUNNEL_ROW).center.y
     actor = StraightActor(PixelPos(x, y), direction)
 
@@ -78,7 +78,6 @@ def test_tick_wraps_in_both_directions(
 
 
 def test_horizontal_step_on_another_row_does_not_wrap(ctx: TickContext) -> None:
-    # MECHANICS 1.3
     y = TilePos(0, TUNNEL_ROW - 1).center.y
     actor = StraightActor(PixelPos(TUNNEL_WRAP_MIN_X, y), Direction.LEFT)
 
@@ -88,7 +87,7 @@ def test_horizontal_step_on_another_row_does_not_wrap(ctx: TickContext) -> None:
 
 
 def test_turn_at_tile_center(ctx: TickContext) -> None:
-    # MECHANICS 0
+    # A turn takes effect only on the tile's center pixel.
     tile = TilePos(1, 1)
     start = PixelPos(tile.center.x - 1, tile.center.y)
     actor = StraightActor(start, Direction.RIGHT)
@@ -112,7 +111,6 @@ def test_turn_at_tile_center(ctx: TickContext) -> None:
 
 
 def test_reset_restores_position_direction_and_fraction(ctx: TickContext) -> None:
-    # MECHANICS 0
     actor = StraightActor(TilePos(0, 0).center, Direction.RIGHT)
     for _ in range(75):
         actor.tick(ctx)

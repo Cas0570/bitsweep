@@ -1,3 +1,5 @@
+"""The abstract ghost: tile-ahead navigation driven by a behaviour state."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -17,8 +19,8 @@ class Ghost(Actor, ABC):
 
     While navigating, the ghost keeps two directions: ``turn``, taken at the
     center of the tile it occupies, and ``planned``, taken at the center of the
-    following tile. Both are decided when the ghost enters a tile
-    (MECHANICS 5.1); the current state chooses them (ARCHITECTURE 4.3).
+    following tile. Both are decided when the ghost enters a tile, one tile
+    ahead; the current state chooses them.
     """
 
     def __init__(
@@ -34,7 +36,7 @@ class Ghost(Actor, ABC):
             start: The start position.
             facing: The start direction.
             state: The start state; ``Roaming`` when omitted.
-            house_slot: The slot where the ghost's eyes revive (MECHANICS 9.1).
+            house_slot: The slot where the ghost's eyes revive.
         """
         super().__init__(start, facing)
         self.__state: GhostState = state or Roaming()
@@ -51,22 +53,22 @@ class Ghost(Actor, ABC):
 
     @property
     def house_slot(self) -> PixelPos:
-        """Return the house slot where this ghost's eyes revive (MECHANICS 9.1)."""
+        """Return the house slot where this ghost's eyes revive."""
         return self.__house_slot
 
     @property
     def is_waiting(self) -> bool:
-        """Return whether the ghost waits in the house for its release (MECHANICS 9.2)."""
+        """Return whether the ghost waits in the house for its release."""
         return self.__state.is_waiting
 
     @property
     def is_frightened(self) -> bool:
-        """Return whether the ghost is frightened, inside or outside the house (MECHANICS 8.1)."""
+        """Return whether the ghost is frightened, inside or outside the house."""
         return self.__state.is_frightened
 
     @property
     def is_eyes(self) -> bool:
-        """Return whether only the eaten ghost's eyes remain, until it revives (MECHANICS 9.1)."""
+        """Return whether only the eaten ghost's eyes remain, until it revives."""
         return self.__state.is_eyes
 
     @property
@@ -91,26 +93,26 @@ class Ghost(Actor, ABC):
     def mode_target(self, ctx: TickContext) -> TilePos:
         """Return the scatter or chase target for the current global mode.
 
-        A ghost in Elroy keeps its chase target during scatter (MECHANICS 6.6).
+        A chaser in Elroy keeps its chase target during scatter.
         """
         if ctx.global_mode is GhostMode.SCATTER and self.elroy_level(ctx) == 0:
             return self.scatter_target
         return self.chase_target(ctx)
 
     def elroy_level(self, ctx: TickContext) -> int:  # noqa: ARG002 - The chaser uses it.
-        """Return the Elroy stage, 0 (none), 1 or 2; only the chaser upgrades (6.6)."""
+        """Return the Elroy stage, 0 (none), 1 or 2; only the chaser upgrades."""
         return 0
 
     def suspend_elroy(self) -> None:
-        """Suspend Elroy after a life is lost (MECHANICS 6.6); only the chaser has it."""
+        """Suspend Elroy after a life is lost; only the chaser has it."""
         return  # Ghosts without Elroy have nothing to suspend.
 
     def resume_elroy(self) -> None:
-        """End an Elroy suspension: the shy ghost starts leaving (MECHANICS 6.6)."""
+        """End an Elroy suspension; called when the shy ghost starts leaving the house."""
         return  # Ghosts without Elroy have nothing to resume.
 
     def roaming_speed_pct(self, ctx: TickContext) -> float:
-        """Return the speed outside tunnels and fright (MECHANICS 5.5 rules 5 and 6)."""
+        """Return the Elroy or normal ghost speed; tunnels and fright take precedence elsewhere."""
         match self.elroy_level(ctx):
             case 2:
                 return ctx.level.elroy2_speed_pct
@@ -124,7 +126,7 @@ class Ghost(Actor, ABC):
         return self.__state.target_tile(self, ctx)
 
     def speed_pct(self, ctx: TickContext) -> float:
-        """Return this tick's speed, chosen by the current state (MECHANICS 5.5)."""
+        """Return this tick's speed, chosen by the current state."""
         return self.__state.speed_pct(self, ctx)
 
     def change_state(self, state: GhostState) -> None:
@@ -132,23 +134,31 @@ class Ghost(Actor, ABC):
         self.__state = state
 
     def release(self) -> None:
-        """Let a waiting ghost leave the house (MECHANICS 9.6); others ignore it."""
+        """Let a waiting ghost leave the house; others ignore it."""
         self.__state.release(self)
 
     def on_mode_change(self) -> None:
-        """React to a scatter/chase change: reverse outside, remember inside (5.4, 9.6)."""
+        """React to a scatter/chase change: reverse outside the house, remember it inside."""
         self.__state.on_mode_change(self)
 
     def on_energizer(self, frightens: bool) -> None:
-        """React to an energizer: reverse and, if ``frightens``, turn frightened (8.1)."""
+        """React to an energizer.
+
+        A ghost in scatter/chase reverses and, if ``frightens``, turns frightened.
+        A ghost in the house only turns frightened (if ``frightens``) and neither
+        reverses nor leaves. Frightened ghosts and eyes are unaffected.
+
+        Args:
+            frightens: Whether the energizer starts a fright on this level.
+        """
         self.__state.on_energizer(self, frightens)
 
     def on_fright_end(self) -> None:
-        """Return a frightened ghost to scatter/chase without reversing (MECHANICS 8.3)."""
+        """Return a frightened ghost to scatter/chase without reversing."""
         self.__state.on_fright_end(self)
 
     def eat(self) -> None:
-        """Turn an edible ghost into eyes that return to the house (MECHANICS 8.4, 9.1).
+        """Turn an edible ghost into eyes that return to the house.
 
         The turn already chosen for the current tile stays; the eyes plan the
         tile after it toward their own target on the next pixel.
@@ -163,23 +173,26 @@ class Ghost(Actor, ABC):
         self.__needs_plan = True
 
     def revive(self, mode_changed: bool) -> None:
-        """Revive eyes that reached the house slot as a waiting ghost (MECHANICS 9.1).
+        """Revive eyes that reached the house slot as a waiting ghost.
 
         The revived ghost is no longer frightened; the ghost house decides
         when it leaves again (the chaser at once).
 
         Args:
             mode_changed: Whether the scatter/chase mode changed since the eyes
-                entered the house (MECHANICS 9.6).
+                entered the house; it decides the exit facing.
         """
         self.__state = WaitingInHouse(mode_changed)
 
     def request_reversal(self) -> None:
-        """Order a reversal that takes effect on entering the next tile (MECHANICS 5.4)."""
+        """Order a reversal that takes effect on entering the next tile."""
         self.__reversal_pending = True
 
     def restart_navigation(self, facing: Direction) -> None:
         """Face ``facing`` and plan afresh from the current tile on the next pixel."""
+        # The house exit point x = 111 lies between the centres of tiles 13 and 14 on row 14:
+        # facing LEFT the ghost passes tile 13's centre and plans from there; facing RIGHT it
+        # enters tile 14 one pixel later and plans on entry.
         self._set_direction(facing)
         self.__turn = facing
         self.__planned = facing
@@ -192,7 +205,9 @@ class Ghost(Actor, ABC):
         self._move_px(direction)
 
     def navigate_pixel(self, ctx: TickContext) -> None:
-        """Move one pixel through the maze, turning and planning per MECHANICS 5.1."""
+        """Move one pixel through the maze, turning at tile centres and planning one tile ahead."""
+        # After eat() or restart_navigation() the plan for the next tile is stale; plan from the
+        # current tile first.
         if self.__needs_plan:
             self.__needs_plan = False
             self.__plan_after(self.tile, self.__turn, ctx)
@@ -214,7 +229,8 @@ class Ghost(Actor, ABC):
         self.__state.step_pixel(self, ctx)
 
     def __enter_tile(self, ctx: TickContext) -> None:
-        # MECHANICS 5.4: a pending reversal turns the ghost back at the tile edge.
+        # A pending reversal turns the ghost back right after it crosses into the new tile; it
+        # re-plans for the tile it just left.
         if self.__reversal_pending:
             self.__reversal_pending = False
             reverse = self.direction.opposite
@@ -222,7 +238,7 @@ class Ghost(Actor, ABC):
             self.__turn = reverse
             self.__planned = self.__decide(neighbor(self.tile, reverse), reverse, ctx)
             return
-        # MECHANICS 5.1
+        # Take the planned turn at this tile's centre and plan the tile after it.
         self.__plan_after(self.tile, self.__planned, ctx)
 
     def __plan_after(self, tile: TilePos, turn: Direction, ctx: TickContext) -> None:
@@ -231,5 +247,4 @@ class Ghost(Actor, ABC):
         self.__planned = self.__decide(neighbor(tile, turn), turn, ctx)
 
     def __decide(self, tile: TilePos, current: Direction, ctx: TickContext) -> Direction:
-        # MECHANICS 5.2, 1.3
         return self.__state.plan(self, tile, current, ctx)

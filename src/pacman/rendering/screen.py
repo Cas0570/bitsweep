@@ -20,6 +20,8 @@ class VirtualScreen:
     def viewport(window_size: tuple[int, int]) -> pygame.Rect:
         """Return the centered destination rectangle at the largest fitting integer scale."""
         width, height = window_size
+        # Scale is 0 when the window is smaller than one native screen; ``present`` then shows
+        # only the letterbox.
         scale = min(MAX_SCALE, width // SCREEN_WIDTH, height // SCREEN_HEIGHT)
         scaled_width = SCREEN_WIDTH * scale
         scaled_height = SCREEN_HEIGHT * scale

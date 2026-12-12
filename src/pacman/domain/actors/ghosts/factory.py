@@ -1,4 +1,4 @@
-"""Build the four ghosts at their start positions and put them back there (MECHANICS 1.2)."""
+"""Build the four ghosts at their start positions and put them back there."""
 
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -24,7 +24,7 @@ class _Spawn(NamedTuple):
     waits_in_house: bool
 
 
-# MECHANICS 1.2: the chaser roams from the exit point; the others wait in their slots.
+# The chaser roams from the exit point; the others wait in their slots.
 _SPAWNS: Mapping[GhostId, _Spawn] = MappingProxyType(
     {
         GhostId.CHASER: _Spawn(HOUSE_EXIT, Direction.LEFT, waits_in_house=False),
@@ -45,7 +45,7 @@ def create_ghosts() -> dict[GhostId, Ghost]:
 
     The chaser roams from the exit point; the others wait in their house
     slots until released. Eaten ghosts revive in their own slot: the chaser
-    and the ambusher in the center one (MECHANICS 9.1).
+    and the ambusher in the center one.
 
     Returns:
         A new ghost for every ``GhostId``, in ``GhostId`` (processing) order.
@@ -68,7 +68,7 @@ def create_ghosts() -> dict[GhostId, Ghost]:
 
 
 def reset_ghosts(ghosts: Mapping[GhostId, Ghost]) -> None:
-    """Put every ghost back at its start pose and state (new life, new level; MECHANICS 2.2).
+    """Put every ghost back at its start pose and state (new life or new level).
 
     Args:
         ghosts: The ghosts by id, as ``create_ghosts`` built them.
