@@ -9,6 +9,25 @@ from pacman.domain.context import TickContext
 from pacman.domain.maze import Maze
 
 
+def neighbor(tile: TilePos, direction: Direction) -> TilePos:
+    """Return the adjacent tile, wrapping horizontally through the tunnel.
+
+    Args:
+        tile: The tile to step from.
+        direction: The direction of the step.
+
+    Returns:
+        The neighbouring tile, with the column wrapped on the tunnel row.
+    """
+    target = tile.step(direction)
+    # The tunnel row is a 32-tile virtual ring (cols -2..29); wrap through the pixel centre so
+    # the column lands back in that range.
+    if direction.is_horizontal and target.row == TUNNEL_ROW:
+        center = target.center
+        target = PixelPos(Maze.wrap_x(center.x), center.y).tile
+    return target
+
+
 class Actor(ABC):
     """An actor that advances through whole-pixel steps on fixed ticks."""
 

@@ -1,7 +1,8 @@
 import pygame
 import pytest
 
-from pacman.rendering.sprite_sheet import SpriteSheet
+from pacman.config.constants import SPRITE_ANCHOR_X, SPRITE_ANCHOR_Y, SPRITE_SIZE
+from pacman.rendering.sprite_sheet import SpriteSheet, blit_anchored
 
 
 def test_frame_reuses_subsurface_at_the_requested_coordinates() -> None:
@@ -25,3 +26,14 @@ def test_frame_rejects_coordinates_without_a_complete_cell(col: int, row: int) -
 
     with pytest.raises(ValueError):
         sheet.frame(col, row)
+
+
+def test_blit_anchored_puts_the_frame_anchor_on_the_centre_point() -> None:
+    surface = pygame.Surface((64, 64), pygame.SRCALPHA)
+    frame = pygame.Surface((SPRITE_SIZE, SPRITE_SIZE))
+    frame.fill("red")
+
+    blit_anchored(surface, frame, 30, 40)
+
+    left, top = 30 - SPRITE_ANCHOR_X, 40 - SPRITE_ANCHOR_Y
+    assert surface.get_bounding_rect() == pygame.Rect(left, top, SPRITE_SIZE, SPRITE_SIZE)

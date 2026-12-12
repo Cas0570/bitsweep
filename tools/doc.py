@@ -18,6 +18,7 @@ import io
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS_DIR = ROOT / "docs" / "tasks"
@@ -53,13 +54,23 @@ def find_section(text: str, key: str) -> str | None:
     return "\n".join(lines[start:]).rstrip() if start is not None else None
 
 
-def read_board() -> list[tuple[str, str, str, list[str]]]:
-    rows: list[tuple[str, str, str, list[str]]] = []
+class BoardRow(NamedTuple):
+    """One task row of the board: its ID, title, status and the IDs it needs."""
+
+    task_id: str
+    title: str
+    status: str
+    needs: list[str]
+
+
+def read_board() -> list[BoardRow]:
+    """Return the board's task rows in file order."""
+    rows: list[BoardRow] = []
     for line in BOARD.read_text(encoding="utf-8").splitlines():
         match = BOARD_ROW.match(line)
         if match:
             task_id, title, status, needs = match.groups()
-            rows.append((task_id, title.strip(), status, TASK_ID.findall(needs)))
+            rows.append(BoardRow(task_id, title.strip(), status, TASK_ID.findall(needs)))
     return rows
 
 
@@ -73,17 +84,25 @@ def cmd_task(task_id: str) -> int:
     return 1
 
 
+def _ready_task(board: list[BoardRow]) -> BoardRow | None:
+    """Return the first ``todo`` row whose needed tasks are all ``done``."""
+    status = {row.task_id: row.status for row in board}
+    for row in board:
+        if row.status == "todo" and all(status.get(dep) == "done" for dep in row.needs):
+            return row
+    return None
+
+
 def cmd_next() -> int:
     board = read_board()
-    status = {task_id: state for task_id, _, state, _ in board}
-    for task_id, _, state, _needs in board:
-        if state == "in-progress":
-            print(f"{task_id} is already in progress; finish it first.\n")
-            return cmd_task(task_id)
-    for task_id, _, state, needs in board:
-        if state == "todo" and all(status.get(dep) == "done" for dep in needs):
-            return cmd_task(task_id)
-    waiting = [t for t, _, s, _ in board if s == "review"]
+    for row in board:
+        if row.status == "in-progress":
+            print(f"{row.task_id} is already in progress; finish it first.\n")
+            return cmd_task(row.task_id)
+    ready = _ready_task(board)
+    if ready is not None:
+        return cmd_task(ready.task_id)
+    waiting = [row.task_id for row in board if row.status == "review"]
     print("No task is ready." + (f" Waiting for review: {', '.join(waiting)}" if waiting else ""))
     return 0
 
@@ -122,8 +141,8 @@ def cmd_toc(key: str) -> int:
 
 def cmd_board() -> int:
     counts: dict[str, int] = {}
-    for _, _, state, _ in read_board():
-        counts[state] = counts.get(state, 0) + 1
+    for row in read_board():
+        counts[row.status] = counts.get(row.status, 0) + 1
     print(", ".join(f"{state}: {n}" for state, n in sorted(counts.items())))
     return 0
 

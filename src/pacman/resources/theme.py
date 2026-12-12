@@ -88,6 +88,38 @@ class ThemeLoader:
         artwork that replaces the generated maze walls. Local, gitignored themes
         live in the same themes folder.
         """
+        folder = cls._folder(name)
+        manifest = ThemeManifest.from_dict(_read_manifest(folder, name), folder)
+        problems: list[str] = []
+        sheet = _load_image(folder.joinpath(manifest.sprite_sheet.file), "sprite_sheet", problems)
+        font = _load_image(folder.joinpath(manifest.font.file), "font", problems)
+        maze_image: pygame.Surface | None = None
+        if folder.joinpath(_MAZE_IMAGE).is_file():
+            maze_image = _load_image(folder.joinpath(_MAZE_IMAGE), "maze_image", problems)
+        colors = {key: _rgb(value) for key, value in manifest.colors.items()}
+        sound_paths = {key: folder.joinpath(value) for key, value in manifest.sounds.items()}
+        sounds = _load_sounds(sound_paths, problems) if pygame.mixer.get_init() is not None else {}
+        # A failed image load always records a problem; the None checks only narrow the types.
+        if problems or sheet is None or font is None:
+            raise ThemeError(problems)
+        return Theme(
+            manifest,
+            sheet,
+            font,
+            MappingProxyType(colors),
+            MappingProxyType(sound_paths),
+            MappingProxyType(sounds),
+            maze_image,
+        )
+
+    @classmethod
+    def _folder(cls, name: str) -> Traversable:
+        """Return the theme's folder; ``name`` must be one existing folder name.
+
+        Raises:
+            ThemeError: ``name`` is empty, a path or holds a NUL (no path traversal).
+            ThemeNotFoundError: No folder has that name.
+        """
         if (
             not name
             or name in {".", ".."}
@@ -99,42 +131,27 @@ class ThemeLoader:
         folder = cls.root().joinpath(name)
         if not folder.is_dir():
             raise ThemeNotFoundError([f"theme folder {name!r} was not found"])
+        return folder
 
+
+def _read_manifest(folder: Traversable, name: str) -> object:
+    try:
+        return json.loads(folder.joinpath("manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ThemeError([f"{name}/manifest.json: {exc}"]) from exc
+
+
+def _load_sounds(
+    paths: Mapping[str, Traversable], problems: list[str]
+) -> dict[str, pygame.mixer.Sound]:
+    sounds: dict[str, pygame.mixer.Sound] = {}
+    for key, path in paths.items():
         try:
-            data = json.loads(folder.joinpath("manifest.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise ThemeError([f"{name}/manifest.json: {exc}"]) from exc
-
-        manifest = ThemeManifest.from_dict(data, folder)
-        problems: list[str] = []
-        sheet = _load_image(folder.joinpath(manifest.sprite_sheet.file), "sprite_sheet", problems)
-        font = _load_image(folder.joinpath(manifest.font.file), "font", problems)
-        maze_image: pygame.Surface | None = None
-        if folder.joinpath(_MAZE_IMAGE).is_file():
-            maze_image = _load_image(folder.joinpath(_MAZE_IMAGE), "maze_image", problems)
-        colors = {key: _rgb(value) for key, value in manifest.colors.items()}
-        sound_paths = {key: folder.joinpath(value) for key, value in manifest.sounds.items()}
-        sounds: dict[str, pygame.mixer.Sound] = {}
-        if pygame.mixer.get_init() is not None:
-            for key, path in sound_paths.items():
-                try:
-                    with path.open("rb") as stream:
-                        sounds[key] = pygame.mixer.Sound(file=stream)
-                except (OSError, pygame.error) as exc:
-                    problems.append(f"sounds.{key} ({path.name}): {exc}")
-        if problems:
-            raise ThemeError(problems)
-
-        assert sheet is not None and font is not None
-        return Theme(
-            manifest,
-            sheet,
-            font,
-            MappingProxyType(colors),
-            MappingProxyType(sound_paths),
-            MappingProxyType(sounds),
-            maze_image,
-        )
+            with path.open("rb") as stream:
+                sounds[key] = pygame.mixer.Sound(file=stream)
+        except (OSError, pygame.error) as exc:
+            problems.append(f"sounds.{key} ({path.name}): {exc}")
+    return sounds
 
 
 def _load_image(path: Traversable, label: str, problems: list[str]) -> pygame.Surface | None:

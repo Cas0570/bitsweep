@@ -36,13 +36,8 @@ class GameFlow:
             starting_lives: Lives for this and later games; the score keeper's
                 own value (``STARTING_LIVES`` by default) when omitted.
         """
-        if scores is None:
-            scores = (
-                ScoreKeeper()
-                if starting_lives is None
-                else ScoreKeeper(starting_lives=starting_lives)
-            )
-        elif starting_lives is not None:
+        scores = scores if scores is not None else ScoreKeeper()
+        if starting_lives is not None:
             scores.new_game(starting_lives)
         self.__world = World(maze, 1, rng, scores)
         self.__phase: GamePhase = Ready.new_game()

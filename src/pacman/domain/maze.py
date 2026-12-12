@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from importlib.resources import files
+from types import MappingProxyType
+from typing import Final
 
 from pacman.config.constants import (
     MAZE_ROW_OFFSET,
@@ -16,8 +18,12 @@ from pacman.core.geometry import TilePos
 from pacman.domain.enums import PelletKind
 from pacman.domain.tile import TileType
 
-_PELLET_KINDS = {TileType.DOT: PelletKind.DOT, TileType.ENERGIZER: PelletKind.ENERGIZER}
-_CORRIDORS = frozenset({TileType.DOT, TileType.ENERGIZER, TileType.CORRIDOR, TileType.TUNNEL})
+_PELLET_KINDS: Final = MappingProxyType(
+    {TileType.DOT: PelletKind.DOT, TileType.ENERGIZER: PelletKind.ENERGIZER}
+)
+_CORRIDORS: Final = frozenset(
+    {TileType.DOT, TileType.ENERGIZER, TileType.CORRIDOR, TileType.TUNNEL}
+)
 
 
 class MazeFormatError(ValueError):

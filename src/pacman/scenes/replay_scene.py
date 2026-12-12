@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from typing import Final
 
 import pygame
 
@@ -22,11 +23,11 @@ from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
-_LOG = logging.getLogger(__name__)
+_LOG: Final = logging.getLogger(__name__)
 
-REPLAY_FINISHED_TEXT = "REPLAY FINISHED"
-REPLAY_MISMATCH_TEXT = "REPLAY DIFFERS"  # the final state hash does not match the saved one
-_BACK_KEYS = (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
+_REPLAY_FINISHED_TEXT: Final = "REPLAY FINISHED"
+_REPLAY_MISMATCH_TEXT: Final = "REPLAY DIFFERS"  # the final state hash does not match the saved one
+_BACK_KEYS: Final = (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
 class ReplayScene(Scene):
@@ -124,6 +125,6 @@ class ReplayScene(Scene):
         self._views.draw(surface)
         if self._matches is None:
             return
-        text = REPLAY_FINISHED_TEXT if self._matches else REPLAY_MISMATCH_TEXT
+        text = _REPLAY_FINISHED_TEXT if self._matches else _REPLAY_MISMATCH_TEXT
         col = (SCREEN_COLS - len(text)) // 2
         self._font.draw(surface, text, col, MESSAGE_ROW, self._accent_color)

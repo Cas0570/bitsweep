@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Final
 
 
 class Direction(Enum):
@@ -37,7 +38,7 @@ class Direction(Enum):
 
 # When two exits are equally close to a ghost's target, the earlier direction here wins,
 # as in the arcade.
-TIE_BREAK_ORDER = (Direction.UP, Direction.LEFT, Direction.DOWN, Direction.RIGHT)
+TIE_BREAK_ORDER: Final = (Direction.UP, Direction.LEFT, Direction.DOWN, Direction.RIGHT)
 # A frightened ghost starts at a random index here and tries each direction clockwise until
 # one is open and is not a reversal.
-CLOCKWISE_ORDER = (Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.LEFT)
+CLOCKWISE_ORDER: Final = (Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.LEFT)

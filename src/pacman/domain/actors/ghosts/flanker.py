@@ -1,5 +1,7 @@
 """The flanker: targets the point opposite the chaser around a pivot ahead of the player."""
 
+from typing import override
+
 from pacman.config.constants import FLANKER_PIVOT_TILES, FLANKER_SCATTER_TARGET
 from pacman.core.geometry import TilePos
 from pacman.domain.actors.ghosts.ghost import Ghost
@@ -10,10 +12,12 @@ class FlankerGhost(Ghost):
     """The ghost that cuts off the player opposite the chaser."""
 
     @property
+    @override
     def scatter_target(self) -> TilePos:
         """Return the bottom-right scatter corner."""
         return FLANKER_SCATTER_TARGET
 
+    @override
     def chase_target(self, ctx: TickContext) -> TilePos:
         """Return the pivot mirrored away from the chaser.
 

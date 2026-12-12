@@ -36,8 +36,8 @@ _BOUNCE_BOTTOM_Y: Final = HOUSE_SLOT_CENTER.y + HOUSE_BOUNCE_PX
 def _at_house_entry(position: PixelPos) -> bool:
     """Return whether eyes at ``position`` turn down into the house."""
     # x = 111 is the seam between the two door tiles, not a tile centre; only eyes moving
-    # horizontally along the row above the door can be there.
-    return position.x == HOUSE_ENTRY_X and position.tile.row == EYES_TARGET_TILE.row
+    # horizontally along the row above the door (the house exit point's row) can be there.
+    return position.x == HOUSE_ENTRY_X and position.tile.row == HOUSE_EXIT.tile.row
 
 
 class GhostState(ABC):
@@ -330,8 +330,9 @@ class EnteringHouse(_InsideHouse):
         elif position.x != slot.x:
             ghost.walk_pixel(Direction.RIGHT if position.x < slot.x else Direction.LEFT)
         if ghost.position == slot:
-            # Revive, no longer frightened.
-            ghost.revive(self._mode_changed)
+            # Revive as a waiting ghost, no longer frightened; the ghost house decides when it
+            # leaves again (the chaser at once). A mode change seen inside decides its exit facing.
+            ghost.change_state(WaitingInHouse(self._mode_changed))
 
     @override
     def on_energizer(self, ghost: Ghost, frightens: bool) -> None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from typing import Final
 
 import pygame
 
@@ -15,7 +16,7 @@ from pacman.core.rng import GameRng
 from pacman.domain.enums import GamePhaseKind
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
-from pacman.domain.replay import InputRecorder, Recording
+from pacman.domain.replay import InputRecorder, InputReplayer, Recording
 from pacman.domain.scoring import ScoreKeeper
 from pacman.domain.world import World
 from pacman.rendering.debug_overlay import DebugOverlay
@@ -24,7 +25,7 @@ from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
-_PAUSED_TEXT = "PAUSED"
+_PAUSED_TEXT: Final = "PAUSED"
 
 
 class PlayScene(Scene):
@@ -122,38 +123,48 @@ class PlayScene(Scene):
         GAME_OVER call ``on_exit`` (back to the title).
         """
         intent = self._controls.intent()
+        self._apply_presentation_toggles(intent)
+        if intent.quit:
+            self._leave()
+            return
+        if self._update_pause(intent):
+            return
+        self._step(intent)
+        if self._flow.is_over:
+            self._leave()
+            return
+        self._sounds.update()
+        self._views.update()
+
+    def _apply_presentation_toggles(self, intent: Intent) -> None:
         if intent.debug_toggle:
             self._debug_overlay.toggle()
         if intent.mute_toggle:
             self._sounds.toggle_mute()
-        if intent.quit:
-            self._end_game()
-            self._on_exit()
-            return
+
+    def _update_pause(self, intent: Intent) -> bool:
+        """Apply a pause press and return whether the game is paused this tick."""
         # Pause cannot start during READY but can always end. Paused ticks are neither recorded
         # nor ticked, so a replay needs no pause information.
         if intent.pause and (self._paused or self._flow.phase.kind is not GamePhaseKind.READY):
             self._paused = not self._paused
             if self._paused:
                 self._sounds.silence_loop()
-        if self._paused:
-            return
-        # Toggle invincibility before the tick, in the same order as InputReplayer.step, or
-        # replays diverge.
-        if intent.invincible_toggle:
-            self._flow.world.invincible = not self._flow.world.invincible
+        return self._paused
+
+    def _step(self, intent: Intent) -> None:
+        """Record the tick's gameplay input, run it the way a replay does and publish its events."""
         # Only direction and the invincibility toggle change the game, so only they are recorded.
-        self._recorder.record(
-            Intent(direction=intent.direction, invincible_toggle=intent.invincible_toggle)
-        )
-        for event in self._flow.tick(intent):
+        # The recorded intent then runs through the replayer's own step, so recording and
+        # playback share one code path and cannot drift apart.
+        recorded = Intent(direction=intent.direction, invincible_toggle=intent.invincible_toggle)
+        self._recorder.record(recorded)
+        for event in InputReplayer.step(self._flow, recorded):
             self._bus.publish(event)
-        if self._flow.is_over:
-            self._end_game()
-            self._on_exit()
-            return
-        self._sounds.update()
-        self._views.update()
+
+    def _leave(self) -> None:
+        self._end_game()
+        self._on_exit()
 
     def _end_game(self) -> None:
         # A game in which the player never pressed a direction is not passed on (not saved).

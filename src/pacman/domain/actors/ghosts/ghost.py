@@ -3,15 +3,24 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from enum import IntEnum
+from typing import override
 
 from pacman.config.constants import HOUSE_SLOT_CENTER
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
-from pacman.domain.actors.actor import Actor
-from pacman.domain.actors.ghosts.navigation import neighbor
-from pacman.domain.actors.ghosts.states import Eyes, GhostState, Roaming, WaitingInHouse
+from pacman.domain.actors.actor import Actor, neighbor
+from pacman.domain.actors.ghosts.states import Eyes, GhostState, Roaming
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostMode
+
+
+class ElroyStage(IntEnum):
+    """How far the chaser has sped up ("Elroy") as the pellets run out."""
+
+    NONE = 0
+    ONE = 1
+    TWO = 2
 
 
 class Ghost(Actor, ABC):
@@ -95,13 +104,13 @@ class Ghost(Actor, ABC):
 
         A chaser in Elroy keeps its chase target during scatter.
         """
-        if ctx.global_mode is GhostMode.SCATTER and self.elroy_level(ctx) == 0:
+        if ctx.global_mode is GhostMode.SCATTER and self.elroy_level(ctx) is ElroyStage.NONE:
             return self.scatter_target
         return self.chase_target(ctx)
 
-    def elroy_level(self, ctx: TickContext) -> int:  # noqa: ARG002 - The chaser uses it.
-        """Return the Elroy stage, 0 (none), 1 or 2; only the chaser upgrades."""
-        return 0
+    def elroy_level(self, ctx: TickContext) -> ElroyStage:  # noqa: ARG002 - The chaser uses it.
+        """Return the Elroy stage; only the chaser upgrades."""
+        return ElroyStage.NONE
 
     def suspend_elroy(self) -> None:
         """Suspend Elroy after a life is lost; only the chaser has it."""
@@ -114,17 +123,18 @@ class Ghost(Actor, ABC):
     def roaming_speed_pct(self, ctx: TickContext) -> float:
         """Return the Elroy or normal ghost speed; tunnels and fright take precedence elsewhere."""
         match self.elroy_level(ctx):
-            case 2:
+            case ElroyStage.TWO:
                 return ctx.level.elroy2_speed_pct
-            case 1:
+            case ElroyStage.ONE:
                 return ctx.level.elroy1_speed_pct
-            case _:
+            case _:  # ElroyStage.NONE
                 return ctx.level.ghost_speed_pct
 
     def target_tile(self, ctx: TickContext) -> TilePos:
         """Return the tile the ghost steers toward in its current state."""
         return self.__state.target_tile(self, ctx)
 
+    @override
     def speed_pct(self, ctx: TickContext) -> float:
         """Return this tick's speed, chosen by the current state."""
         return self.__state.speed_pct(self, ctx)
@@ -169,20 +179,8 @@ class Ghost(Actor, ABC):
         if not self.__state.is_edible:
             msg = "only a frightened ghost can be eaten"
             raise ValueError(msg)
-        self.__state = Eyes()
+        self.change_state(Eyes())
         self.__needs_plan = True
-
-    def revive(self, mode_changed: bool) -> None:
-        """Revive eyes that reached the house slot as a waiting ghost.
-
-        The revived ghost is no longer frightened; the ghost house decides
-        when it leaves again (the chaser at once).
-
-        Args:
-            mode_changed: Whether the scatter/chase mode changed since the eyes
-                entered the house; it decides the exit facing.
-        """
-        self.__state = WaitingInHouse(mode_changed)
 
     def request_reversal(self) -> None:
         """Order a reversal that takes effect on entering the next tile."""
@@ -219,12 +217,14 @@ class Ghost(Actor, ABC):
         if self.tile != before:
             self.__enter_tile(ctx)
 
+    @override
     def reset(self, start: PixelPos, facing: Direction, state: GhostState | None = None) -> None:
         """Restore a spawn pose and state and clear plans and pending reversals."""
         super().reset(start, facing)
-        self.__state = state or Roaming()
+        self.change_state(state or Roaming())
         self.restart_navigation(facing)
 
+    @override
     def _step_pixel(self, ctx: TickContext) -> None:
         self.__state.step_pixel(self, ctx)
 

@@ -4,11 +4,8 @@ from pacman.config.constants import SCREEN_COLS, TUNNEL_HIDDEN_TILES, TUNNEL_ROW
 from pacman.core.direction import CLOCKWISE_ORDER, Direction
 from pacman.core.geometry import TilePos
 from pacman.core.rng import GameRng
-from pacman.domain.actors.ghosts.navigation import (
-    choose_direction,
-    choose_random_direction,
-    neighbor,
-)
+from pacman.domain.actors.actor import neighbor
+from pacman.domain.actors.ghosts.navigation import choose_direction, choose_random_direction
 from pacman.domain.maze import Maze
 from tests.domain.actors.ghosts.fakes import FixedRng
 

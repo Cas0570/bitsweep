@@ -31,13 +31,13 @@ def _task_blocks() -> dict[str, str]:
 
 
 def test_board_and_task_files_list_the_same_tasks() -> None:
-    board_ids = [task_id for task_id, *_ in read_board()]
+    board_ids = [row.task_id for row in read_board()]
     assert len(board_ids) == len(set(board_ids)), "duplicate IDs on the board"
     assert set(board_ids) == set(_task_blocks()), "BOARD.md and docs/tasks/P*.md disagree"
 
 
 def test_board_statuses_are_valid() -> None:
-    bad = [(t, s) for t, _, s, _ in read_board() if s not in VALID_STATUSES]
+    bad = [(row.task_id, row.status) for row in read_board() if row.status not in VALID_STATUSES]
     assert not bad, f"invalid statuses in {BOARD.name}: {bad}"
 
 
@@ -52,7 +52,7 @@ def test_board_titles_and_needs_match_task_files() -> None:
 
 
 def test_dependencies_exist_and_have_no_cycles() -> None:
-    graph = {task_id: needs for task_id, _, _, needs in read_board()}
+    graph = {row.task_id: row.needs for row in read_board()}
     for task_id, needs in graph.items():
         for dep in needs:
             assert dep in graph, f"{task_id} needs unknown task {dep}"

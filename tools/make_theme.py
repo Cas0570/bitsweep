@@ -37,7 +37,7 @@ import wave
 import zipfile
 import zlib
 from collections import Counter, deque
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePosixPath
@@ -89,6 +89,8 @@ BLOCK_REFERENCE = re.compile(r"@font\.block\.(\d+)")
 # Documented defaults (theme_template/README.md).
 DEFAULT_SAMPLE_RATE = 44_100
 DEFAULT_PEAK = 12_000  # about -8.7 dB of full scale
+MIN_SAMPLE_RATE = 8_000  # Hz; the lowest sample rate a build accepts
+MAX_PEAK = 32_767  # the largest 16-bit sample
 SILENCE_THRESHOLD = 100  # amplitude (of 32768) below which a sample counts as silence
 BLIP_GAP_SECONDS = 0.01  # a silent run this long separates two blips
 MISSING_SOUND_SECONDS = 0.1  # a sound key without a file gets this much silence
@@ -109,42 +111,53 @@ class BuildError(Exception):
 # --- reading the zip --------------------------------------------------------------------------
 
 
+type _Entry = tuple[str, int, Callable[[], bytes]]  # path inside the source, size, reader
+
+
 def read_sources(source: Path) -> dict[str, bytes]:
     """Return every file of a zip or folder by its base name (folders inside are ignored)."""
+    if source.is_dir():
+        return _collect(_folder_entries(source), source.name)
+    if not source.is_file():
+        raise BuildError(f"{source} does not exist")
+    try:
+        with zipfile.ZipFile(source) as archive:
+            return _collect(_zip_entries(archive), source.name)
+    except _ZIP_READ_ERRORS as exc:
+        raise BuildError(f"{source} is not a readable zip file: {exc}") from exc
+
+
+def _folder_entries(folder: Path) -> Iterator[_Entry]:
+    for path in sorted(folder.rglob("*")):
+        if path.is_file():
+            yield path.relative_to(folder).as_posix(), path.stat().st_size, path.read_bytes
+
+
+def _zip_entries(archive: zipfile.ZipFile) -> Iterator[_Entry]:
+    for info in archive.infolist():
+        if not info.is_dir():
+            yield info.filename, info.file_size, partial(_read_member, archive, info)
+
+
+def _collect(entries: Iterable[_Entry], source_name: str) -> dict[str, bytes]:
+    """Read ``entries`` by base name, skipping hidden files and enforcing the size limits."""
     members: dict[str, bytes] = {}
     total = 0
-
-    def add(name: str, size: int, read: Callable[[], bytes]) -> None:
-        nonlocal total
+    for name, size, read in entries:
         parts = PurePosixPath(name.replace("\\", "/")).parts
         if not parts or parts[0] == "__MACOSX" or parts[-1].startswith("."):
-            return
+            continue
         base = parts[-1]
         if base in members:
-            raise BuildError(f"{source.name} holds more than one {base}")
+            raise BuildError(f"{source_name} holds more than one {base}")
         if size > MAX_MEMBER_BYTES:
             raise BuildError(f"{name} is too large")
         if len(members) >= MAX_MEMBERS:
-            raise BuildError(f"{source.name} holds more than {MAX_MEMBERS} files")
+            raise BuildError(f"{source_name} holds more than {MAX_MEMBERS} files")
         total += size
         if total > MAX_TOTAL_BYTES:
-            raise BuildError(f"{source.name} holds more than {MAX_TOTAL_BYTES} bytes")
+            raise BuildError(f"{source_name} holds more than {MAX_TOTAL_BYTES} bytes")
         members[base] = read()
-
-    if source.is_dir():
-        for path in sorted(source.rglob("*")):
-            if path.is_file():
-                add(path.relative_to(source).as_posix(), path.stat().st_size, path.read_bytes)
-    elif source.is_file():
-        try:
-            with zipfile.ZipFile(source) as archive:
-                for info in archive.infolist():
-                    if not info.is_dir():
-                        add(info.filename, info.file_size, partial(_read_member, archive, info))
-        except _ZIP_READ_ERRORS as exc:
-            raise BuildError(f"{source} is not a readable zip file: {exc}") from exc
-    else:
-        raise BuildError(f"{source} does not exist")
     return members
 
 
@@ -441,7 +454,7 @@ def cut_font(image: pygame.Surface, font: Json, options: Json) -> tuple[pygame.S
     to the block's first glyph row, so the game can draw text in that exact colour
     untinted).
     """
-    width, height = _glyph_size(font)
+    glyph = _glyph_size(font)
     charset = font.get("charset")
     if not isinstance(charset, str) or not charset:
         raise BuildError("font.charset: expected a string")
@@ -451,35 +464,74 @@ def cut_font(image: pygame.Surface, font: Json, options: Json) -> tuple[pygame.S
     entry = {**font, "file": FONT}
     if keep is None and block_rows is None:
         return cut_region(image, image.get_rect(), transparent), entry
-    columns = image.get_width() // width
-    kept = set(charset if keep is None else keep)
-    # ``rows``, ``first_row`` and the ``font.blocks`` values count glyph rows, not pixels.
-    rows = block_rows if isinstance(block_rows, int) and block_rows > 0 else image.get_height()
-    out = pygame.Surface(image.get_size(), pygame.SRCALPHA)
-    blocks: dict[str, int] = {}
-    for block in range(max(1, image.get_height() // height // rows) if block_rows else 1):
-        first_row = block * rows if block_rows else 0
-        colors: Counter[tuple[int, int, int]] = Counter()
-        for index, char in enumerate(charset):
-            if char not in kept:
-                continue
-            col, row = index % columns, first_row + index // columns
-            for y in range(height):
-                for x in range(width):
-                    pixel = image.get_at((col * width + x, row * height + y))
-                    if pixel.a and pixel[:3] != transparent:
-                        out.set_at((col * width + x, row * height + y), pixel)
-                        colors[(pixel.r, pixel.g, pixel.b)] += 1
-        if block_rows:
-            if not colors:
-                raise BuildError(f"font block {block} holds no glyph pixels")
-            key = _hex(colors.most_common(1)[0][0])
-            if key in blocks:
-                raise BuildError(f"font blocks {blocks[key] // rows} and {block} share {key}")
-            blocks[key] = first_row
+    cells = _glyph_cells(
+        charset, set(charset if keep is None else keep), image.get_width() // glyph[0]
+    )
+    sheet = _FontSheet(image, pygame.Surface(image.get_size(), pygame.SRCALPHA), glyph, transparent)
     if block_rows:
-        entry["blocks"] = blocks
-    return out, entry
+        entry["blocks"] = _copy_blocks(sheet, cells, block_rows)
+    else:
+        _copy_cells(sheet, cells, 0)
+    return sheet.out, entry
+
+
+@dataclass(frozen=True, slots=True)
+class _FontSheet:
+    """The source font sheet, the sheet being written, the glyph size and the clear colour."""
+
+    image: pygame.Surface
+    out: pygame.Surface
+    glyph: tuple[int, int]
+    transparent: tuple[int, int, int] | None
+
+
+def _glyph_cells(charset: str, kept: set[str], columns: int) -> list[Pixel]:
+    """Return the (column, glyph row) cell of every kept character, in charset order."""
+    return [
+        (index % columns, index // columns) for index, char in enumerate(charset) if char in kept
+    ]
+
+
+def _copy_blocks(sheet: _FontSheet, cells: list[Pixel], block_rows: object) -> dict[str, int]:
+    """Copy the kept cells of every colour block; return ``font.blocks`` (colour -> first row).
+
+    ``block_rows`` and the returned first rows count glyph rows, not pixels. A value that is not
+    a positive int is read as one block covering the whole sheet.
+    """
+    height = sheet.image.get_height()
+    rows = block_rows if isinstance(block_rows, int) and block_rows > 0 else height
+    blocks: dict[str, int] = {}
+    for block in range(max(1, height // sheet.glyph[1] // rows)):
+        first_row = block * rows
+        colors = _copy_cells(sheet, cells, first_row)
+        if not colors:
+            raise BuildError(f"font block {block} holds no glyph pixels")
+        key = _hex(colors.most_common(1)[0][0])
+        if key in blocks:
+            raise BuildError(f"font blocks {blocks[key] // rows} and {block} share {key}")
+        blocks[key] = first_row
+    return blocks
+
+
+def _copy_cells(
+    sheet: _FontSheet, cells: list[Pixel], first_row: int
+) -> Counter[tuple[int, int, int]]:
+    """Copy the visible pixels of ``cells`` (glyph rows from ``first_row``) and count their colours.
+
+    Pixels are visited in cell, row, column order; that order breaks ties between equally
+    common colours.
+    """
+    width, height = sheet.glyph
+    colors: Counter[tuple[int, int, int]] = Counter()
+    for col, row in cells:
+        left, top = col * width, (first_row + row) * height
+        for y in range(top, top + height):
+            for x in range(left, left + width):
+                pixel = sheet.image.get_at((x, y))
+                if pixel.a and pixel[:3] != sheet.transparent:
+                    sheet.out.set_at((x, y), pixel)
+                    colors[(pixel.r, pixel.g, pixel.b)] += 1
+    return colors
 
 
 def resolve_block_colors(manifest: Json) -> None:
@@ -652,35 +704,52 @@ def write_wav(path: Path, samples: array.array[int], rate: int) -> None:
         out.writeframes(data.tobytes())
 
 
-def build_sounds(members: Mapping[str, bytes], options: Json, folder: Path) -> list[str]:
-    """Write ``<key>.wav`` for every sound key; return the keys that got silence."""
+def _audio_settings(options: Json) -> tuple[int, int]:
+    """Return the checked ``build.audio`` sample rate (Hz) and normalising peak."""
     audio = _table(options.get("audio"), "build.audio")
     rate = audio.get("sample_rate", DEFAULT_SAMPLE_RATE)
     peak = audio.get("peak", DEFAULT_PEAK)
-    if type(rate) is not int or rate < 8000 or type(peak) is not int or not 1 <= peak <= 32767:  # noqa: PLR2004
-        raise BuildError("build.audio: expected sample_rate >= 8000 and peak 1..32767")
+    if (
+        type(rate) is not int
+        or rate < MIN_SAMPLE_RATE
+        or type(peak) is not int
+        or not 1 <= peak <= MAX_PEAK
+    ):
+        raise BuildError(
+            f"build.audio: expected sample_rate >= {MIN_SAMPLE_RATE} and peak 1..{MAX_PEAK}"
+        )
+    return rate, peak
+
+
+def _cut_clip(name: str, data: bytes, source: SoundSource, rate: int) -> array.array[int]:
+    """Decode one sound file and trim it or pick its blip as ``source`` says."""
+    clip = decode(name, data, rate)
+    if source.trim:
+        clip = trim(clip)
+    if source.blip is not None:
+        parts = blips(clip, rate)
+        if len(parts) <= source.blip:
+            raise BuildError(f"{name}: has {len(parts)} blips, needs blip {source.blip}")
+        clip = parts[source.blip]
+    if len(clip) == 0:
+        raise BuildError(f"{name}: silent")
+    return clip
+
+
+def build_sounds(members: Mapping[str, bytes], options: Json, folder: Path) -> list[str]:
+    """Write ``<key>.wav`` for every sound key; return the keys that got silence."""
+    rate, peak = _audio_settings(options)
     silent: list[str] = []
     for key, source in sound_sources(options).items():
         name = find_audio(members, source.pattern)
         if name is None:
             silent.append(key)
-            write_wav(
-                folder / f"{key}.wav",
-                array.array("h", [0] * round(rate * MISSING_SOUND_SECONDS)),
-                rate,
-            )
-            continue
-        clip = decode(name, members[name], rate)
-        if source.trim:
-            clip = trim(clip)
-        if source.blip is not None:
-            parts = blips(clip, rate)
-            if len(parts) <= source.blip:
-                raise BuildError(f"{name}: has {len(parts)} blips, needs blip {source.blip}")
-            clip = parts[source.blip]
-        if len(clip) == 0:
-            raise BuildError(f"{name}: silent")
-        write_wav(folder / f"{key}.wav", normalize(clip, peak) if source.normalize else clip, rate)
+            clip = array.array("h", [0] * round(rate * MISSING_SOUND_SECONDS))
+        else:
+            clip = _cut_clip(name, members[name], source, rate)
+            if source.normalize:
+                clip = normalize(clip, peak)
+        write_wav(folder / f"{key}.wav", clip, rate)
     return silent
 
 
@@ -739,6 +808,39 @@ def _maze_art(
     return extract_walls(image, region, wall, min_component, top)
 
 
+def _build_maze(
+    members: Mapping[str, bytes],
+    options: Json,
+    manifest: Json,
+    folder: Path,
+    *,
+    sheet: pygame.Surface,
+    sheet_height: int,
+    frame: int,
+) -> None:
+    """Write ``maze.png`` and measure the door and pellets into ``manifest``, if there is a maze.
+
+    Pellet sprites are cut into a new row of ``sheet`` below its first ``sheet_height`` pixels,
+    in cells of ``frame`` pixels.
+    """
+    pellet_color = _color(options.get("pellet_color"), "build.maze.pellet_color")
+    maze = _maze_picture(members, options)
+    if maze is None:
+        if pellet_color is not None or "door_color" in options:
+            raise BuildError("build.maze needs maze.png or build.maze.source to measure colours")
+        return
+    image, region, top = maze
+    pygame.image.save(_maze_art(image, region, options, top), str(folder / MAZE))
+    door = _color(options.get("door_color"), "build.maze.door_color")
+    if door is not None:
+        manifest["door_offset_y"] = door_offset(image, region, door, top)
+    if pellet_color is not None:
+        manifest.pop("pellets", None)
+        manifest["pellet_sprites"] = cut_pellets(
+            image, region, pellet_color, sheet, top=sheet_height, cell=frame
+        )
+
+
 def build_into(members: Mapping[str, bytes], name: str, folder: Path) -> tuple[str, ...]:
     """Write a complete theme for ``members`` into the empty ``folder``; return silent keys."""
     manifest = source_manifest(members)
@@ -756,22 +858,15 @@ def build_into(members: Mapping[str, bytes], name: str, folder: Path) -> tuple[s
     pellet_color = _color(maze_options.get("pellet_color"), "build.maze.pellet_color")
     sheet = cut_region(sprites, region, transparent, frame if pellet_color else 0)
 
-    maze = _maze_picture(members, maze_options)
-    if maze is not None:
-        image, maze_region, top = maze
-        art = _maze_art(image, maze_region, maze_options, top)
-        pygame.image.save(art, str(folder / MAZE))
-        door = _color(maze_options.get("door_color"), "build.maze.door_color")
-        if door is not None:
-            manifest["door_offset_y"] = door_offset(image, maze_region, door, top)
-        if pellet_color is not None:
-            manifest.pop("pellets", None)
-            manifest["pellet_sprites"] = cut_pellets(
-                image, maze_region, pellet_color, sheet, top=region.height, cell=frame
-            )
-    elif pellet_color is not None or "door_color" in maze_options:
-        raise BuildError("build.maze needs maze.png or build.maze.source to measure colours")
-
+    _build_maze(
+        members,
+        maze_options,
+        manifest,
+        folder,
+        sheet=sheet,
+        sheet_height=region.height,
+        frame=frame,
+    )
     font_sheet, manifest["font"] = cut_font(
         _image(members, FONT), manifest.get("font", {}), font_options
     )

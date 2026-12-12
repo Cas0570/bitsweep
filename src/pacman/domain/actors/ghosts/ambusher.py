@@ -1,5 +1,7 @@
 """The ambusher: targets four tiles ahead of the player."""
 
+from typing import override
+
 from pacman.config.constants import AMBUSHER_LOOKAHEAD_TILES, AMBUSHER_SCATTER_TARGET
 from pacman.core.geometry import TilePos
 from pacman.domain.actors.ghosts.ghost import Ghost
@@ -10,10 +12,12 @@ class AmbusherGhost(Ghost):
     """The ghost that aims ahead of the player."""
 
     @property
+    @override
     def scatter_target(self) -> TilePos:
         """Return the top-left scatter corner."""
         return AMBUSHER_SCATTER_TARGET
 
+    @override
     def chase_target(self, ctx: TickContext) -> TilePos:
         """Return the tile four tiles ahead of the player.
 

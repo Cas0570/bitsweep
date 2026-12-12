@@ -48,7 +48,7 @@ class GameViews:
                 ghost_view.update()
         # These run outside moves_actors: they must also see the frozen phases (READY, DYING,
         # LEVEL_CLEAR) in which the actors do not move.
-        self._player_view.update_ready(phase.kind == GamePhaseKind.READY)
+        self._player_view.update_ready(phase.kind is GamePhaseKind.READY)
         self._player_view.update_death(phase.is_player_dying)
         self._maze_view.set_flashing(phase.is_maze_flashing)
         self._maze_view.update()

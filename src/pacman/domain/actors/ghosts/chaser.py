@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, override
 
 from pacman.config.constants import CHASER_SCATTER_TARGET, HOUSE_SLOT_CENTER
-from pacman.domain.actors.ghosts.ghost import Ghost
+from pacman.domain.actors.ghosts.ghost import ElroyStage, Ghost
 
 if TYPE_CHECKING:
     from pacman.core.direction import Direction
@@ -36,6 +36,7 @@ class ChaserGhost(Ghost):
         self.__elroy_suspended = False
 
     @property
+    @override
     def scatter_target(self) -> TilePos:
         """Return the top-right scatter corner."""
         return CHASER_SCATTER_TARGET
@@ -45,21 +46,22 @@ class ChaserGhost(Ghost):
         """Return whether Elroy is suspended after a life was lost."""
         return self.__elroy_suspended
 
+    @override
     def chase_target(self, ctx: TickContext) -> TilePos:
         """Return the player's tile."""
         return ctx.player_tile
 
     @override
-    def elroy_level(self, ctx: TickContext) -> int:
+    def elroy_level(self, ctx: TickContext) -> ElroyStage:
         # Elroy stage from the level's pellets-remaining thresholds, unless suspended after a
         # lost life (until the shy ghost starts leaving the house).
         if self.__elroy_suspended:
-            return 0
+            return ElroyStage.NONE
         if ctx.pellets_remaining <= ctx.level.elroy2_dots:
-            return 2
+            return ElroyStage.TWO
         if ctx.pellets_remaining <= ctx.level.elroy1_dots:
-            return 1
-        return 0
+            return ElroyStage.ONE
+        return ElroyStage.NONE
 
     @override
     def suspend_elroy(self) -> None:

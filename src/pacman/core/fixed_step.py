@@ -5,7 +5,7 @@ from pacman.core.timer import TICKS_PER_SECOND
 
 # A fraction this close to 1 counts as a whole tick, so float error (e.g. 1/60 s * 60 =
 # 0.9999999999) never delays a tick by a frame.
-_TICK_ROUNDOFF_TOLERANCE = 1e-12
+_TICK_ROUNDOFF_TOLERANCE: Final = 1e-12
 # Default for the most simulation ticks run per rendered frame (see ``FixedStepper``).
 _DEFAULT_MAX_STEPS: Final = 5
 

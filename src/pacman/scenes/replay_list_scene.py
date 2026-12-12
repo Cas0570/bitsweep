@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from typing import Final
 
 import pygame
 
@@ -13,31 +14,31 @@ from pacman.resources.theme import Theme
 from pacman.scenes.menu_scene import CONFIRM_KEYS
 from pacman.scenes.scene import Scene
 
-REPLAY_LIST_TITLE = "REPLAYS"
-EMPTY_TEXT = "NO REPLAYS YET"
-LIST_HINT = "ENTER PLAY  ESC BACK"
-COLUMN_HEADER = "DATE       TIME   SCORE LV"
-MORE_TEXT = "- MORE -"
+_REPLAY_LIST_TITLE: Final = "REPLAYS"
+EMPTY_TEXT: Final = "NO REPLAYS YET"
+_LIST_HINT: Final = "ENTER PLAY  ESC BACK"
+_COLUMN_HEADER: Final = "DATE       TIME   SCORE LV"
+_MORE_TEXT: Final = "- MORE -"
 # Layout in tiles of the 28 x 36 tile logical screen.
-TITLE_ROW = 3
-HEADER_ROW = 5
-FIRST_ENTRY_ROW = 9
-ENTRY_ROW_STEP = 2
-VISIBLE_ENTRIES = 10
-MORE_ABOVE_ROW = FIRST_ENTRY_ROW - 2
-MORE_BELOW_ROW = FIRST_ENTRY_ROW + VISIBLE_ENTRIES * ENTRY_ROW_STEP
-EMPTY_ROW = 17
-HINT_ROW = 33
-ENTRY_COL = 1
-ENTRY_WIDTH_TILES = SCREEN_COLS - 2 * ENTRY_COL
-_DATE_COL = 1
-_TIME_COL = 12
-_SCORE_END_COL = 24  # right-aligned columns end before these
-_LEVEL_END_COL = 27
-_BORDER = 1
+_TITLE_ROW: Final = 3
+_HEADER_ROW: Final = 5
+_FIRST_ENTRY_ROW: Final = 9
+_ENTRY_ROW_STEP: Final = 2
+VISIBLE_ENTRIES: Final = 10
+_MORE_ABOVE_ROW: Final = _FIRST_ENTRY_ROW - 2
+_MORE_BELOW_ROW: Final = _FIRST_ENTRY_ROW + VISIBLE_ENTRIES * _ENTRY_ROW_STEP
+_EMPTY_ROW: Final = 17
+_HINT_ROW: Final = 33
+_ENTRY_COL: Final = 1
+_ENTRY_WIDTH_TILES: Final = SCREEN_COLS - 2 * _ENTRY_COL
+_DATE_COL: Final = 1
+_TIME_COL: Final = 12
+_SCORE_END_COL: Final = 24  # right-aligned columns end before these
+_LEVEL_END_COL: Final = 27
+_BORDER: Final = 1
 # Highlight box padding in px around an entry's 8 px text row.
-_ROW_PAD_X = 2
-_ROW_PAD_Y = 3
+_ROW_PAD_X: Final = 2
+_ROW_PAD_Y: Final = 3
 
 
 def entry_columns(replay: SavedReplay) -> tuple[tuple[str, int], ...]:
@@ -108,9 +109,9 @@ class ReplayListScene(Scene):
         """Return the pixel rectangle of visible list slot ``slot``."""
         # The 8 px text row plus padding on every side.
         return pygame.Rect(
-            ENTRY_COL * TILE_SIZE - _ROW_PAD_X,
-            (FIRST_ENTRY_ROW + slot * ENTRY_ROW_STEP) * TILE_SIZE - _ROW_PAD_Y,
-            ENTRY_WIDTH_TILES * TILE_SIZE + 2 * _ROW_PAD_X,
+            _ENTRY_COL * TILE_SIZE - _ROW_PAD_X,
+            (_FIRST_ENTRY_ROW + slot * _ENTRY_ROW_STEP) * TILE_SIZE - _ROW_PAD_Y,
+            _ENTRY_WIDTH_TILES * TILE_SIZE + 2 * _ROW_PAD_X,
             TILE_SIZE + 2 * _ROW_PAD_Y,
         )
 
@@ -176,24 +177,24 @@ class ReplayListScene(Scene):
     def draw(self, surface: pygame.Surface) -> None:
         """Draw the title, the visible rows (or the empty text) and the hint."""
         surface.fill((0, 0, 0))
-        self._centered(surface, REPLAY_LIST_TITLE, TITLE_ROW, self._accent_color)
-        self._centered(surface, LIST_HINT, HINT_ROW, self._text_color)
+        self._centered(surface, _REPLAY_LIST_TITLE, _TITLE_ROW, self._accent_color)
+        self._centered(surface, _LIST_HINT, _HINT_ROW, self._text_color)
         if not self._replays:
-            self._centered(surface, EMPTY_TEXT, EMPTY_ROW, self._text_color)
+            self._centered(surface, EMPTY_TEXT, _EMPTY_ROW, self._text_color)
             return
-        self._font.draw(surface, COLUMN_HEADER, ENTRY_COL, HEADER_ROW, self._frame_color)
+        self._font.draw(surface, _COLUMN_HEADER, _ENTRY_COL, _HEADER_ROW, self._frame_color)
         for slot, index in enumerate(self._visible()):
             chosen = index == self._selected
             color = self._accent_color if chosen else self._text_color
             if chosen:
                 pygame.draw.rect(surface, self._accent_color, self.row_rect(slot), _BORDER)
-            row = FIRST_ENTRY_ROW + slot * ENTRY_ROW_STEP
+            row = _FIRST_ENTRY_ROW + slot * _ENTRY_ROW_STEP
             for text, col in entry_columns(self._replays[index]):
                 self._font.draw(surface, text, col, row, color)
         if self._top > 0:
-            self._centered(surface, MORE_TEXT, MORE_ABOVE_ROW, self._frame_color)
+            self._centered(surface, _MORE_TEXT, _MORE_ABOVE_ROW, self._frame_color)
         if self._top + VISIBLE_ENTRIES < len(self._replays):
-            self._centered(surface, MORE_TEXT, MORE_BELOW_ROW, self._frame_color)
+            self._centered(surface, _MORE_TEXT, _MORE_BELOW_ROW, self._frame_color)
 
     def _centered(
         self,

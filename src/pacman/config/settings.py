@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Final
+from types import MappingProxyType
+from typing import Any, Final, TypeGuard
 
 from pacman.config.constants import STARTING_LIVES, TICKS_PER_SECOND
 from pacman.core.files import atomic_write_text
@@ -37,14 +38,17 @@ MAX_VOLUME: Final = 1.0
 DEFAULT_VOLUME: Final = MAX_VOLUME
 
 # Action name -> pygame key names (``pygame.key.key_code`` spelling).
-DEFAULT_KEY_BINDINGS: Final[Mapping[str, tuple[str, ...]]] = {
-    "up": ("up", "w"),
-    "down": ("down", "s"),
-    "left": ("left", "a"),
-    "right": ("right", "d"),
-    "pause": ("p",),
-    "mute": ("m",),
-}
+# Read-only, so no caller can change the defaults; ``dict(...)`` gives an editable copy.
+DEFAULT_KEY_BINDINGS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+    {
+        "up": ("up", "w"),
+        "down": ("down", "s"),
+        "left": ("left", "a"),
+        "right": ("right", "d"),
+        "pause": ("p",),
+        "mute": ("m",),
+    }
+)
 
 
 def _default_bindings() -> dict[str, tuple[str, ...]]:
@@ -77,37 +81,15 @@ class Settings:
     def from_json(cls, data: Mapping[str, Any]) -> Settings:
         """Build settings from parsed JSON; invalid or missing fields use defaults (logged)."""
         defaults = cls()
-        scale = data.get("scale", defaults.scale)
-        if not _is_int(scale) or not MIN_SCALE <= scale <= MAX_SCALE:
-            _LOG.warning("Ignoring invalid setting scale=%r", scale)
-            scale = defaults.scale
-        fullscreen = data.get("fullscreen", defaults.fullscreen)
-        if not isinstance(fullscreen, bool):
-            _LOG.warning("Ignoring invalid setting fullscreen=%r", fullscreen)
-            fullscreen = defaults.fullscreen
-        volume = data.get("volume", defaults.volume)
-        if (
-            isinstance(volume, bool)
-            or not isinstance(volume, int | float)
-            or not MIN_VOLUME <= volume <= MAX_VOLUME
-        ):
-            _LOG.warning("Ignoring invalid setting volume=%r", volume)
-            volume = defaults.volume
-        theme = data.get("theme", defaults.theme)
-        if not isinstance(theme, str) or not theme:
-            _LOG.warning("Ignoring invalid setting theme=%r", theme)
-            theme = defaults.theme
-        lives = data.get("starting_lives", defaults.starting_lives)
-        if not _is_int(lives) or not MIN_STARTING_LIVES <= lives <= MAX_STARTING_LIVES:
-            _LOG.warning("Ignoring invalid setting starting_lives=%r", lives)
-            lives = defaults.starting_lives
         return cls(
-            scale=scale,
-            fullscreen=fullscreen,
-            volume=float(volume),
-            theme=theme,
+            scale=_setting(data, "scale", defaults.scale, _is_scale),
+            fullscreen=_setting(data, "fullscreen", defaults.fullscreen, _is_bool),
+            volume=float(_setting(data, "volume", defaults.volume, _is_volume)),
+            theme=_setting(data, "theme", defaults.theme, _is_theme_name),
             key_bindings=_parse_bindings(data.get("key_bindings", {})),
-            starting_lives=lives,
+            starting_lives=_setting(
+                data, "starting_lives", defaults.starting_lives, _is_starting_lives
+            ),
         )
 
     def with_overrides(
@@ -122,8 +104,44 @@ class Settings:
         )
 
 
-def _is_int(value: object) -> bool:
+def _setting[T](
+    data: Mapping[str, Any], name: str, default: T, is_valid: Callable[[object], TypeGuard[T]]
+) -> T:
+    """Return ``data[name]`` if present and valid, else ``default`` (an invalid value is logged)."""
+    value = data.get(name, default)
+    if is_valid(value):
+        return value
+    _LOG.warning("Ignoring invalid setting %s=%r", name, value)
+    return default
+
+
+def _is_int(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_scale(value: object) -> TypeGuard[int]:
+    return _is_int(value) and MIN_SCALE <= value <= MAX_SCALE
+
+
+def _is_bool(value: object) -> TypeGuard[bool]:
+    return isinstance(value, bool)
+
+
+def _is_volume(value: object) -> TypeGuard[float]:
+    # JSON may hold a whole number such as 0 or 1; it is read as a float.
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, int | float)
+        and MIN_VOLUME <= value <= MAX_VOLUME
+    )
+
+
+def _is_theme_name(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and bool(value)
+
+
+def _is_starting_lives(value: object) -> TypeGuard[int]:
+    return _is_int(value) and MIN_STARTING_LIVES <= value <= MAX_STARTING_LIVES
 
 
 def _parse_bindings(raw: object) -> dict[str, tuple[str, ...]]:

@@ -1,9 +1,10 @@
 """The player: buffered input, cornering and eating pauses."""
 
-from pacman.config.constants import TUNNEL_ROW
+from typing import override
+
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos
-from pacman.domain.actors.actor import Actor
+from pacman.domain.actors.actor import Actor, neighbor
 from pacman.domain.context import TickContext
 
 
@@ -23,12 +24,14 @@ class Player(Actor):
         """Skip movement for the next given number of ticks."""
         self.__pause_ticks = ticks
 
+    @override
     def reset(self, start: PixelPos, facing: Direction) -> None:
         """Restore the spawn pose and clear pending input and pauses."""
         super().reset(start, facing)
         self.__desired = facing
         self.__pause_ticks = 0
 
+    @override
     def tick(self, ctx: TickContext) -> None:
         """Handle eating pauses and reverse before accumulating movement."""
         if self.__pause_ticks > 0:
@@ -38,12 +41,14 @@ class Player(Actor):
             self._set_direction(self.__desired)
         super().tick(ctx)
 
+    @override
     def speed_pct(self, ctx: TickContext) -> int:
         """Return the level's player speed for the current fright state."""
         if ctx.fright_active:
             return ctx.level.fright_player_speed_pct
         return ctx.level.player_speed_pct
 
+    @override
     def _step_pixel(self, ctx: TickContext) -> None:
         # Pre-turn and post-turn: a perpendicular turn is allowed anywhere in the tile, as long as
         # the tile on that side is open; the corner step below then aligns the player.
@@ -70,8 +75,4 @@ class Player(Actor):
 
     def _can_enter(self, ctx: TickContext, direction: Direction) -> bool:
         """Check the adjacent tile, including the tunnel's wrapped neighbor."""
-        target = self.tile.step(direction)
-        if direction.is_horizontal and target.row == TUNNEL_ROW:
-            center = target.center
-            target = PixelPos(ctx.maze.wrap_x(center.x), center.y).tile
-        return ctx.maze.is_passable_for_player(target)
+        return ctx.maze.is_passable_for_player(neighbor(self.tile, direction))

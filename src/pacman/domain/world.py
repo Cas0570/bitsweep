@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import Final
 
 from pacman.config.constants import (
     DOT_PAUSE_TICKS,
@@ -32,8 +33,10 @@ from pacman.domain.pellets import PelletField
 from pacman.domain.scoring import ScoreKeeper
 
 # Points per pellet kind, and how many ticks the player stops moving after eating one.
-_POINTS = MappingProxyType({PelletKind.DOT: DOT_POINTS, PelletKind.ENERGIZER: ENERGIZER_POINTS})
-_PAUSE_TICKS = MappingProxyType(
+_POINTS: Final = MappingProxyType(
+    {PelletKind.DOT: DOT_POINTS, PelletKind.ENERGIZER: ENERGIZER_POINTS}
+)
+_PAUSE_TICKS: Final = MappingProxyType(
     {PelletKind.DOT: DOT_PAUSE_TICKS, PelletKind.ENERGIZER: ENERGIZER_PAUSE_TICKS}
 )
 

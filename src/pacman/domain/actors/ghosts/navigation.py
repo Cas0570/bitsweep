@@ -1,29 +1,10 @@
 """Direction choice for ghosts: toward a target, or at random when frightened."""
 
-from pacman.config.constants import TUNNEL_ROW
 from pacman.core.direction import CLOCKWISE_ORDER, TIE_BREAK_ORDER, Direction
-from pacman.core.geometry import PixelPos, TilePos
+from pacman.core.geometry import TilePos
 from pacman.core.rng import GameRng
+from pacman.domain.actors.actor import neighbor
 from pacman.domain.maze import Maze
-
-
-def neighbor(tile: TilePos, direction: Direction) -> TilePos:
-    """Return the adjacent tile, wrapping horizontally through the tunnel.
-
-    Args:
-        tile: The tile to step from.
-        direction: The direction of the step.
-
-    Returns:
-        The neighbouring tile, with the column wrapped on the tunnel row.
-    """
-    target = tile.step(direction)
-    # The tunnel row is a 32-tile virtual ring (cols -2..29); wrap through the pixel centre so
-    # the column lands back in that range.
-    if direction.is_horizontal and target.row == TUNNEL_ROW:
-        center = target.center
-        target = PixelPos(Maze.wrap_x(center.x), center.y).tile
-    return target
 
 
 def choose_direction(

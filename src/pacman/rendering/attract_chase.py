@@ -8,17 +8,17 @@ from pacman.config.constants import (
     GHOST_POINTS,
     SCREEN_WIDTH,
     SPRITE_ANCHOR_X,
-    SPRITE_ANCHOR_Y,
     TILE_CENTER_OFFSET_Y,
     TILE_SIZE,
 )
+from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
 from pacman.domain.enums import GhostId, PelletKind
 from pacman.domain.pellets import PelletField
 from pacman.rendering.animation import Animation
 from pacman.rendering.maze_view import PelletView
 from pacman.rendering.points_popup import PointsPopup
-from pacman.rendering.sprite_sheet import SpriteSheet
+from pacman.rendering.sprite_sheet import SpriteSheet, blit_anchored
 
 if TYPE_CHECKING:
     import pygame
@@ -39,8 +39,8 @@ CHASE_EATEN_FREEZE_TICKS = 30  # play stops while an eaten ghost's points show
 CHASE_END_PAUSE_TICKS = 90  # empty row after the player has left, then the run is finished
 _START_X = SCREEN_WIDTH + SPRITE_ANCHOR_X + 1  # player's centre x: just off the right edge
 _ENERGIZER_X = CHASE_ENERGIZER_COL * TILE_SIZE + TILE_SIZE // 2  # the energizer's centre: 36 px
-_ORDER = (GhostId.CHASER, GhostId.AMBUSHER, GhostId.FLANKER, GhostId.SHY)
-_LEFT, _RIGHT = "left", "right"
+_ORDER = tuple(GhostId)
+_SIDES = (Direction.LEFT, Direction.RIGHT)
 
 
 class AttractChase:
@@ -66,9 +66,10 @@ class AttractChase:
         def clip(key: str) -> Animation:
             return Animation(sheet, clips[key])
 
-        self._player = {d: clip(f"player.move.{d}") for d in (_LEFT, _RIGHT)}
+        self._player = {d: clip(f"player.move.{d.name.lower()}") for d in _SIDES}
         self._ghosts = [
-            {d: clip(f"ghost.{g.name.lower()}.move.{d}") for d in (_LEFT, _RIGHT)} for g in _ORDER
+            {d: clip(f"ghost.{g.name.lower()}.move.{d.name.lower()}") for d in _SIDES}
+            for g in _ORDER
         ]
         self._frightened = clip("ghost.frightened")
         self._popup = PointsPopup(theme, font)
@@ -147,14 +148,14 @@ class AttractChase:
         self._player_x -= 1
         self._ghost_x = [x - 1 for x in self._ghost_x]
         for clips in (self._player, *self._ghosts):
-            clips[_LEFT].tick()
+            clips[Direction.LEFT].tick()
         if self._player_x <= _ENERGIZER_X:
             self._field.eat(TilePos(CHASE_ENERGIZER_COL, CHASE_ROW))
             self._frightened_run = True
 
     def _advance_frightened(self) -> None:
         self._player_x += 1
-        self._player[_RIGHT].tick()
+        self._player[Direction.RIGHT].tick()
         self._frightened.tick()
         if self._phase_tick % CHASE_FRIGHT_STEP_TICKS == 0:
             self._ghost_x = [x + 1 for x in self._ghost_x]
@@ -177,20 +178,16 @@ class AttractChase:
                 surface, GHOST_POINTS[self._eaten_index], PixelPos(eaten, CHASE_CENTER_Y)
             )
         else:
-            self._blit(surface, self._player_frame(), self._player_x)
+            blit_anchored(surface, self._player_frame(), self._player_x, CHASE_CENTER_Y)
         for index, x in enumerate(self._ghost_x):
             if self._alive[index]:
                 frame = (
                     self._frightened.current_frame
                     if self._frightened_run
-                    else self._ghosts[index][_LEFT].current_frame
+                    else self._ghosts[index][Direction.LEFT].current_frame
                 )
-                self._blit(surface, frame, x)
+                blit_anchored(surface, frame, x, CHASE_CENTER_Y)
 
     def _player_frame(self) -> pygame.Surface:
-        side = _RIGHT if self._frightened_run else _LEFT
+        side = Direction.RIGHT if self._frightened_run else Direction.LEFT
         return self._player[side].current_frame
-
-    @staticmethod
-    def _blit(surface: pygame.Surface, frame: pygame.Surface, x: int) -> None:
-        surface.blit(frame, (x - SPRITE_ANCHOR_X, CHASE_CENTER_Y - SPRITE_ANCHOR_Y))

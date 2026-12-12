@@ -18,6 +18,7 @@ from pacman.domain.events import (
     PlayerDied,
 )
 from pacman.domain.game_flow import GameFlow
+from pacman.domain.game_phases import GamePhase
 
 # Estimated; not in the original arcade data. Siren level by pellets remaining: the first
 # pair whose limit covers the count wins.
@@ -50,7 +51,8 @@ class SoundManager:
         self._volume = max(MIN_VOLUME, min(MAX_VOLUME, volume))
         self._muted = False
         self._munch_key = "munch_a"
-        self._last_phase_id: int | None = None
+        # The phase seen last tick; held (not its id) so a freed phase's id cannot be reused.
+        self._last_phase: GamePhase | None = None
         self._apply_volume()
         bus.subscribe(PelletEaten, self._on_pellet)
         bus.subscribe(EnergizerEaten, self._on_energizer)
@@ -88,8 +90,8 @@ class SoundManager:
         Call once per tick after the tick's events were published.
         """
         phase = self._flow.phase
-        if id(phase) != self._last_phase_id:
-            self._last_phase_id = id(phase)
+        if phase is not self._last_phase:
+            self._last_phase = phase
             # Only a new game's READY lasts READY_NEW_GAME_TICKS; a new life's READY is shorter.
             if phase.kind is GamePhaseKind.READY and phase.duration_ticks == READY_NEW_GAME_TICKS:
                 self._player.play("game_start")

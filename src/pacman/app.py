@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import fields, replace
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pygame
 
@@ -89,17 +90,8 @@ class App:
         self._fullscreen = self._run_settings.fullscreen
         self._window: pygame.Surface | None = None
         if audio:
-            # Without an audio device the theme loads no sounds and the game stays silent.
-            with contextlib.suppress(pygame.error):
-                pygame.mixer.init()
-        self._theme: Theme | None = None
-        try:
-            # A theme named on the command line must load; a saved one may fall back.
-            self._theme = self._first_theme(self._run_settings.theme, explicit=theme is not None)
-        except NoThemeError:
-            # The test pattern needs no theme; everything else reports how to create one.
-            if not test_pattern:
-                raise
+            _start_mixer()
+        self._theme = self._startup_theme(explicit=theme is not None, test_pattern=test_pattern)
         # The saved high score seeds the session; it is written back only when beaten.
         self._high_scores = HighScoreStore() if high_score_store is None else high_score_store
         self._stored_high_score = self._high_scores.load()
@@ -109,16 +101,35 @@ class App:
         self._replays = ReplayStore() if replay_store is None else replay_store
         self._scale = min(self._run_settings.scale, MAX_SCALE)
         self._screen = VirtualScreen()
-        scene: Scene
-        if test_pattern or self._theme is None:
-            scene = TestPatternScene(GameRng(TEST_PATTERN_SEED if seed is None else seed))
-        elif maze_preview:
-            scene = MazePreviewScene(self._theme)
-        else:
-            scene = self._menu_scene(self._theme)
-        self._scenes = SceneManager(scene)
+        self._scenes = SceneManager(
+            self._initial_scene(seed, maze_preview=maze_preview, test_pattern=test_pattern)
+        )
         self._quit_requested = False
         self._settings_scene: SettingsScene | None = None
+
+    def _startup_theme(self, *, explicit: bool, test_pattern: bool) -> Theme | None:
+        """Return the theme to start with, or ``None`` for a test pattern without any theme.
+
+        Raises:
+            ThemeError: The theme named on the command line (``explicit``) is broken, or
+                every theme present is.
+            NoThemeError: No theme folder exists and no test pattern was asked for.
+        """
+        try:
+            # A theme named on the command line must load; a saved one may fall back.
+            return self._first_theme(self._run_settings.theme, explicit=explicit)
+        except NoThemeError:
+            # The test pattern needs no theme; everything else reports how to create one.
+            if not test_pattern:
+                raise
+            return None
+
+    def _initial_scene(self, seed: int | None, *, maze_preview: bool, test_pattern: bool) -> Scene:
+        if test_pattern or self._theme is None:
+            return TestPatternScene(GameRng(TEST_PATTERN_SEED if seed is None else seed))
+        if maze_preview:
+            return MazePreviewScene(self._theme)
+        return self._menu_scene(self._theme)
 
     def _menu_scene(self, theme: Theme) -> MenuScene:
         return MenuScene(
@@ -168,34 +179,44 @@ class App:
         fails to load is refused and the old one stays).
         """
         old = self._run_settings
-        if settings.theme != old.theme:
-            theme = self._load_theme(settings.theme)
-            if theme is None:
-                settings = replace(settings, theme=old.theme)
-                if self._settings_scene is not None:
-                    self._settings_scene.sync(settings)
-            else:
-                self._theme = theme
-        changed = {
-            item.name: getattr(settings, item.name)
-            for item in fields(Settings)
-            if getattr(settings, item.name) != getattr(old, item.name)
-        }
+        settings = self._accept_theme(settings, old)
+        changed = _changed_fields(settings, old)
         if not changed:
             return
         self._run_settings = settings
         # Only what changed is saved, so CLI overrides of other fields stay unsaved.
         self._settings = replace(self._settings, **changed)
         save_settings(self._settings, self._settings_path)
-        if settings.scale != old.scale or settings.fullscreen != old.fullscreen:
-            self._scale = min(settings.scale, MAX_SCALE)
-            self._fullscreen = settings.fullscreen
-            if self._window is not None:
-                self._window = self._open_window()
+        self._apply_window(settings, old)
         if "theme" in changed and self._theme is not None:
-            # Redraw the screen with the new theme's font and colours.
-            selected = 0 if self._settings_scene is None else self._settings_scene.selected
-            self._scenes.switch(self._open_settings(self._theme, selected))
+            self._redraw_settings(self._theme)
+
+    def _accept_theme(self, settings: Settings, old: Settings) -> Settings:
+        """Load a newly chosen theme; if it fails, return ``settings`` with the old theme."""
+        if settings.theme == old.theme:
+            return settings
+        theme = self._load_theme(settings.theme)
+        if theme is None:
+            settings = replace(settings, theme=old.theme)
+            if self._settings_scene is not None:
+                self._settings_scene.sync(settings)
+        else:
+            self._theme = theme
+        return settings
+
+    def _apply_window(self, settings: Settings, old: Settings) -> None:
+        """Reopen an open window when the scale or fullscreen setting changed."""
+        if settings.scale == old.scale and settings.fullscreen == old.fullscreen:
+            return
+        self._scale = min(settings.scale, MAX_SCALE)
+        self._fullscreen = settings.fullscreen
+        if self._window is not None:
+            self._window = self._open_window()
+
+    def _redraw_settings(self, theme: Theme) -> None:
+        """Rebuild the settings screen with ``theme``'s font and colours, keeping the cursor."""
+        selected = 0 if self._settings_scene is None else self._settings_scene.selected
+        self._scenes.switch(self._open_settings(theme, selected))
 
     @staticmethod
     def _first_theme(name: str, *, explicit: bool) -> Theme:
@@ -405,6 +426,21 @@ class App:
         self._scenes.draw(self._screen.surface)
         with path.open("wb") as output:
             pygame.image.save(self._screen.surface, output, "capture.png")
+
+
+def _start_mixer() -> None:
+    # Without an audio device the theme loads no sounds and the game stays silent.
+    with contextlib.suppress(pygame.error):
+        pygame.mixer.init()
+
+
+def _changed_fields(new: Settings, old: Settings) -> dict[str, Any]:
+    """Return the fields of ``new`` that differ from ``old``, by field name."""
+    return {
+        item.name: getattr(new, item.name)
+        for item in fields(Settings)
+        if getattr(new, item.name) != getattr(old, item.name)
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:

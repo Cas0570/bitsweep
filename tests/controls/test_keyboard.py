@@ -1,7 +1,8 @@
 import pygame
 import pytest
 
-from pacman.controls.keyboard import KeyboardController
+from pacman.config.settings import DEFAULT_KEY_BINDINGS
+from pacman.controls.keyboard import FULLSCREEN_KEY, RESERVED_KEYS, KeyboardController
 from pacman.core.direction import Direction
 from pacman.core.intent import Intent
 from tests.support.intents import NO_INTENT
@@ -99,4 +100,20 @@ def test_m_reports_one_mute_toggle_per_press() -> None:
     controller.handle_event(_down(pygame.K_m))
 
     assert controller.intent() == Intent(mute_toggle=True)
+    assert controller.intent() == NO_INTENT
+
+
+def test_reserved_keys_are_the_fixed_keys_and_no_default_binding_uses_them() -> None:
+    assert {pygame.K_ESCAPE, pygame.K_F1, pygame.K_F2, pygame.K_F11} == RESERVED_KEYS
+    reserved_names = {pygame.key.name(key) for key in RESERVED_KEYS}
+    bound_names = {name for names in DEFAULT_KEY_BINDINGS.values() for name in names}
+
+    assert not reserved_names & bound_names
+
+
+def test_fullscreen_key_is_left_to_the_app() -> None:
+    controller = KeyboardController()
+
+    controller.handle_event(_down(FULLSCREEN_KEY))
+
     assert controller.intent() == NO_INTENT
