@@ -6,7 +6,7 @@ import pygame
 import pytest
 
 from pacman.app import App, main
-from pacman.config.constants import STARTING_LIVES
+from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, STARTING_LIVES
 from pacman.config.settings import (
     Settings,
     load_settings,
@@ -210,7 +210,10 @@ def test_f11_toggles_fullscreen_and_saves(tmp_path: Path, monkeypatch: pytest.Mo
 
     def record_set_mode(size: tuple[int, int], flags: int = 0) -> pygame.Surface:
         modes.append(flags & pygame.FULLSCREEN)
-        return set_mode(size, flags & ~pygame.FULLSCREEN)
+        # The dummy driver has no desktop: open a native-size window instead of the (0, 0)
+        # "desktop size" request that fullscreen uses.
+        windowed_size = (SCREEN_WIDTH, SCREEN_HEIGHT) if flags & pygame.FULLSCREEN else size
+        return set_mode(windowed_size, flags & ~pygame.FULLSCREEN)
 
     monkeypatch.setattr(pygame.event, "get", get_events)
     monkeypatch.setattr(pygame.display, "set_mode", record_set_mode)
