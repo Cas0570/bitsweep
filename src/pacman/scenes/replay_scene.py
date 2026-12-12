@@ -7,9 +7,10 @@ from collections.abc import Callable
 
 import pygame
 
-from pacman.audio.sound_manager import DEFAULT_VOLUME, SoundManager
+from pacman.audio.sound_manager import SoundManager
 from pacman.audio.sound_player import PygameSoundPlayer, SoundPlayer
-from pacman.config.constants import SCREEN_COLS
+from pacman.config.constants import MESSAGE_ROW, SCREEN_COLS
+from pacman.config.settings import DEFAULT_VOLUME
 from pacman.core.events import EventBus
 from pacman.data.replay_store import SavedReplay
 from pacman.domain.game_flow import GameFlow
@@ -25,7 +26,6 @@ _LOG = logging.getLogger(__name__)
 
 REPLAY_FINISHED_TEXT = "REPLAY FINISHED"
 REPLAY_MISMATCH_TEXT = "REPLAY DIFFERS"  # the final state hash does not match the saved one
-_TEXT_ROW = 20  # the tile row where READY! appears; PAUSED uses it too
 _BACK_KEYS = (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
@@ -126,4 +126,4 @@ class ReplayScene(Scene):
             return
         text = REPLAY_FINISHED_TEXT if self._matches else REPLAY_MISMATCH_TEXT
         col = (SCREEN_COLS - len(text)) // 2
-        self._font.draw(surface, text, col, _TEXT_ROW, self._accent_color)
+        self._font.draw(surface, text, col, MESSAGE_ROW, self._accent_color)

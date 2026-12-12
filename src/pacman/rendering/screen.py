@@ -1,8 +1,7 @@
 import pygame
 
 from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
-
-MAX_SCALE = 5
+from pacman.config.settings import MAX_SCALE
 
 
 class VirtualScreen:

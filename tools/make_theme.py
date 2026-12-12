@@ -44,7 +44,13 @@ from typing import Any
 
 import pygame
 
-from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, TILE_SIZE
+from pacman.config.constants import (
+    DOOR_HEIGHT_PX,
+    MAZE_ROW_OFFSET,
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
+    TILE_SIZE,
+)
 from pacman.core.geometry import TilePos
 from pacman.resources.manifest import ThemeError, ThemeManifest
 
@@ -85,7 +91,7 @@ DEFAULT_PEAK = 12_000  # about -8.7 dB of full scale
 SILENCE_THRESHOLD = 100  # amplitude (of 32768) below which a sample counts as silence
 BLIP_GAP_SECONDS = 0.01  # a silent run this long separates two blips
 MISSING_SOUND_SECONDS = 0.1  # a sound key without a file gets this much silence
-MAZE_TOP = 3 * TILE_SIZE  # a maze-only picture goes below the three top text rows
+MAZE_TOP = MAZE_ROW_OFFSET * TILE_SIZE  # a maze-only picture goes below the three top text rows
 MAX_MEMBER_BYTES = 32 * 1024 * 1024
 
 
@@ -294,9 +300,9 @@ def door_offset(
     if not rows:
         raise BuildError(f"build.maze.door_color {_hex(door)} is not in the maze picture")
     first = min(rows) + top
-    # The game draws a 2 px door bar centred on the tile centre, so its top row is
-    # ``center.y - 1``; the offset is measured from that row.
-    return first - (TilePos(0, first // TILE_SIZE).center.y - 1)
+    # The game draws the door bar centred on the tile centre, so its top row is
+    # ``center.y - DOOR_HEIGHT_PX // 2``; the offset is measured from that row.
+    return first - (TilePos(0, first // TILE_SIZE).center.y - DOOR_HEIGHT_PX // 2)
 
 
 def _pellet_groups(

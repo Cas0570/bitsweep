@@ -6,6 +6,7 @@ from typing import Final
 
 from pacman.audio.sound_player import SoundPlayer
 from pacman.config.constants import READY_NEW_GAME_TICKS
+from pacman.config.settings import DEFAULT_VOLUME, MAX_VOLUME, MIN_VOLUME
 from pacman.core.events import EventBus
 from pacman.domain.enums import GamePhaseKind, PelletKind
 from pacman.domain.events import (
@@ -18,7 +19,6 @@ from pacman.domain.events import (
 )
 from pacman.domain.game_flow import GameFlow
 
-DEFAULT_VOLUME: Final = 1.0
 # Estimated; not in the original arcade data. Siren level by pellets remaining: the first
 # pair whose limit covers the count wins.
 SIREN_LEVEL_LIMITS: Final = ((20, 5), (60, 4), (100, 3), (160, 2))
@@ -47,7 +47,7 @@ class SoundManager:
         """
         self._player = player
         self._flow = flow
-        self._volume = max(0.0, min(1.0, volume))
+        self._volume = max(MIN_VOLUME, min(MAX_VOLUME, volume))
         self._muted = False
         self._munch_key = "munch_a"
         self._last_phase_id: int | None = None

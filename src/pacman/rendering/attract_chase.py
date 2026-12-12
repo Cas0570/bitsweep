@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pacman.config.constants import GHOST_POINTS, SCREEN_WIDTH, SPRITE_ANCHOR_X, SPRITE_ANCHOR_Y
+from pacman.config.constants import (
+    GHOST_POINTS,
+    SCREEN_WIDTH,
+    SPRITE_ANCHOR_X,
+    SPRITE_ANCHOR_Y,
+    TILE_CENTER_OFFSET_Y,
+    TILE_SIZE,
+)
 from pacman.core.geometry import PixelPos, TilePos
 from pacman.domain.enums import GhostId, PelletKind
 from pacman.domain.pellets import PelletField
@@ -24,14 +31,14 @@ if TYPE_CHECKING:
 # 156..172): clear of the last ghost row (its sprite ends at pixel 140) and of the pellet
 # legend (row 23 starts at pixel 184).
 CHASE_ROW = 20
-CHASE_CENTER_Y = CHASE_ROW * 8 + 4
+CHASE_CENTER_Y = CHASE_ROW * TILE_SIZE + TILE_CENTER_OFFSET_Y  # actor centre y: 164 px
 CHASE_ENERGIZER_COL = 4  # the energizer's tile column; the player eats it at its centre x
 CHASE_GHOST_SPACING = 18  # px between the player and each ghost behind him
 CHASE_FRIGHT_STEP_TICKS = 2  # a frightened ghost moves one px per this many ticks
 CHASE_EATEN_FREEZE_TICKS = 30  # play stops while an eaten ghost's points show
 CHASE_END_PAUSE_TICKS = 90  # empty row after the player has left, then the run is finished
 _START_X = SCREEN_WIDTH + SPRITE_ANCHOR_X + 1  # player's centre x: just off the right edge
-_ENERGIZER_X = CHASE_ENERGIZER_COL * 8 + 4
+_ENERGIZER_X = CHASE_ENERGIZER_COL * TILE_SIZE + TILE_SIZE // 2  # the energizer's centre: 36 px
 _ORDER = (GhostId.CHASER, GhostId.AMBUSHER, GhostId.FLANKER, GhostId.SHY)
 _LEFT, _RIGHT = "left", "right"
 
@@ -133,7 +140,7 @@ class AttractChase:
             self._advance_chase()
         else:
             self._advance_frightened()
-        if self._frightened_run and not any(self._alive) and self._player_x > SCREEN_WIDTH + 8:
+        if self._frightened_run and not any(self._alive) and self._player_x > _START_X:
             self._pause = CHASE_END_PAUSE_TICKS
 
     def _advance_chase(self) -> None:

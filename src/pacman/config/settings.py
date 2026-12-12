@@ -16,13 +16,21 @@ _LOG = logging.getLogger(__name__)
 DATA_DIR: Final = Path.home() / ".pacman-replica"  # the user data folder
 SETTINGS_PATH: Final = DATA_DIR / "settings.json"
 REPLAY_DIR: Final = DATA_DIR / "replays"  # one JSON file per saved game
+MAX_REPLAYS: Final = 50  # saving more replays deletes the oldest files
 HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # obfuscated, integrity-checked high score
 # Window pixels per logical pixel (integer scaling of the 224 x 288 px screen).
 DEFAULT_SCALE: Final = 3
+MIN_SCALE: Final = 1
 MAX_SCALE: Final = 5
+WINDOW_TITLE: Final = "Pac-Man"  # the window caption
+TEST_PATTERN_SEED: Final = 0  # seed of the display test pattern when --seed is not given
 DEFAULT_THEME_NAME: Final = "original"
 MIN_STARTING_LIVES: Final = 1
 MAX_STARTING_LIVES: Final = 5  # starting lives can be set from 1 to 5
+# Sound volume: 0.0 (silent) to 1.0 (full).
+MIN_VOLUME: Final = 0.0
+MAX_VOLUME: Final = 1.0
+DEFAULT_VOLUME: Final = MAX_VOLUME
 
 # Action name -> pygame key names (``pygame.key.key_code`` spelling).
 DEFAULT_KEY_BINDINGS: Final[Mapping[str, tuple[str, ...]]] = {
@@ -45,7 +53,7 @@ class Settings:
 
     scale: int = DEFAULT_SCALE
     fullscreen: bool = False
-    volume: float = 1.0  # 0.0 (silent) to 1.0 (full)
+    volume: float = DEFAULT_VOLUME  # MIN_VOLUME (silent) to MAX_VOLUME (full)
     theme: str = DEFAULT_THEME_NAME
     key_bindings: dict[str, tuple[str, ...]] = field(default_factory=_default_bindings)
     starting_lives: int = STARTING_LIVES
@@ -66,7 +74,7 @@ class Settings:
         """Build settings from parsed JSON; invalid or missing fields use defaults (logged)."""
         defaults = cls()
         scale = data.get("scale", defaults.scale)
-        if not _is_int(scale) or not 1 <= scale <= MAX_SCALE:
+        if not _is_int(scale) or not MIN_SCALE <= scale <= MAX_SCALE:
             _LOG.warning("Ignoring invalid setting scale=%r", scale)
             scale = defaults.scale
         fullscreen = data.get("fullscreen", defaults.fullscreen)
@@ -74,7 +82,11 @@ class Settings:
             _LOG.warning("Ignoring invalid setting fullscreen=%r", fullscreen)
             fullscreen = defaults.fullscreen
         volume = data.get("volume", defaults.volume)
-        if isinstance(volume, bool) or not isinstance(volume, int | float) or not 0 <= volume <= 1:
+        if (
+            isinstance(volume, bool)
+            or not isinstance(volume, int | float)
+            or not MIN_VOLUME <= volume <= MAX_VOLUME
+        ):
             _LOG.warning("Ignoring invalid setting volume=%r", volume)
             volume = defaults.volume
         theme = data.get("theme", defaults.theme)

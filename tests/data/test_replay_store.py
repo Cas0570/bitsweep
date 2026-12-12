@@ -11,7 +11,7 @@ from pacman.config import settings
 from pacman.config.constants import RNG_SEED
 from pacman.core.direction import Direction
 from pacman.core.intent import NO_INTENT, Intent
-from pacman.data.replay_store import MAX_REPLAYS, ReplayStore, SavedReplay
+from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.maze import Maze
 from pacman.domain.replay import InputReplayer, Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
@@ -125,7 +125,7 @@ def test_saving_past_the_cap_deletes_the_oldest(tmp_path: Path) -> None:
 
 
 def test_default_cap_is_a_named_constant() -> None:
-    assert MAX_REPLAYS == 50
+    assert settings.MAX_REPLAYS == 50
 
 
 def test_write_failure_is_logged_not_raised(

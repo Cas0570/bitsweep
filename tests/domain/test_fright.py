@@ -1,11 +1,11 @@
 import pytest
 
-from pacman.config.constants import FRIGHT_FLASH_TICKS_PER_FLASH, TICK_RATE
+from pacman.config.constants import FRIGHT_FLASH_TICKS_PER_FLASH, TICKS_PER_SECOND
 from pacman.domain.events import DomainEvent, FrightEnded, FrightFlashing, FrightStarted
 from pacman.domain.fright import FrightController
 from pacman.domain.levels import level_spec
 
-LEVEL_1_FRIGHT_TICKS = 6 * TICK_RATE  # level 1: 6 s
+LEVEL_1_FRIGHT_TICKS = 6 * TICKS_PER_SECOND  # level 1: 6 s
 LEVEL_1_FLASH_TICKS = 5 * FRIGHT_FLASH_TICKS_PER_FLASH  # 5 flashes
 NO_FRIGHT_LEVEL = 17  # level 17 has no fright
 
@@ -127,7 +127,7 @@ def test_duration_and_flash_window_follow_the_level_table(
     fright = FrightController(level)
 
     assert (fright.duration_ticks, fright.flash_ticks) == (
-        seconds * TICK_RATE,
+        seconds * TICKS_PER_SECOND,
         flashes * FRIGHT_FLASH_TICKS_PER_FLASH,
     )
 

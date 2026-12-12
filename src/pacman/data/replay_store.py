@@ -14,7 +14,6 @@ from pacman.domain.replay import Recording
 
 _LOG = logging.getLogger(__name__)
 
-MAX_REPLAYS: Final = 50  # saving more deletes the oldest files
 REPLAY_FORMAT_VERSION: Final = 1
 _SUFFIX: Final = ".json"
 _FILE_TIME_FORMAT: Final = "%Y%m%d-%H%M%S-%f"
@@ -78,7 +77,7 @@ class SavedReplay:
 class ReplayStore:
     """Save, list, load and prune replay files in one folder."""
 
-    def __init__(self, directory: Path | None = None, cap: int = MAX_REPLAYS) -> None:
+    def __init__(self, directory: Path | None = None, cap: int = settings.MAX_REPLAYS) -> None:
         """Use ``directory`` (default: ``REPLAY_DIR`` in the user data folder).
 
         Args:

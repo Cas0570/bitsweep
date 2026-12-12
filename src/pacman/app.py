@@ -13,17 +13,25 @@ from pathlib import Path
 import pygame
 
 from pacman.audio.sound_player import PygameSoundPlayer
-from pacman.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH
-from pacman.config.settings import DEFAULT_THEME_NAME, Settings, load_settings, save_settings
+from pacman.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH, TICKS_PER_SECOND
+from pacman.config.settings import (
+    DEFAULT_THEME_NAME,
+    MAX_SCALE,
+    MIN_SCALE,
+    TEST_PATTERN_SEED,
+    WINDOW_TITLE,
+    Settings,
+    load_settings,
+    save_settings,
+)
 from pacman.core.fixed_step import FixedStepper
 from pacman.core.rng import GameRng
-from pacman.core.timer import TICKS_PER_SECOND
 from pacman.data.high_score_store import HighScoreStore
 from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
-from pacman.rendering.screen import MAX_SCALE, VirtualScreen
+from pacman.rendering.screen import VirtualScreen
 from pacman.resources.manifest import ThemeError
 from pacman.resources.theme import (
     NO_THEME_MESSAGE,
@@ -50,7 +58,6 @@ from pacman.scenes.settings_scene import SettingsScene
 from pacman.scenes.test_pattern_scene import TestPatternScene
 from pacman.scenes.title_scene import TitleScene
 
-_DEFAULT_SEED = 0
 _MILLISECONDS_PER_SECOND = 1000
 _MOUSE_EVENTS = (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
 
@@ -113,7 +120,7 @@ class App:
         self._screen = VirtualScreen()
         scene: Scene
         if test_pattern or self._theme is None:
-            scene = TestPatternScene(GameRng(_DEFAULT_SEED if seed is None else seed))
+            scene = TestPatternScene(GameRng(TEST_PATTERN_SEED if seed is None else seed))
         elif maze_preview:
             scene = MazePreviewScene(self._theme)
         else:
@@ -316,7 +323,7 @@ class App:
         pygame.display.init()
         try:
             self._window = self._open_window()
-            pygame.display.set_caption("Pac-Man")
+            pygame.display.set_caption(WINDOW_TITLE)
             clock = pygame.time.Clock()
             stepper = FixedStepper()
             elapsed_ms = 0
@@ -407,7 +414,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--scale", type=int, help=f"initial window scale (max {MAX_SCALE}); default: saved setting"
     )
     parser.add_argument(
-        "--seed", type=int, help=f"random seed (default: {_DEFAULT_SEED} pattern, {RNG_SEED} game)"
+        "--seed",
+        type=int,
+        help=f"random seed (default: {TEST_PATTERN_SEED} pattern, {RNG_SEED} game)",
     )
     parser.add_argument("--theme", help="local presentation theme folder; default: saved setting")
     parser.add_argument(
@@ -426,7 +435,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--screenshot", type=Path, help="save a native-resolution PNG to this path")
     parser.add_argument("--ticks", type=int, help="simulation ticks before capturing")
     args = parser.parse_args(argv)
-    if args.scale is not None and args.scale < 1:
+    if args.scale is not None and args.scale < MIN_SCALE:
         parser.error("--scale must be a positive integer")
     if (args.screenshot is None) != (args.ticks is None):
         parser.error("--screenshot and --ticks must be supplied together")

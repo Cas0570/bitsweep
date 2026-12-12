@@ -35,6 +35,9 @@ _TIME_COL = 12
 _SCORE_END_COL = 24  # right-aligned columns end before these
 _LEVEL_END_COL = 27
 _BORDER = 1
+# Highlight box padding in px around an entry's 8 px text row.
+_ROW_PAD_X = 2
+_ROW_PAD_Y = 3
 
 
 def entry_columns(replay: SavedReplay) -> tuple[tuple[str, int], ...]:
@@ -103,12 +106,12 @@ class ReplayListScene(Scene):
     @staticmethod
     def row_rect(slot: int) -> pygame.Rect:
         """Return the pixel rectangle of visible list slot ``slot``."""
-        # The 8 px text row plus 2 px padding left and right and 3 px above and below.
+        # The 8 px text row plus padding on every side.
         return pygame.Rect(
-            ENTRY_COL * TILE_SIZE - 2,
-            (FIRST_ENTRY_ROW + slot * ENTRY_ROW_STEP) * TILE_SIZE - 3,
-            ENTRY_WIDTH_TILES * TILE_SIZE + 4,
-            TILE_SIZE + 6,
+            ENTRY_COL * TILE_SIZE - _ROW_PAD_X,
+            (FIRST_ENTRY_ROW + slot * ENTRY_ROW_STEP) * TILE_SIZE - _ROW_PAD_Y,
+            ENTRY_WIDTH_TILES * TILE_SIZE + 2 * _ROW_PAD_X,
+            TILE_SIZE + 2 * _ROW_PAD_Y,
         )
 
     def entry_at(self, pos: tuple[int, int]) -> int | None:

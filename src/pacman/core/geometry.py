@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Final
 
 from pacman.core.direction import Direction
 
-_TILE_SIZE = 8  # pixels per tile side
+TILE_SIZE: Final = 8  # pixels per tile side
 # Actors are positioned by this point inside their 8 x 8 tile, not the geometric middle (4, 4).
 # With (3, 4), "turn anywhere inside the current tile" reproduces the arcade's cornering
 # distances.
-_CENTER_OFFSET_X = 3
-_CENTER_OFFSET_Y = 4
+TILE_CENTER_OFFSET_X: Final = 3  # px from the tile's left edge
+TILE_CENTER_OFFSET_Y: Final = 4  # px from the tile's top edge
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,8 +40,8 @@ class TilePos:
     def center(self) -> PixelPos:
         """Return the actor center point for this tile."""
         return PixelPos(
-            self.col * _TILE_SIZE + _CENTER_OFFSET_X,
-            self.row * _TILE_SIZE + _CENTER_OFFSET_Y,
+            self.col * TILE_SIZE + TILE_CENTER_OFFSET_X,
+            self.row * TILE_SIZE + TILE_CENTER_OFFSET_Y,
         )
 
 
@@ -54,4 +55,4 @@ class PixelPos:
     @property
     def tile(self) -> TilePos:
         """Return the containing tile, including for negative coordinates."""
-        return TilePos(self.x // _TILE_SIZE, self.y // _TILE_SIZE)
+        return TilePos(self.x // TILE_SIZE, self.y // TILE_SIZE)

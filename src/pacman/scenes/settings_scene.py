@@ -15,6 +15,7 @@ from pacman.config.settings import (
     DEFAULT_KEY_BINDINGS,
     MAX_SCALE,
     MAX_STARTING_LIVES,
+    MIN_SCALE,
     MIN_STARTING_LIVES,
     Settings,
 )
@@ -34,7 +35,7 @@ VOLUME_PREVIEW_SOUND: Final = "munch_a"
 TITLE_ROW: Final = 2
 FIRST_ENTRY_ROW: Final = 5
 ENTRY_ROW_STEP: Final = 2
-MESSAGE_ROW: Final = 31
+STATUS_ROW: Final = 31  # status line (key capture prompts and errors)
 HINT_ROW: Final = 33
 CURSOR_COL: Final = 0
 LABEL_COL: Final = 2
@@ -46,7 +47,7 @@ VOLUME_STEP: Final = 1 / VOLUME_STEPS
 SLIDER_FIRST_X: Final = VALUE_COL * TILE_SIZE + TILE_SIZE // 2  # centre of the 0 mark
 SLIDER_SPACING: Final = TILE_SIZE
 _DOT_SIZE = 2  # px, the size of a maze dot
-_DISC_RADIUS = 4  # px, an 8 x 8 disc like an energizer
+_DISC_RADIUS = TILE_SIZE // 2  # px, an 8 x 8 disc like an energizer
 _PERCENT = 100
 # Keys the game itself uses (quit/cancel, debug overlay, invincibility, fullscreen).
 RESERVED_KEYS: Final = frozenset((pygame.K_ESCAPE, pygame.K_F1, pygame.K_F2, pygame.K_F11))
@@ -427,7 +428,7 @@ def default_entries(themes: Sequence[str]) -> tuple[SettingsEntry, ...]:
         LivesEntry(),
         ChoiceEntry(
             "SCALE",
-            range(1, MAX_SCALE + 1),
+            range(MIN_SCALE, MAX_SCALE + 1),
             lambda settings: settings.scale,
             lambda settings, scale: replace(settings, scale=scale),
             lambda scale: f"{scale}X",
@@ -639,7 +640,7 @@ class SettingsScene(Scene):
             painter.text(surface, entry.label, LABEL_COL, row, color)
             entry.draw_value(surface, painter, row, self, selected)
         if self._message:
-            painter.centred(surface, self._message, MESSAGE_ROW, painter.accent_color)
+            painter.centred(surface, self._message, STATUS_ROW, painter.accent_color)
         painter.centred(surface, SETTINGS_HINT, HINT_ROW, painter.text_color)
 
 

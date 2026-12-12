@@ -1,4 +1,6 @@
-TICKS_PER_SECOND = 60
+from typing import Final
+
+TICKS_PER_SECOND: Final = 60  # fixed simulation ticks per second
 
 
 def seconds_to_ticks(seconds: float) -> int:

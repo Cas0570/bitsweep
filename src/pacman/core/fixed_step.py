@@ -1,16 +1,21 @@
 import math
+from typing import Final
 
 from pacman.core.timer import TICKS_PER_SECOND
 
 # A fraction this close to 1 counts as a whole tick, so float error (e.g. 1/60 s * 60 =
 # 0.9999999999) never delays a tick by a frame.
 _TICK_ROUNDOFF_TOLERANCE = 1e-12
+# Default for the most simulation ticks run per rendered frame (see ``FixedStepper``).
+_DEFAULT_MAX_STEPS: Final = 5
 
 
 class FixedStepper:
     """Convert frame durations to a bounded number of fixed simulation ticks."""
 
-    def __init__(self, tick_rate: int = TICKS_PER_SECOND, max_steps: int = 5) -> None:
+    def __init__(
+        self, tick_rate: int = TICKS_PER_SECOND, max_steps: int = _DEFAULT_MAX_STEPS
+    ) -> None:
         """Create the stepper.
 
         Args:

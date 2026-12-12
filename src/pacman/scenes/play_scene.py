@@ -4,9 +4,10 @@ from collections.abc import Callable, Mapping, Sequence
 
 import pygame
 
-from pacman.audio.sound_manager import DEFAULT_VOLUME, SoundManager
+from pacman.audio.sound_manager import SoundManager
 from pacman.audio.sound_player import PygameSoundPlayer, SoundPlayer
-from pacman.config.constants import RNG_SEED, SCREEN_COLS
+from pacman.config.constants import MESSAGE_ROW, RNG_SEED, SCREEN_COLS
+from pacman.config.settings import DEFAULT_VOLUME
 from pacman.controls.keyboard import KeyboardController
 from pacman.core.events import EventBus
 from pacman.core.intent import Intent
@@ -24,7 +25,6 @@ from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
 _PAUSED_TEXT = "PAUSED"
-_PAUSED_ROW = 20  # the tile row where READY! and GAME OVER appear
 
 
 class PlayScene(Scene):
@@ -171,5 +171,5 @@ class PlayScene(Scene):
         self._views.draw(surface)
         if self._paused:
             col = (SCREEN_COLS - len(_PAUSED_TEXT)) // 2
-            self._font.draw(surface, _PAUSED_TEXT, col, _PAUSED_ROW, self._accent_color)
+            self._font.draw(surface, _PAUSED_TEXT, col, MESSAGE_ROW, self._accent_color)
         self._debug_overlay.draw(surface)

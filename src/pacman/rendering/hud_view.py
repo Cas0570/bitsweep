@@ -5,8 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from pacman.config.constants import (
+    HUD_BONUS_HISTORY,
+    MESSAGE_ROW,
     ONE_UP_BLINK_TICKS,
     SCREEN_ROWS,
+    SCREEN_WIDTH,
     SPRITE_SIZE,
     TILE_SIZE,
 )
@@ -30,11 +33,8 @@ SCORE_RIGHT_COL: Final = 7  # one past the score's last digit
 HIGH_LABEL_COL: Final = 9
 HIGH_RIGHT_COL: Final = 17
 TWO_UP_COL: Final = 22  # the title screen draws a static 2UP here; the HUD never does
-_MESSAGE_ROW: Final = 20  # the bonus item's row, also used for READY! and GAME OVER
-_MESSAGE_CENTER_X: Final = 14 * TILE_SIZE  # the 28 columns centre on x = 112
+_MESSAGE_CENTER_X: Final = SCREEN_WIDTH // 2  # x = 112 px
 _BOTTOM_Y: Final = (SCREEN_ROWS - 2) * TILE_SIZE  # rows 34-35 are the bottom HUD strip
-_SCREEN_RIGHT: Final = 28 * TILE_SIZE
-_ICON_COUNT: Final = 7  # the items of the last 7 levels are shown
 _ZERO_SCORE: Final = "00"
 _MESSAGES: Final = {GamePhaseKind.READY: "READY!", GamePhaseKind.GAME_OVER: "GAME  OVER"}
 
@@ -88,7 +88,7 @@ class HudView:
                 else self._accent_color
             )
             x = _MESSAGE_CENTER_X - BitmapFont.width(message) // 2
-            self._font.draw_at(surface, message, x, _MESSAGE_ROW * TILE_SIZE, color)
+            self._font.draw_at(surface, message, x, MESSAGE_ROW * TILE_SIZE, color)
 
     def _draw_scores(self, surface: pygame.Surface, tick: int) -> None:
         scores = self._flow.world.scores
@@ -109,11 +109,11 @@ class HudView:
 
     def _draw_level_icons(self, surface: pygame.Surface) -> None:
         level = self._flow.world.level_number
-        # Newest level item at the right edge, older ones to its left; at most _ICON_COUNT shown.
-        first = max(1, level - _ICON_COUNT + 1)
+        # Newest level item at the right edge, older ones to its left; HUD_BONUS_HISTORY at most.
+        first = max(1, level - HUD_BONUS_HISTORY + 1)
         for shown_level in range(first, level + 1):
             icon = self._level_icons[level_spec(shown_level).bonus_kind]
-            x = _SCREEN_RIGHT - (level - shown_level + 1) * SPRITE_SIZE
+            x = SCREEN_WIDTH - (level - shown_level + 1) * SPRITE_SIZE
             surface.blit(icon, (x, _BOTTOM_Y))
 
     def _draw_ghost_points(self, surface: pygame.Surface) -> None:

@@ -17,7 +17,7 @@ from pacman.config.constants import (
     PLAYER_START,
     SCREEN_WIDTH,
     STARTING_LIVES,
-    TICK_RATE,
+    TICKS_PER_SECOND,
     TILE_SIZE,
     TUNNEL_HIDDEN_TILES,
     TUNNEL_ROW,
@@ -112,7 +112,7 @@ def test_energizer_scores_fifty_and_pauses_three_ticks() -> None:
     assert events == [
         PelletEaten(PelletKind.ENERGIZER, ENERGIZER_POINTS, eaten_at),
         EnergizerEaten(eaten_at),
-        FrightStarted(duration_ticks=6 * TICK_RATE),
+        FrightStarted(duration_ticks=6 * TICKS_PER_SECOND),
     ]
     assert world.score == ENERGIZER_POINTS
     assert paused == [eaten_at] * ENERGIZER_PAUSE_TICKS
@@ -222,7 +222,7 @@ def test_player_can_be_steered_through_the_tunnel() -> None:
 
 # Ghosts roam the world under the mode controller.
 _SCATTER_TICKS_L1 = 7 * 60  # first scatter phase on level 1
-_IDLE_RELEASE_TICKS_L1 = 4 * TICK_RATE  # idle-release timer on levels 1-4
+_IDLE_RELEASE_TICKS_L1 = 4 * TICKS_PER_SECOND  # idle-release timer on levels 1-4
 
 
 def test_world_starts_the_ghosts_at_their_start_poses_in_personality_order() -> None:
@@ -364,7 +364,7 @@ def test_chase_targets_follow_the_player() -> None:
 
 # ------------------------------------------------------------------ fright
 
-_FRIGHT_TICKS_L1 = 6 * TICK_RATE  # 6 s on level 1
+_FRIGHT_TICKS_L1 = 6 * TICKS_PER_SECOND  # 6 s on level 1
 _FLASH_TICKS_L1 = 5 * FRIGHT_FLASH_TICKS_PER_FLASH  # 5 flashes on level 1
 _NO_FRIGHT_LEVEL = 17  # level 17 has no fright
 # From the start tile to the bottom-left energizer at (1, 26) of the classic maze.

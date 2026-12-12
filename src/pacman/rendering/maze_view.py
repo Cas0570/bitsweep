@@ -1,7 +1,9 @@
 import pygame
 
 from pacman.config.constants import (
+    DOOR_HEIGHT_PX,
     ENERGIZER_BLINK_TICKS,
+    MAZE_FLASH_COUNT,
     MAZE_FLASH_TICKS,
     SCREEN_COLS,
     SCREEN_HEIGHT,
@@ -18,14 +20,12 @@ from pacman.domain.tile import TileType
 from pacman.resources.manifest import PelletSprite
 from pacman.resources.theme import Theme
 
-_DOOR_HEIGHT = 2
 # Presentation only: how many pixels deep inside the neighbouring wall tile the wall
 # outline is drawn. 0 gives an 8 px visible corridor, 1 gives 10 px, 2 gives 12 px.
 _WALL_INSET = 1
-_ENERGIZER_RADIUS = 4
-# The level-clear flash: four full flashes, each a bright and a normal phase.
-_FLASH_COUNT = 4
-_FLASH_PHASE_TICKS = MAZE_FLASH_TICKS // (_FLASH_COUNT * 2)
+_ENERGIZER_RADIUS = TILE_SIZE // 2  # px: the circle energizer fills its 8 x 8 tile
+# The level-clear flash: each flash is a bright and a normal phase of equal length (12 ticks).
+_FLASH_PHASE_TICKS = MAZE_FLASH_TICKS // (MAZE_FLASH_COUNT * 2)
 
 
 def _is_wall(maze: Maze, tile: TilePos) -> bool:
@@ -148,9 +148,9 @@ class MazeView:
                             colors["door"],
                             (
                                 col * TILE_SIZE,
-                                tile.center.y - _DOOR_HEIGHT // 2 + theme.manifest.door_offset_y,
+                                tile.center.y - DOOR_HEIGHT_PX // 2 + theme.manifest.door_offset_y,
                                 TILE_SIZE,
-                                _DOOR_HEIGHT,
+                                DOOR_HEIGHT_PX,
                             ),
                         )
 

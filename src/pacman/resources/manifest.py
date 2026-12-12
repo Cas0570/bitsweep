@@ -9,14 +9,15 @@ from pathlib import PurePosixPath, PureWindowsPath
 from types import MappingProxyType
 from typing import cast
 
+from pacman.config.constants import GHOST_POINTS, SPRITE_SIZE, TILE_SIZE
 from pacman.core.direction import Direction
 
 _COORDINATE_LENGTH = 2
-_TILE = 8  # pixels per maze tile
+_TILE = TILE_SIZE  # pixels per maze tile
 # Exclusive upper bound: the door bar may move down 0 to 6 px from its default row.
 _DOOR_OFFSET_LIMIT = 7
-_FRAME_SIZE = (16, 16)
-_GLYPH_SIZE = (8, 8)
+_FRAME_SIZE = (SPRITE_SIZE, SPRITE_SIZE)
+_GLYPH_SIZE = (TILE_SIZE, TILE_SIZE)
 _CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!-./:" '
 _DIRECTIONS = tuple(direction.name.lower() for direction in Direction)
 _GHOSTS = ("chaser", "ambusher", "flanker", "shy")
@@ -48,11 +49,9 @@ _SOUNDS = (
     "death",
     "game_start",
 )
+# Score popups a theme may draw: the ghost points, then the bonus item points.
 _POINT_VALUES = (
-    "200",
-    "400",
-    "800",
-    "1600",
+    *(str(points) for points in GHOST_POINTS),
     "100",
     "300",
     "500",
