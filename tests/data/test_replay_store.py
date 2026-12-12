@@ -121,6 +121,18 @@ def test_corrupt_files_are_skipped_and_logged(
     assert "broken.json" in caplog.text
 
 
+def test_a_too_deeply_nested_file_is_skipped_and_logged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The JSON parser gives up on very deep nesting; that is a corrupt file, not a crash.
+    store = ReplayStore(tmp_path)
+    store.save(_replay())
+    (tmp_path / "deep.json").write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    with caplog.at_level(logging.WARNING):
+        assert len(store.list_all()) == 1
+    assert "deep.json" in caplog.text
+
+
 def test_a_replay_without_a_version_is_reported_as_an_unsupported_version() -> None:
     data = _replay().to_json()
     del data["version"]

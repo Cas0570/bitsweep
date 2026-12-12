@@ -172,6 +172,16 @@ def test_loader_reads_theme_with_and_without_mixer(
         pygame.mixer.quit()
 
 
+def test_a_too_deeply_nested_manifest_is_a_theme_error(
+    theme_folder: Path, themes_root: UseRoot
+) -> None:
+    # The JSON parser gives up on very deep nesting; that is a broken theme, not a crash.
+    (theme_folder / "manifest.json").write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    themes_root(theme_folder.parent)
+    with pytest.raises(ThemeError, match=r"manifest\.json"):
+        ThemeLoader.load("sample")
+
+
 def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: UseRoot) -> None:
     archive_path = theme_folder.parent / "themes.zip"
     with ZipFile(archive_path, "w") as archive:

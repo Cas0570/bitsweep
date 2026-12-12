@@ -123,7 +123,7 @@ class ReplayStore:
         """Read one replay file; a missing or corrupt file is logged and gives ``None``."""
         try:
             return SavedReplay.from_json(json.loads(path.read_text(encoding="utf-8")), path)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:  # RecursionError: nested too deeply
             _LOG.warning("Skipping replay %s: %s", path, exc)
             return None
 

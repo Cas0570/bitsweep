@@ -137,7 +137,7 @@ class ThemeLoader:
 def _read_manifest(folder: Traversable, name: str) -> object:
     try:
         return json.loads(folder.joinpath("manifest.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:  # RecursionError: nested too deeply
         raise ThemeError([f"{name}/manifest.json: {exc}"]) from exc
 
 
