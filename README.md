@@ -6,17 +6,23 @@ scatter/chase timers, frightened mode, speed tables, bonus items and scoring.
 The documented arcade bugs are fixed. All art and sound is original and lives
 in swappable themes.
 
-> Status: scaffold only. The task plan in `docs/tasks/BOARD.md` builds the game step by step.
+> Status: playable. Remaining work is tracked in `docs/tasks/BOARD.md`; the latest codebase
+> audit and its improvement roadmap are in `AUDIT_REPORT.md`.
 
 ## Quick start
 
 ```bash
 # once: install uv (https://docs.astral.sh/uv/)
-git init && git add -A && git commit -m "chore: project scaffold"
 uv sync                              # creates .venv with Python 3.13 and all dependencies
 uv run python tools/check.py         # format, lint, types, tests (all must pass)
-uv run pacman                        # works from task T006 onwards
+uv run python -m tools.make_theme your-theme.zip   # once: build a local theme (see below)
+uv run pacman                        # play; `uv run pacman --help` lists the options
 ```
+
+Themes are local and gitignored, so a fresh clone has none. `tools/make_theme.py` builds one
+from a zip of your own sprite sheet, font and sounds (its docstring describes the layout and
+`theme_template/` holds a manifest template). Without a theme, `uv run pacman --test-pattern`
+still runs.
 
 ## Working with Claude
 
@@ -35,7 +41,7 @@ After each task: read the review summary, run the "Try it" command, look at
 the diff, and commit with the suggested message. Then start a new session and
 type `next`.
 
-Model and effort are picked per task: the main session (Sonnet, medium, set in
+Model and effort are picked per task: the main session (model and effort set in
 `.claude/settings.json`) hands each task to `task-light` (Sonnet · medium),
 `task-standard` (Opus · medium) or `task-heavy` (Opus · high) using the table in
 `CLAUDE.md`. Force a tier with e.g. `do T303 heavy`.
@@ -57,9 +63,10 @@ tests/               mirrors src/pacman; also architecture and docs consistency 
 tools/               check.py (quality gate), doc.py (targeted doc reader), asset generators
 ```
 
-## Controls (planned)
+## Controls
 
-Arrows or WASD to move · P pause · M mute · F1 debug overlay · F11 fullscreen · Esc back/quit
+Arrows or WASD to move · P pause · M mute · Esc back/quit · F11 fullscreen. Movement, pause and
+mute can be rebound in Settings. Developer keys: F1 debug overlay, F2 invincibility.
 
 ## Credits
 
