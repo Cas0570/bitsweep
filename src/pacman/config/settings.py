@@ -151,12 +151,15 @@ def load_settings(path: Path | None = None) -> Settings:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return Settings()
-    except OSError as exc:
+    except OSError as exc:  # also a directory at the path
         _LOG.warning("Cannot read settings %s: %s", path, exc)
+        return Settings()
+    except UnicodeDecodeError as exc:
+        _LOG.warning("Settings file %s is not UTF-8 text: %s", path, exc)
         return Settings()
     try:
         data = json.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:  # RecursionError: nested too deeply to parse
         _LOG.warning("Invalid settings file %s: %s", path, exc)
         return Settings()
     if not isinstance(data, dict):

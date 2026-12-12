@@ -64,6 +64,31 @@ def test_invalid_file_gives_defaults_and_warns(
     assert caplog.records
 
 
+@pytest.mark.parametrize(
+    "content",
+    [b"\xff\xfe{\x00", b'{"theme": "\xe9t\xe9"}', b"[" * 100_000],
+    ids=["utf16-bom", "latin1", "deeply-nested"],
+)
+def test_undecodable_or_too_deep_file_gives_defaults_and_warns_once(
+    content: bytes, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "settings.json"
+    path.write_bytes(content)
+    with caplog.at_level(logging.WARNING):
+        assert load_settings(path) == Settings()
+    assert len(caplog.records) == 1
+
+
+def test_directory_at_settings_path_gives_defaults_and_warns_once(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "settings.json"
+    path.mkdir()
+    with caplog.at_level(logging.WARNING):
+        assert load_settings(path) == Settings()
+    assert len(caplog.records) == 1
+
+
 def test_invalid_fields_fall_back_individually(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
