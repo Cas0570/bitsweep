@@ -84,9 +84,10 @@ def test_list_is_newest_first(tmp_path: Path) -> None:
     [
         "not json",
         "[]",
-        json.dumps({"created": "2026-12-08T10:00:00", "score": 1, "level": 1}),
+        json.dumps({"version": 1, "created": "2026-12-08T10:00:00+00:00", "score": 1, "level": 1}),
         json.dumps(
             {
+                "version": 1,
                 "created": "yesterday",
                 "score": 1,
                 "level": 1,
@@ -97,7 +98,8 @@ def test_list_is_newest_first(tmp_path: Path) -> None:
         ),
         json.dumps(
             {
-                "created": "2026-12-08T10:00:00",
+                "version": 1,
+                "created": "2026-12-08T10:00:00+00:00",
                 "score": "1",
                 "level": 1,
                 "state_hash": "x",
@@ -117,6 +119,13 @@ def test_corrupt_files_are_skipped_and_logged(
         replays = store.list_all()
     assert len(replays) == 1
     assert "broken.json" in caplog.text
+
+
+def test_a_replay_without_a_version_is_reported_as_an_unsupported_version() -> None:
+    data = _replay().to_json()
+    del data["version"]
+    with pytest.raises(ValueError, match="unsupported replay format version None"):
+        SavedReplay.from_json(data)
 
 
 def test_saving_past_the_cap_deletes_the_oldest(tmp_path: Path) -> None:

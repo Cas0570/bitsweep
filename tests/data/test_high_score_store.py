@@ -131,6 +131,22 @@ def test_bad_file_is_logged_once_moved_aside_and_only_the_latest_kept(
     assert store.load() == 500
 
 
+def test_bad_file_that_cannot_be_moved_aside_still_reads_as_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _store(tmp_path)
+    store.path.write_text("edited", encoding="ascii")
+
+    def refuse(self: Path, target: Path) -> Path:
+        raise OSError("read-only folder")
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    with caplog.at_level(logging.WARNING):
+        assert store.load() == 0
+    assert "Cannot move" in caplog.text
+    assert store.path.read_text(encoding="ascii") == "edited"
+
+
 def test_read_error_is_logged_once_and_keeps_the_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

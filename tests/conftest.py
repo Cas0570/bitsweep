@@ -69,6 +69,7 @@ def _pygame_video() -> None:
     Key-name lookups (``pygame.key.key_code``) need it, and ``App.run`` shuts it down when a
     test's app exits, so it is restarted per test when needed.
     """
+    # Imported here, like the hooks above, so pygame loads after the SDL environment is set.
     import pygame  # noqa: PLC0415
 
     if not pygame.display.get_init():

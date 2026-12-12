@@ -97,3 +97,18 @@ def test_broken_theme_on_the_command_line_is_still_an_error(
     assert code == 2
     assert "Invalid theme" in err
     assert not shot.exists()
+
+
+def test_saved_theme_with_every_theme_broken_is_an_error(
+    tmp_path: Path, themes_root: UseRoot, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "themes"
+    (root / "broken").mkdir(parents=True)
+    (root / "broken" / "manifest.json").write_text("{not json", encoding="utf-8")
+    themes_root(root)
+    save_settings(Settings(theme="broken"), settings.SETTINGS_PATH)
+    shot = tmp_path / "capture.png"
+    code, err = _exit_code(["--screenshot", str(shot), "--ticks", "0"], capsys)
+    assert code == 2
+    assert "Invalid theme" in err
+    assert not shot.exists()

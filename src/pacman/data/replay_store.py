@@ -67,7 +67,8 @@ class SavedReplay:
             msg = "a replay file holds a JSON object"
             raise ValueError(msg)
         version = data.get("version")
-        if _checked_int(version) != REPLAY_FORMAT_VERSION:
+        # Exactly the integer version: not a bool, a float or a missing key.
+        if type(version) is not int or version != REPLAY_FORMAT_VERSION:
             msg = f"unsupported replay format version {version!r}"
             raise ValueError(msg)
         created = data.get("created")
