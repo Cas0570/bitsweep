@@ -5,7 +5,7 @@ description = "A 1:1 gameplay replica of the 1980 arcade maze game, written in P
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pygame-ce>=2.5",
+    "pygame-ce>=2.5.2",
 ]
 
 [project.scripts]
@@ -16,7 +16,7 @@ dev = [
     "mypy>=1.13",
     "pytest>=8.3",
     "pytest-cov>=6.0",
-    "ruff>=0.8",
+    "ruff>=0.13",
 ]
 
 [build-system]
