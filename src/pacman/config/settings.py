@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
 
-from pacman.config.constants import STARTING_LIVES
+from pacman.config.constants import STARTING_LIVES, TICKS_PER_SECOND
 
 _LOG = logging.getLogger(__name__)
 
@@ -17,6 +17,9 @@ DATA_DIR: Final = Path.home() / ".pacman-replica"  # the user data folder
 SETTINGS_PATH: Final = DATA_DIR / "settings.json"
 REPLAY_DIR: Final = DATA_DIR / "replays"  # one JSON file per saved game
 MAX_REPLAYS: Final = 50  # saving more replays deletes the oldest files
+# Longest replay accepted when loading: 24 hours of ticks. A longer (corrupt or hand-made) file
+# is rejected instead of being expanded into memory.
+MAX_REPLAY_TICKS: Final = 24 * 60 * 60 * TICKS_PER_SECOND
 HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # obfuscated, integrity-checked high score
 # Window pixels per logical pixel (integer scaling of the 224 x 288 px screen).
 DEFAULT_SCALE: Final = 3
