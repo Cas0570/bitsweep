@@ -1,4 +1,5 @@
 import pygame
+import pytest
 
 from pacman.app import App
 from pacman.config.settings import DEFAULT_THEME_NAME
@@ -25,6 +26,11 @@ def _scene(pressed: list[str]) -> MenuScene:
     theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     labels = (BUTTON_START, BUTTON_SETTINGS, BUTTON_REPLAY, BUTTON_LEAVE)
     return MenuScene(theme, [Button(x, lambda x=x: pressed.append(x)) for x in labels])  # type: ignore[misc]
+
+
+def test_a_menu_without_buttons_is_refused() -> None:
+    with pytest.raises(ValueError, match="button"):
+        MenuScene(ThemeLoader.load(DEFAULT_THEME_NAME), [])
 
 
 def test_up_down_wrap_and_enter_presses() -> None:

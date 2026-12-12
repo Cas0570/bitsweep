@@ -59,7 +59,12 @@ class MenuScene(Scene):
         Args:
             theme: The loaded theme (font and colours only).
             buttons: The buttons from top to bottom; at least one.
+
+        Raises:
+            ValueError: If ``buttons`` is empty.
         """
+        if not buttons:
+            raise ValueError("a menu needs at least one button")
         self._buttons = tuple(buttons)
         self._selected = 0
         self._font = BitmapFont(theme.font, theme.manifest.font)
