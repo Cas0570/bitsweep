@@ -86,7 +86,6 @@ class App:
         self._run_settings = self._settings.with_overrides(
             scale=scale, theme=theme, fullscreen=fullscreen
         )
-        theme = self._run_settings.theme
         self._fullscreen = self._run_settings.fullscreen
         self._window: pygame.Surface | None = None
         if audio:
@@ -95,7 +94,8 @@ class App:
                 pygame.mixer.init()
         self._theme: Theme | None = None
         try:
-            self._theme = self._first_theme(theme)
+            # A theme named on the command line must load; a saved one may fall back.
+            self._theme = self._first_theme(self._run_settings.theme, explicit=theme is not None)
         except NoThemeError:
             # The test pattern needs no theme; everything else reports how to create one.
             if not test_pattern:
@@ -198,22 +198,36 @@ class App:
             self._scenes.switch(self._open_settings(self._theme, selected))
 
     @staticmethod
-    def _first_theme(name: str) -> Theme:
+    def _first_theme(name: str, *, explicit: bool) -> Theme:
         """Load ``name``, else the default theme, else the first theme folder present.
 
+        A missing theme always falls back to the next one. A broken one (an invalid name, a bad
+        manifest or a missing asset) is skipped with a warning too, except when ``explicit``
+        says ``name`` was asked for on the command line: then its error is raised.
+
         Raises:
+            ThemeError: The explicitly requested theme is broken, or every theme present is.
             NoThemeError: No theme folder exists (a fresh clone ships none).
         """
         candidates = [name, DEFAULT_THEME_NAME, *ThemeLoader.available()]
+        first_error: ThemeError | None = None
         # dict.fromkeys removes duplicates and keeps the order of preference.
         for candidate in dict.fromkeys(candidates):
             try:
                 theme = ThemeLoader.load(candidate)
             except ThemeNotFoundError:
                 continue
+            except ThemeError as exc:
+                if explicit and candidate == name:
+                    raise
+                _LOG.warning("Theme %r cannot be used: %s", candidate, exc)
+                first_error = first_error or exc
+                continue
             if candidate != name:
-                _LOG.warning("Theme %r was not found; using %r", name, candidate)
+                _LOG.warning("Theme %r is not available; using %r", name, candidate)
             return theme
+        if first_error is not None:
+            raise first_error
         raise NoThemeError
 
     @staticmethod

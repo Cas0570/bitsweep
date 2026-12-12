@@ -1,11 +1,19 @@
 """Command-line error handling of ``pacman.app.main``."""
 
 import os
+import shutil
+from collections.abc import Callable
+from importlib.resources.abc import Traversable
 from pathlib import Path
 
 import pytest
 
 from pacman.app import main
+from pacman.config import settings
+from pacman.config.settings import DEFAULT_THEME_NAME, Settings, save_settings
+from tests.conftest import SYNTHETIC_ROOT
+
+type _UseRoot = Callable[[Traversable | None], None]
 
 
 def _exit_code(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int | str | None, str]:
@@ -51,3 +59,44 @@ def test_screenshot_to_read_only_folder_is_a_clean_cli_error(
         folder.chmod(0o700)
     assert code == 2
     assert "cannot write screenshot" in err
+
+
+def _themes_with_a_broken_one(root: Path, themes_root: _UseRoot) -> None:
+    """Point the loader at the default theme and a ``broken`` folder with an unreadable manifest."""
+    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, root / DEFAULT_THEME_NAME)
+    (root / "broken").mkdir()
+    (root / "broken" / "manifest.json").write_text("{not json", encoding="utf-8")
+    themes_root(root)
+
+
+@pytest.mark.parametrize("saved_theme", ["../x", "broken"])
+def test_broken_saved_theme_falls_back_to_the_default(
+    saved_theme: str,
+    tmp_path: Path,
+    themes_root: _UseRoot,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _themes_with_a_broken_one(tmp_path / "themes", themes_root)
+    save_settings(Settings(theme=saved_theme), settings.SETTINGS_PATH)
+    shot = tmp_path / "capture.png"
+    assert main(["--screenshot", str(shot), "--ticks", "0"]) == 0
+    assert shot.is_file()
+    assert repr(saved_theme) in caplog.text
+    assert repr(DEFAULT_THEME_NAME) in caplog.text
+
+
+@pytest.mark.parametrize("cli_theme", ["../x", "broken"])
+def test_broken_theme_on_the_command_line_is_still_an_error(
+    cli_theme: str,
+    tmp_path: Path,
+    themes_root: _UseRoot,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _themes_with_a_broken_one(tmp_path / "themes", themes_root)
+    shot = tmp_path / "capture.png"
+    code, err = _exit_code(
+        ["--theme", cli_theme, "--screenshot", str(shot), "--ticks", "0"], capsys
+    )
+    assert code == 2
+    assert "Invalid theme" in err
+    assert not shot.exists()
