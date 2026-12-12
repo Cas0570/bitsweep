@@ -139,14 +139,16 @@ class Painter:
         self, surface: pygame.Surface, text: str, row: int, color: tuple[int, int, int]
     ) -> None:
         """Draw ``text`` centred on the screen at tile ``row``."""
-        x = (SCREEN_COLS * TILE_SIZE - BitmapFont.width(text)) // 2
-        self._font.draw_at(surface, self.printable(text), x, row * TILE_SIZE, color)
+        shown = self.printable(text)  # measured as drawn: upper() can change the length
+        x = (SCREEN_WIDTH - BitmapFont.width(shown)) // 2
+        self._font.draw_at(surface, shown, x, row * TILE_SIZE, color)
 
     def right(
         self, surface: pygame.Surface, text: str, row: int, color: tuple[int, int, int]
     ) -> None:
-        """Draw ``text`` so that it ends at ``VALUE_END_COL``."""
-        self.text(surface, text, VALUE_END_COL - len(text), row, color)
+        """Draw ``text`` so that it ends at ``_VALUE_END_COL``."""
+        shown = self.printable(text)
+        self._font.draw(surface, shown, VALUE_END_COL - len(shown), row, color)
 
     @staticmethod
     def dot(surface: pygame.Surface, center: tuple[int, int], color: tuple[int, int, int]) -> None:

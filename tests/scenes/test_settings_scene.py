@@ -20,6 +20,7 @@ from pacman.scenes.settings_scene import (
     SLIDER_SPACING,
     VOLUME_STEPS,
     KeyEntry,
+    Painter,
     SettingsScene,
     entry_rect,
     slider_mark,
@@ -264,6 +265,19 @@ def test_draws_with_every_available_theme(name: str) -> None:
     _select(scene, "KEY UP")
     scene.handle_event(_key(pygame.K_RETURN))
     scene.draw(surface)
+
+
+@pytest.mark.parametrize("draw", ["centred", "right"])
+def test_painter_places_text_by_its_drawn_length(draw: str) -> None:
+    # Upper-casing can lengthen text ("ß" becomes "SS"); placement must use the drawn form.
+    painter = Painter(_THEME)
+    pixels: list[bytes] = []
+    for text in ("ß", "SS"):
+        surface = VirtualScreen().surface
+        surface.fill((0, 0, 0))
+        getattr(painter, draw)(surface, text, 3, painter.text_color)
+        pixels.append(pygame.image.tobytes(surface, "RGB"))
+    assert pixels[0] == pixels[1]
 
 
 def test_available_themes_include_the_packaged_one() -> None:
