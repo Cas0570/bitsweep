@@ -69,7 +69,7 @@ class HudView:
             for kind in BonusKind
         }
 
-    def draw(self, surface: pygame.Surface, tick: int = 0) -> None:
+    def draw(self, surface: pygame.Surface, tick: int) -> None:
         """Draw every HUD element for the flow's current state.
 
         Args:

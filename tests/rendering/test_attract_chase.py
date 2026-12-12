@@ -1,6 +1,7 @@
 import pygame
 
 from pacman.config.constants import GHOST_POINTS
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.rendering.attract_chase import (
     CHASE_END_PAUSE_TICKS,
     CHASE_ENERGIZER_COL,
@@ -9,11 +10,11 @@ from pacman.rendering.attract_chase import (
     AttractChase,
 )
 from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 
 
 def _chase() -> AttractChase:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     return AttractChase(theme, BitmapFont(theme.font, theme.manifest.font))
 
 

@@ -25,7 +25,6 @@ import hmac
 import logging
 import os
 import secrets
-from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -104,19 +103,13 @@ def decode_high_score(text: str) -> int:
 class HighScoreStore:
     """Load and save the high score in one obfuscated, integrity-checked file."""
 
-    def __init__(
-        self,
-        path: Path | None = None,
-        salt_source: Callable[[int], bytes] = secrets.token_bytes,
-    ) -> None:
+    def __init__(self, path: Path | None = None) -> None:
         """Use ``path`` (default: ``HIGH_SCORE_PATH`` in the user data folder).
 
         Args:
             path: The high score file; its folder is created on the first save.
-            salt_source: Returns ``n`` random bytes (tests may pass a fixed one).
         """
         self._path = settings.HIGH_SCORE_PATH if path is None else path
-        self._salt_source = salt_source
 
     @property
     def path(self) -> Path:
@@ -156,7 +149,7 @@ class HighScoreStore:
         Raises:
             ValueError: If ``score`` is negative or too big (a programming error).
         """
-        text = encode_high_score(score, self._salt_source(SALT_BYTES))
+        text = encode_high_score(score, secrets.token_bytes(SALT_BYTES))
         temp = self._path.with_name(self._path.name + _TEMP_SUFFIX)
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)

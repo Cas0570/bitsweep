@@ -38,7 +38,7 @@ class PlayScene(Scene):
         volume: float = DEFAULT_VOLUME,
         *,
         scores: ScoreKeeper | None = None,
-        on_exit: Callable[[], None] | None = None,
+        on_exit: Callable[[], None],
         key_bindings: Mapping[str, Sequence[str]] | None = None,
         seed: int = RNG_SEED,
         on_game_end: Callable[[Recording, GameFlow], None] | None = None,
@@ -51,14 +51,12 @@ class PlayScene(Scene):
             player: The sound player; a pygame one when omitted.
             volume: Master volume from 0.0 to 1.0.
             scores: The session's score keeper (keeps the high score); a new one when omitted.
-            on_exit: Called when ESC is pressed or the game is over; without it a new game
-                starts after GAME_OVER and ESC does nothing.
+            on_exit: Called when ESC is pressed or the game is over.
             key_bindings: Action name to key names; the defaults when omitted.
             seed: The seed of the game RNG (recorded for the replay).
             on_game_end: Called with the recording and the flow when a game ends or ESC
                 leaves it, unless the player never pressed a direction (such games are not saved).
         """
-        self._seed = seed
         self._flow = GameFlow(Maze.classic(), GameRng(seed), scores=scores)
         self._recorder = InputRecorder(seed, self._flow.world.scores.starting_lives)
         self._on_game_end = on_game_end
@@ -128,7 +126,7 @@ class PlayScene(Scene):
             self._debug_overlay.toggle()
         if intent.mute_toggle:
             self._sounds.toggle_mute()
-        if intent.quit and self._on_exit is not None:
+        if intent.quit:
             self._end_game()
             self._on_exit()
             return
@@ -152,11 +150,8 @@ class PlayScene(Scene):
             self._bus.publish(event)
         if self._flow.is_over:
             self._end_game()
-            if self._on_exit is not None:
-                self._on_exit()
-                return
-            self._flow.new_game()
-            self._recorder = InputRecorder(self._seed, self._flow.world.scores.starting_lives)
+            self._on_exit()
+            return
         self._sounds.update()
         self._views.update()
 

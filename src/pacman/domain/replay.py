@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, TypeGuard
 
@@ -159,11 +159,6 @@ class InputReplayer:
         """
         self.__recording = recording
 
-    @property
-    def recording(self) -> Recording:
-        """Return the recording being replayed."""
-        return self.__recording
-
     def new_game(self, maze: Maze, scores: ScoreKeeper | None = None) -> GameFlow:
         """Return a new game on ``maze`` with the recorded seed and starting lives.
 
@@ -177,20 +172,6 @@ class InputReplayer:
             scores,
             starting_lives=self.__recording.starting_lives,
         )
-
-    def replay(self, maze: Maze, scores: ScoreKeeper | None = None) -> GameFlow:
-        """Run a new game on ``maze`` with the recorded seed, starting lives and intents.
-
-        Args:
-            maze: The maze the recorded game was played on.
-            scores: The score keeper to use (its high score is kept); a new one when omitted.
-
-        Returns:
-            The game flow after the last recorded tick.
-        """
-        flow = self.new_game(maze, scores)
-        self.feed(flow, self.__recording.intents)
-        return flow
 
     @staticmethod
     def step(flow: GameFlow, intent: Intent) -> list[DomainEvent]:
@@ -208,17 +189,6 @@ class InputReplayer:
         if intent.invincible_toggle:
             flow.world.invincible = not flow.world.invincible
         return flow.tick(intent)
-
-    @classmethod
-    def feed(cls, flow: GameFlow, intents: Iterable[Intent]) -> None:
-        """Run ``step`` once per intent, in order.
-
-        Args:
-            flow: The game to advance.
-            intents: The intents to pass, one per tick.
-        """
-        for intent in intents:
-            cls.step(flow, intent)
 
 
 def world_state_hash(flow: GameFlow) -> str:

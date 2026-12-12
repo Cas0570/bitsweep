@@ -6,17 +6,18 @@ from pathlib import Path
 
 import pygame
 
-from pacman.app import App, MenuScreen
+from pacman.app import App
 from pacman.config.constants import READY_NEW_GAME_TICKS, RNG_SEED
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
-from pacman.domain.replay import InputReplayer, Recording, world_state_hash
+from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
 from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 from pacman.scenes.menu_scene import MenuScene
 from pacman.scenes.play_scene import PlayScene
 from pacman.scenes.replay_list_scene import (
@@ -29,6 +30,8 @@ from pacman.scenes.replay_scene import ReplayScene
 from pacman.scenes.scene import Scene
 from pacman.scenes.title_scene import TitleScene
 from tests.audio.test_sound_manager import FakePlayer
+from tests.support.intents import NO_INTENT
+from tests.support.replay import replay_recording
 
 _START = datetime(2026, 12, 8, 9, 5)
 
@@ -75,7 +78,7 @@ def _played(ticks: int, seed: int = RNG_SEED, lives: int = 3) -> SavedReplay:
         )
 
     scene = PlayScene(
-        ThemeLoader.load(DEFAULT_THEME),
+        ThemeLoader.load(DEFAULT_THEME_NAME),
         player=FakePlayer(),
         scores=scores,
         on_exit=lambda: None,
@@ -101,14 +104,14 @@ def test_escape_hands_over_a_recording_that_replays_to_the_same_hash() -> None:
     assert saved.recording.seed == 5
     assert saved.recording.starting_lives == 2
     assert saved.score > 0
-    flow = InputReplayer(saved.recording).replay(Maze.classic(), ScoreKeeper(high_score=777))
+    flow = replay_recording(saved.recording, Maze.classic(), ScoreKeeper(high_score=777))
     assert world_state_hash(flow) == saved.state_hash
 
 
 def test_untouched_game_is_not_handed_over() -> None:
     ended: list[Recording] = []
     scene = PlayScene(
-        ThemeLoader.load(DEFAULT_THEME),
+        ThemeLoader.load(DEFAULT_THEME_NAME),
         player=FakePlayer(),
         on_exit=lambda: None,
         on_game_end=lambda recording, _flow: ended.append(recording),
@@ -124,7 +127,7 @@ def test_game_over_hands_over_the_recording() -> None:
     ended: list[Recording] = []
     exits: list[bool] = []
     scene = PlayScene(
-        ThemeLoader.load(DEFAULT_THEME),
+        ThemeLoader.load(DEFAULT_THEME_NAME),
         player=FakePlayer(),
         scores=ScoreKeeper(starting_lives=1),
         on_exit=lambda: exits.append(True),
@@ -141,7 +144,9 @@ def test_game_over_hands_over_the_recording() -> None:
 
 
 def test_paused_ticks_are_not_recorded() -> None:
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME), player=FakePlayer())
+    scene = PlayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME), player=FakePlayer(), on_exit=lambda: None
+    )
     for _ in range(READY_NEW_GAME_TICKS + 5):
         scene.update()
     scene.handle_event(_key(pygame.K_p))
@@ -158,7 +163,7 @@ def test_replay_scene_plays_to_the_end_and_verifies_the_hash() -> None:
     saved = _played(READY_NEW_GAME_TICKS + 300)
     backs: list[bool] = []
     scene = ReplayScene(
-        ThemeLoader.load(DEFAULT_THEME), saved, lambda: backs.append(True), player=FakePlayer()
+        ThemeLoader.load(DEFAULT_THEME_NAME), saved, lambda: backs.append(True), player=FakePlayer()
     )
     scene.update()
     assert scene.flow.world.scores.high_score == 777
@@ -173,7 +178,9 @@ def test_replay_scene_plays_to_the_end_and_verifies_the_hash() -> None:
 
 def test_replay_scene_flags_a_hash_mismatch() -> None:
     saved = replace(_played(READY_NEW_GAME_TICKS + 50), state_hash="0" * 64)
-    scene = ReplayScene(ThemeLoader.load(DEFAULT_THEME), saved, lambda: None, player=FakePlayer())
+    scene = ReplayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME), saved, lambda: None, player=FakePlayer()
+    )
     for _ in range(len(saved.recording.intents)):
         scene.update()
     assert scene.hash_matches is False
@@ -184,7 +191,7 @@ def test_replay_uses_the_recorded_lives_and_escape_stops_it() -> None:
     saved = SavedReplay(recording, _START, 0, 1, "x")
     backs: list[bool] = []
     scene = ReplayScene(
-        ThemeLoader.load(DEFAULT_THEME), saved, lambda: backs.append(True), player=FakePlayer()
+        ThemeLoader.load(DEFAULT_THEME_NAME), saved, lambda: backs.append(True), player=FakePlayer()
     )
     assert scene.flow.world.scores.lives == 5
     scene.handle_event(_key(pygame.K_RETURN))  # only after the end
@@ -198,7 +205,10 @@ def test_replay_uses_the_recorded_lives_and_escape_stops_it() -> None:
 
 def _list(count: int, chosen: list[SavedReplay], backs: list[bool]) -> ReplayListScene:
     return ReplayListScene(
-        ThemeLoader.load(DEFAULT_THEME), _saved(count), chosen.append, lambda: backs.append(True)
+        ThemeLoader.load(DEFAULT_THEME_NAME),
+        _saved(count),
+        chosen.append,
+        lambda: backs.append(True),
     )
 
 
@@ -302,7 +312,7 @@ def test_replay_ignores_the_current_starting_lives_setting(tmp_path: Path) -> No
     app.apply_settings(replace(app.settings, starting_lives=5))
     theme = app.theme
     assert theme is not None
-    app._open(MenuScreen.REPLAY, theme)
+    app._show_replay_list(theme)
     app._scenes.handle_event(_key(pygame.K_RETURN))
     replay = app._scenes.active_scene
     assert isinstance(replay, ReplayScene)

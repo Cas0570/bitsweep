@@ -29,10 +29,11 @@ SYNTHETIC_ROOT = Path(tempfile.mkdtemp(prefix="pacman-test-themes-"))
 def pytest_configure(config: pytest.Config) -> None:
     """Build the synthetic theme before collection (some modules load it at import)."""
     # Imported here so pygame loads after the SDL environment above is set.
-    from pacman.resources.theme import DEFAULT_THEME, ThemeLoader  # noqa: PLC0415
+    from pacman.config.settings import DEFAULT_THEME_NAME  # noqa: PLC0415
+    from pacman.resources.theme import ThemeLoader  # noqa: PLC0415
     from tests.support.synthetic_theme import build_synthetic_theme  # noqa: PLC0415
 
-    build_synthetic_theme(SYNTHETIC_ROOT / DEFAULT_THEME)
+    build_synthetic_theme(SYNTHETIC_ROOT / DEFAULT_THEME_NAME)
     ThemeLoader.use_root(SYNTHETIC_ROOT)
 
 

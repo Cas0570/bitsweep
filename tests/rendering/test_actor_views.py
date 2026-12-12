@@ -10,7 +10,7 @@ from pacman.config.constants import (
     SPRITE_ANCHOR_Y,
     SPRITE_SIZE,
 )
-from pacman.core.intent import NO_INTENT
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.enums import GhostId
 from pacman.domain.maze import Maze
@@ -18,7 +18,8 @@ from pacman.domain.world import World
 from pacman.rendering.actor_views import GhostView, PlayerView
 from pacman.rendering.animation import Animation
 from pacman.rendering.sprite_sheet import SpriteSheet
-from pacman.resources.theme import DEFAULT_THEME, Theme, ThemeLoader
+from pacman.resources.theme import Theme, ThemeLoader
+from tests.support.intents import NO_INTENT
 
 _WALLS = "#" * 28
 _ANIMATION_TICKS = 12
@@ -43,7 +44,7 @@ def _advance(world: World, view: PlayerView) -> None:
 
 def test_player_view_draws_anchored_on_the_player_center() -> None:
     # 16 x 16 sprite, top-left at (x - 7, y - 8).
-    view = PlayerView(_world(_WALLS).player, ThemeLoader.load(DEFAULT_THEME))
+    view = PlayerView(_world(_WALLS).player, ThemeLoader.load(DEFAULT_THEME_NAME))
 
     bounds = _drawn(view).get_bounding_rect()
 
@@ -57,7 +58,7 @@ def test_player_view_draws_anchored_on_the_player_center() -> None:
 def test_player_view_holds_its_frame_while_blocked() -> None:
     # The start tile is boxed in: the player stops at its center.
     world = _world("#" * 13 + " " + "#" * 14)
-    view = PlayerView(world.player, ThemeLoader.load(DEFAULT_THEME))
+    view = PlayerView(world.player, ThemeLoader.load(DEFAULT_THEME_NAME))
     _advance(world, view)
     before = pygame.image.tobytes(_drawn(view), "RGBA")
 
@@ -68,7 +69,7 @@ def test_player_view_holds_its_frame_while_blocked() -> None:
 
 def test_player_view_animates_while_moving() -> None:
     world = _world("#" + " " * 26 + "#")
-    view = PlayerView(world.player, ThemeLoader.load(DEFAULT_THEME))
+    view = PlayerView(world.player, ThemeLoader.load(DEFAULT_THEME_NAME))
     first_frame = pygame.image.tobytes(_drawn(view), "RGBA")
 
     _advance(world, view)
@@ -79,7 +80,7 @@ def test_player_view_animates_while_moving() -> None:
 
 def test_ghost_view_draws_each_ghost_anchored_and_animated() -> None:
     # Clip ghost.<id>.move.<dir>, drawn at the sprite anchor.
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     world = World(Maze.classic())
     views = {
         ghost_id: GhostView(ghost_id, ghost, theme, world.fright)
@@ -100,7 +101,7 @@ def test_ghost_view_draws_each_ghost_anchored_and_animated() -> None:
 
 
 def test_ghost_view_changes_frame_as_the_ghost_moves() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     world = World(Maze.classic())
     ghost = world.ghosts[GhostId.CHASER]
     view = GhostView(GhostId.CHASER, ghost, theme, world.fright)
@@ -126,7 +127,7 @@ def _first_frame_of(theme: Theme, key: str, ghost: Ghost) -> bytes:
 
 
 def _frightened_view() -> tuple[World, Ghost, GhostView, Theme]:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     world = _world(_ENERGIZER_ROW)
     # The shy ghost waits in the house the whole time, frightened too.
     ghost = world.ghosts[GhostId.SHY]
@@ -190,7 +191,7 @@ def test_ghost_view_shows_the_eyes_clip_for_an_eaten_ghost() -> None:
 
 def test_player_view_plays_the_death_clip_while_dying_and_restarts_it() -> None:
     # Clip player.death while the player is dying.
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     view = PlayerView(_world(_WALLS).player, theme)
     alive = _drawn(view).get_view("1").raw
 
@@ -222,7 +223,7 @@ def _sprite_bytes(view: PlayerView) -> bytes:
 
 def test_player_view_shows_the_round_frame_in_ready_until_the_first_step() -> None:
     # The arcade shows the full circle until the first move; the theme names it.
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     world = _world("#" + " " * 26 + "#")
     view = PlayerView(world.player, theme)
     view.update_ready(True)
@@ -237,7 +238,7 @@ def test_player_view_shows_the_round_frame_in_ready_until_the_first_step() -> No
 
 
 def test_player_view_without_a_round_key_keeps_the_movement_frame() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     animations = {k: v for k, v in theme.manifest.animations.items() if k != "player.round"}
     bare = replace(theme, manifest=replace(theme.manifest, animations=animations))
     view = PlayerView(_world(_WALLS).player, bare)

@@ -6,17 +6,18 @@ from pacman.config.constants import (
     READY_NEW_GAME_TICKS,
     TILE_SIZE,
 )
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
 from pacman.domain.enums import GamePhaseKind, GhostId
 from pacman.domain.events import PelletEaten
 from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 from pacman.scenes.play_scene import PlayScene
 from tests.audio.test_sound_manager import FakePlayer
 
 
 def test_keys_steer_the_player_and_eaten_pellets_reach_the_bus() -> None:
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME))
+    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME_NAME), on_exit=lambda: None)
     eaten: list[PelletEaten] = []
     scene.bus.subscribe(PelletEaten, eaten.append)
 
@@ -33,8 +34,8 @@ def test_keys_steer_the_player_and_eaten_pellets_reach_the_bus() -> None:
 
 def test_score_is_drawn_top_left() -> None:
     # The score is drawn on row 1, ending at column 6.
-    theme = ThemeLoader.load(DEFAULT_THEME)
-    scene = PlayScene(theme)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    scene = PlayScene(theme, on_exit=lambda: None)
     surface = VirtualScreen().surface
 
     scene.draw(surface)
@@ -45,7 +46,7 @@ def test_score_is_drawn_top_left() -> None:
 
 
 def test_f1_toggles_the_debug_overlay() -> None:
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME))
+    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME_NAME), on_exit=lambda: None)
 
     scene.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F1))
     scene.update()
@@ -71,8 +72,8 @@ def _is_drawn_at_start(scene: PlayScene, background: tuple[int, int, int]) -> tu
 
 def test_actors_appear_for_the_second_half_of_the_new_game_ready() -> None:
     # READY (new game) shows the actors for its second half.
-    theme = ThemeLoader.load(DEFAULT_THEME)
-    scene = PlayScene(theme)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    scene = PlayScene(theme, on_exit=lambda: None)
     background = theme.colors["background"]
 
     hidden = _is_drawn_at_start(scene, background)
@@ -83,21 +84,19 @@ def test_actors_appear_for_the_second_half_of_the_new_game_ready() -> None:
     assert (hidden, shown) == ((False, False), (True, True))
 
 
-def test_f2_toggles_invincibility_and_a_new_game_clears_it() -> None:
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME))
+def test_f2_toggles_invincibility() -> None:
+    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME_NAME), on_exit=lambda: None)
     start = scene.flow.world.invincible
 
     scene.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F2))
     scene.update()
-    on = scene.flow.world.invincible
-    scene.flow.new_game()
 
-    assert (start, on, scene.flow.world.invincible) == (False, True, False)
+    assert (start, scene.flow.world.invincible) == (False, True)
 
 
 def test_death_animation_changes_the_player_image_after_the_freeze() -> None:
     # DYING freezes, then the death animation plays.
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME))
+    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME_NAME), on_exit=lambda: None)
     for _ in range(20_000):
         if scene.flow.phase.kind is GamePhaseKind.DYING:
             break
@@ -123,7 +122,7 @@ def test_death_animation_changes_the_player_image_after_the_freeze() -> None:
 
 def test_m_mutes_and_play_scene_drives_the_sound_player() -> None:
     player = FakePlayer()
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME), player=player)
+    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME_NAME), player=player, on_exit=lambda: None)
 
     scene.update()
     scene.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m))

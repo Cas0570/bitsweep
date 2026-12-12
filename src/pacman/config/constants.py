@@ -24,7 +24,6 @@ SCREEN_COLS: Final = 28
 SCREEN_ROWS: Final = 36
 SCREEN_WIDTH: Final = SCREEN_COLS * TILE_SIZE  # 224 px
 SCREEN_HEIGHT: Final = SCREEN_ROWS * TILE_SIZE  # 288 px
-MAZE_ROWS: Final = 31  # rows in data/maze_classic.txt
 MAZE_ROW_OFFSET: Final = 3  # maze file row 0 = screen row 3
 # An actor's position is its tile's centre point (8c + 3, 8r + 4). With this off-centre point,
 # turning anywhere inside the current tile reproduces the arcade's cornering distances.
@@ -57,7 +56,6 @@ HOUSE_EXIT: Final = PixelPos(111, 116)  # also the chaser's start, facing LEFT
 HOUSE_SLOT_CENTER: Final = PixelPos(111, 140)  # ambusher start, facing DOWN
 HOUSE_SLOT_LEFT: Final = PixelPos(95, 140)  # flanker start, facing UP
 HOUSE_SLOT_RIGHT: Final = PixelPos(127, 140)  # shy start, facing UP
-DOOR_TILES: Final = (TilePos(13, 15), TilePos(14, 15))
 BONUS_POSITION: Final = PixelPos(111, 164)
 BONUS_TILE: Final = BONUS_POSITION.tile  # (13, 20); the player collects the bonus on this tile
 MESSAGE_ROW: Final = 20  # READY! / GAME OVER text row
@@ -100,8 +98,6 @@ FRIGHT_FLASH_TICKS_PER_FLASH: Final = 14
 # --------------------------------------------------------------------------
 # Pellets, scoring, lives, bonus
 # --------------------------------------------------------------------------
-DOT_COUNT: Final = 240
-ENERGIZER_COUNT: Final = 4
 # The player skips movement this many ticks after eating a dot / energizer; ghosts keep moving.
 DOT_PAUSE_TICKS: Final = 1
 ENERGIZER_PAUSE_TICKS: Final = 3

@@ -21,13 +21,12 @@ def test_closed_door_and_house() -> None:
     maze = Maze.classic()
     for col in (13, 14):
         door = TilePos(col, 15)
-        assert maze.is_door(door)
-        assert not maze.is_house(door)
+        assert maze.tile_type(door) is TileType.DOOR
         assert not maze.is_passable_for_player(door)
         assert not maze.is_passable_for_ghost(door)
 
     house = TilePos(13, 17)
-    assert maze.is_house(house)
+    assert maze.tile_type(house) is TileType.HOUSE
     assert not maze.is_passable_for_player(house)
     assert not maze.is_passable_for_ghost(house)
 

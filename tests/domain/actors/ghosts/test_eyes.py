@@ -31,6 +31,7 @@ from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostId, GhostMode
 from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from pacman.domain.tile import TileType
 
 MAZE = Maze.classic()
 ENTRY = PixelPos(HOUSE_ENTRY_X, HOUSE_EXIT.y)  # eyes enter the house here: row 14 at x = 111
@@ -146,7 +147,7 @@ def test_eyes_reach_their_slot_from_far_tiles_and_revive(
     )
     assert abs(ghost.position.y - slot.y) <= HOUSE_BOUNCE_PX
     outside = [position.tile for position, state in trail if state is Eyes]
-    assert not any(MAZE.is_house(t) or MAZE.is_door(t) for t in outside)
+    assert not any(MAZE.tile_type(t) in (TileType.HOUSE, TileType.DOOR) for t in outside)
     inside = [position for position, state in trail if state is EnteringHouse]
     descent = [p for p in inside if p.y != slot.y]
     assert all(p.x == HOUSE_ENTRY_X for p in descent)

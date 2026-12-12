@@ -14,7 +14,8 @@ from pacman.core.geometry import TilePos
 
 def test_screen_size() -> None:
     assert (c.SCREEN_WIDTH, c.SCREEN_HEIGHT) == (224, 288)
-    assert c.MAZE_ROW_OFFSET + c.MAZE_ROWS + 2 == c.SCREEN_ROWS
+    # 3 score rows, the 31 maze rows, then 2 rows for lives and bonus icons.
+    assert c.MAZE_ROW_OFFSET + 31 + 2 == c.SCREEN_ROWS
 
 
 def test_base_speed_per_tick() -> None:
@@ -65,7 +66,6 @@ def test_scatter_targets() -> None:
 
 
 def test_scoring_values() -> None:
-    assert c.DOT_COUNT + c.ENERGIZER_COUNT == 244
     assert c.GHOST_POINTS == (200, 400, 800, 1600)
     assert c.BONUS_SPAWN_PELLETS == (70, 170)
     assert c.EXTRA_LIFE_SCORE == 10_000

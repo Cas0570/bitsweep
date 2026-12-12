@@ -70,14 +70,6 @@ class GhostEaten(DomainEvent):
 
 
 @dataclass(frozen=True, slots=True)
-class GhostRevived(DomainEvent):
-    """A ghost finished reviving."""
-
-    ghost: GhostId
-    position: PixelPos
-
-
-@dataclass(frozen=True, slots=True)
 class ModeChanged(DomainEvent):
     """The scheduled mode switched to the given mode."""
 

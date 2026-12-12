@@ -3,7 +3,8 @@ import pytest
 
 from pacman.controls.keyboard import KeyboardController
 from pacman.core.direction import Direction
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
+from tests.support.intents import NO_INTENT
 
 
 def _down(key: int) -> pygame.event.Event:

@@ -1,12 +1,13 @@
 from pacman.config.constants import PLAYER_START
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.domain.enums import GhostId
 from pacman.domain.events import DomainEvent, PelletEaten
 from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
 from pacman.domain.world import World
+from tests.support.intents import NO_INTENT
 
 _TICK_LIMIT = 20_000
 _WALLS = "#" * 28

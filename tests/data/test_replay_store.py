@@ -10,12 +10,14 @@ import pytest
 from pacman.config import settings
 from pacman.config.constants import RNG_SEED
 from pacman.core.direction import Direction
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.maze import Maze
-from pacman.domain.replay import InputReplayer, Recording, world_state_hash
+from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
 from tests.domain.test_replay import scripted_intents
+from tests.support.intents import NO_INTENT
+from tests.support.replay import replay_recording
 
 _START = datetime(2026, 12, 8, 14, 3, 0)
 
@@ -49,7 +51,7 @@ def test_save_and_load_round_trip(tmp_path: Path) -> None:
 def test_loaded_replay_reproduces_the_saved_hash(tmp_path: Path) -> None:
     """A saved game replays to the hash stored with it."""
     recording = Recording(RNG_SEED, scripted_intents(1200), 4)
-    played = InputReplayer(recording).replay(Maze.classic(), ScoreKeeper(high_score=5000))
+    played = replay_recording(recording, Maze.classic(), ScoreKeeper(high_score=5000))
     store = ReplayStore(tmp_path)
     store.save(
         SavedReplay(
@@ -62,8 +64,8 @@ def test_loaded_replay_reproduces_the_saved_hash(tmp_path: Path) -> None:
         )
     )
     (loaded,) = store.list_all()
-    replayed = InputReplayer(loaded.recording).replay(
-        Maze.classic(), ScoreKeeper(high_score=loaded.start_high_score)
+    replayed = replay_recording(
+        loaded.recording, Maze.classic(), ScoreKeeper(high_score=loaded.start_high_score)
     )
     assert loaded.recording.starting_lives == 4
     assert world_state_hash(replayed) == loaded.state_hash

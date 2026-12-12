@@ -1,14 +1,15 @@
 import pygame
 import pytest
 
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.rendering.text import BitmapFont
 from pacman.resources.manifest import FontManifest
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 
 
 @pytest.mark.parametrize(("text", "width"), [("", 0), ("A", 8), ("A B?", 32)])
 def test_font_width_counts_tiles(text: str, width: int) -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     font = BitmapFont(theme.font, theme.manifest.font)
 
     assert font.width(text) == width

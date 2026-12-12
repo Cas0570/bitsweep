@@ -6,11 +6,11 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App, MenuScreen
+from pacman.app import App
 from pacman.config.constants import STARTING_LIVES, TILE_SIZE
-from pacman.config.settings import MAX_SCALE, Settings, load_settings
+from pacman.config.settings import DEFAULT_THEME_NAME, MAX_SCALE, Settings, load_settings
 from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import DEFAULT_THEME, Theme, ThemeLoader
+from pacman.resources.theme import Theme, ThemeLoader
 from pacman.scenes.menu_scene import MenuScene
 from pacman.scenes.play_scene import PlayScene
 from pacman.scenes.settings_scene import (
@@ -28,7 +28,7 @@ from pacman.scenes.settings_scene import (
     slider_volume_at,
 )
 
-_THEME = ThemeLoader.load(DEFAULT_THEME)
+_THEME = ThemeLoader.load(DEFAULT_THEME_NAME)
 
 
 class _Recorder:
@@ -267,7 +267,7 @@ def test_draws_with_every_available_theme(name: str) -> None:
 
 
 def test_available_themes_include_the_packaged_one() -> None:
-    assert DEFAULT_THEME in ThemeLoader.available()
+    assert DEFAULT_THEME_NAME in ThemeLoader.available()
 
 
 def test_app_saves_only_changed_fields_and_lives_reach_the_game(tmp_path: Path) -> None:
@@ -275,7 +275,7 @@ def test_app_saves_only_changed_fields_and_lives_reach_the_game(tmp_path: Path) 
     app = App(settings_path=path, scale=1)  # CLI override: not saved
     theme = app.theme
     assert theme is not None
-    app._open(MenuScreen.SETTINGS, theme)
+    app._show_settings(theme)
     scene = app._scenes.active_scene
     assert isinstance(scene, SettingsScene)
     scene.change(replace(scene.settings, starting_lives=5, volume=0.3))
@@ -302,12 +302,12 @@ def test_app_refuses_a_theme_that_cannot_load_and_escape_returns(tmp_path: Path)
     app = App(settings_path=path)
     theme = app.theme
     assert theme is not None
-    app._open(MenuScreen.SETTINGS, theme)
+    app._show_settings(theme)
     scene = app._scenes.active_scene
     assert isinstance(scene, SettingsScene)
     scene.change(replace(scene.settings, theme="no-such-theme"))
-    assert app.settings.theme == DEFAULT_THEME
-    assert scene.settings.theme == DEFAULT_THEME
+    assert app.settings.theme == DEFAULT_THEME_NAME
+    assert scene.settings.theme == DEFAULT_THEME_NAME
     assert not path.exists()  # nothing changed, nothing saved
     scene.handle_event(_key(pygame.K_ESCAPE))
     assert isinstance(app._scenes.active_scene, MenuScene)
@@ -320,11 +320,11 @@ def test_app_theme_change_rebuilds_the_screen(
     app = App(settings_path=path)
     theme = app.theme
     assert theme is not None
-    app._open(MenuScreen.SETTINGS, theme)
+    app._show_settings(theme)
     scene = app._scenes.active_scene
     assert isinstance(scene, SettingsScene)
     _select(scene, "THEME")
-    other = ThemeLoader.load(DEFAULT_THEME)
+    other = ThemeLoader.load(DEFAULT_THEME_NAME)
     monkeypatch.setattr(ThemeLoader, "load", staticmethod(lambda name: other))
     scene.change(replace(scene.settings, theme="alt"))
     rebuilt = app._scenes.active_scene

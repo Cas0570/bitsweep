@@ -15,12 +15,14 @@ import pytest
 
 from pacman.config.constants import RNG_SEED, STARTING_LIVES
 from pacman.core.direction import Direction
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
-from pacman.domain.replay import InputRecorder, InputReplayer, Recording, world_state_hash
+from pacman.domain.replay import InputRecorder, Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
+from tests.support.intents import NO_INTENT
+from tests.support.replay import feed_intents, replay_recording
 
 GOLDEN_TICKS = 3000
 GOLDEN_HASH = "fefe8ea37cf1920179a01737301b14c00b9dceb3724a0345fa685977388b9490"
@@ -71,7 +73,7 @@ def test_recording_is_a_snapshot() -> None:
 def test_replay_gives_identical_state_hash() -> None:
     """Same seed + same per-tick inputs => same state."""
     flow, recording = _recorded_game(scripted_intents(1500))
-    replayed = InputReplayer(recording).replay(Maze.classic())
+    replayed = replay_recording(recording, Maze.classic())
     assert world_state_hash(replayed) == world_state_hash(flow)
 
 
@@ -92,7 +94,7 @@ def test_feed_continues_an_existing_game() -> None:
     intents = scripted_intents(800)
     whole, _ = _recorded_game(intents)
     split, _ = _recorded_game(intents[:300])
-    InputReplayer.feed(split, intents[300:])
+    feed_intents(split, intents[300:])
     assert world_state_hash(split) == world_state_hash(whole)
 
 
@@ -103,7 +105,7 @@ def test_recording_carries_the_starting_lives() -> None:
     recorder.record(NO_INTENT)
     recording = recorder.recording()
     assert recording == Recording(RNG_SEED, (NO_INTENT,), 5)
-    assert InputReplayer(recording).replay(Maze.classic()).world.scores.lives == 5
+    assert replay_recording(recording, Maze.classic()).world.scores.lives == 5
 
 
 def test_json_round_trip_keeps_gameplay_fields_and_run_length_codes() -> None:
@@ -123,8 +125,8 @@ def test_json_round_trip_keeps_gameplay_fields_and_run_length_codes() -> None:
     assert loaded.seed == 42
     assert loaded.starting_lives == 2
     assert loaded.intents[2] == Intent(direction=Direction.LEFT)  # debug/mute dropped
-    first = InputReplayer(recording).replay(Maze.classic())
-    second = InputReplayer(loaded).replay(Maze.classic())
+    first = replay_recording(recording, Maze.classic())
+    second = replay_recording(loaded, Maze.classic())
     assert world_state_hash(second) == world_state_hash(first)
 
 
@@ -153,23 +155,23 @@ def test_has_player_input_needs_a_direction() -> None:
 def test_replayer_applies_the_invincibility_toggle_before_the_tick() -> None:
     """F2 (invincibility) changes the game, so a replay repeats it the way PlayScene does."""
     recording = Recording(RNG_SEED, (Intent(invincible_toggle=True), NO_INTENT))
-    assert InputReplayer(recording).replay(Maze.classic()).world.invincible
+    assert replay_recording(recording, Maze.classic()).world.invincible
 
 
 def test_replay_keeps_the_given_score_keepers_high_score() -> None:
     recording = Recording(RNG_SEED, scripted_intents(50), 4)
-    flow = InputReplayer(recording).replay(Maze.classic(), ScoreKeeper(high_score=9990))
+    flow = replay_recording(recording, Maze.classic(), ScoreKeeper(high_score=9990))
     assert flow.world.scores.high_score == 9990
     assert flow.world.scores.lives == 4
 
 
 def test_golden_scripted_run_matches_stored_hash() -> None:
     """A scripted 3000-tick level-1 run; see the module docstring to update the hash."""
-    flow = InputReplayer(Recording(RNG_SEED, scripted_intents())).replay(Maze.classic())
+    flow = replay_recording(Recording(RNG_SEED, scripted_intents()), Maze.classic())
     actual = world_state_hash(flow)
     assert actual == GOLDEN_HASH, f"golden hash changed: {actual} (see module docstring)"
 
 
 if __name__ == "__main__":
-    _flow = InputReplayer(Recording(RNG_SEED, scripted_intents())).replay(Maze.classic())
+    _flow = replay_recording(Recording(RNG_SEED, scripted_intents()), Maze.classic())
     print(world_state_hash(_flow))

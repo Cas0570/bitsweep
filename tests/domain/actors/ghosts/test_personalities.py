@@ -3,8 +3,6 @@ import pytest
 from pacman.config.constants import (
     AMBUSHER_SCATTER_TARGET,
     CHASER_SCATTER_TARGET,
-    DOT_COUNT,
-    ENERGIZER_COUNT,
     FLANKER_SCATTER_TARGET,
     HOUSE_EXIT,
     HOUSE_SLOT_CENTER,
@@ -29,7 +27,7 @@ from pacman.domain.maze import Maze
 MAZE = Maze.from_rows(["###", "# #", "###"], row_offset=0)
 PLAYER = TilePos(13, 20)
 ORIGIN = TilePos(0, 0)
-FULL_MAZE_PELLETS = DOT_COUNT + ENERGIZER_COUNT
+FULL_MAZE_PELLETS = 240 + 4  # dots + energizers
 PERSONALITIES = (ChaserGhost, AmbusherGhost, FlankerGhost, ShyGhost)
 
 

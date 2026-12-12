@@ -11,6 +11,7 @@ import pygame
 import pytest
 
 from pacman.app import App, main
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
 from pacman.domain.enums import BonusKind, GhostId
 from pacman.domain.maze import Maze
@@ -22,7 +23,7 @@ from pacman.resources.manifest import (
     ThemeError,
     ThemeManifest,
 )
-from pacman.resources.theme import DEFAULT_THEME, NO_THEME_MESSAGE, ThemeLoader
+from pacman.resources.theme import NO_THEME_MESSAGE, ThemeLoader
 from tests.conftest import SYNTHETIC_ROOT
 
 # Animation keys every theme manifest must provide.
@@ -196,8 +197,8 @@ def test_loads_every_local_theme(themes_root: _UseRoot) -> None:
 
 
 def test_loads_the_synthetic_test_theme_as_the_default() -> None:
-    assert ThemeLoader.available() == (DEFAULT_THEME,)
-    assert ThemeLoader.load(DEFAULT_THEME).manifest.name == "Synthetic"
+    assert ThemeLoader.available() == (DEFAULT_THEME_NAME,)
+    assert ThemeLoader.load(DEFAULT_THEME_NAME).manifest.name == "Synthetic"
 
 
 def test_cli_loads_selected_theme(
@@ -239,7 +240,7 @@ def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: _UseRo
 def test_a_missing_default_falls_back_to_another_local_theme(
     tmp_path: Path, themes_root: _UseRoot, caplog: pytest.LogCaptureFixture
 ) -> None:
-    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME, tmp_path / "mine")
+    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, tmp_path / "mine")
     themes_root(tmp_path)
     app = App()
     assert app.theme is not None
@@ -248,7 +249,7 @@ def test_a_missing_default_falls_back_to_another_local_theme(
 
 def test_theme_maze_image_is_optional(themes_root: _UseRoot, tmp_path: Path) -> None:
     # maze.png in a theme folder is optional.
-    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME, tmp_path / "mine")
+    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, tmp_path / "mine")
     (tmp_path / "mine" / "maze.png").unlink()
     themes_root(tmp_path)
     assert ThemeLoader.load("mine").maze_image is None
@@ -259,7 +260,7 @@ def test_theme_maze_image_is_optional(themes_root: _UseRoot, tmp_path: Path) -> 
 
 def test_synthetic_maze_png_is_the_generated_wall_art() -> None:
     # The test theme's maze.png is the generated wall art, pixel for pixel.
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     assert theme.maze_image is not None
     expected = render_wall_art(Maze.classic(), theme.colors["wall"])
     assert pygame.image.tobytes(theme.maze_image, "RGBA") == pygame.image.tobytes(expected, "RGBA")
@@ -278,7 +279,7 @@ def test_manifest_points_are_optional_and_validated(theme_folder: Path) -> None:
 
 def test_synthetic_sheet_holds_popups_round_frame_and_pellet_cells() -> None:
     # Score popups, the round frame and pellet pictures are on the sheet.
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     sprites = theme.manifest.pellet_sprites
     assert sprites.dot is not None and sprites.energizer is not None
     # Both pellets are whole 8 x 8 tile cells drawn at the tile's origin; the dot is
@@ -331,7 +332,7 @@ def test_missing_theme_falls_back_to_default_with_warning(
 ) -> None:
     app = App(theme="no_such_local_theme")
     assert app.theme is not None
-    assert app.theme.manifest.name == ThemeLoader.load(DEFAULT_THEME).manifest.name
+    assert app.theme.manifest.name == ThemeLoader.load(DEFAULT_THEME_NAME).manifest.name
     assert "no_such_local_theme" in caplog.text
 
 

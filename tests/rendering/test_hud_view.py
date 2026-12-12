@@ -12,6 +12,7 @@ from pacman.config.constants import (
     SPRITE_SIZE,
     TILE_SIZE,
 )
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.geometry import PixelPos
 from pacman.core.intent import Intent
 from pacman.domain.enums import GamePhaseKind, GhostId
@@ -24,10 +25,10 @@ from pacman.domain.world import World
 from pacman.rendering.hud_view import TWO_UP_COL, HudView
 from pacman.rendering.maze_view import MazeView
 from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import DEFAULT_THEME, Theme, ThemeLoader
+from pacman.resources.theme import Theme, ThemeLoader
 from tests.support.local_themes import load_local_theme
 
-_THEME = ThemeLoader.load(DEFAULT_THEME)
+_THEME = ThemeLoader.load(DEFAULT_THEME_NAME)
 _TEXT = _THEME.colors["text"]
 _ACCENT = _THEME.colors["text_accent"]
 _RED = _THEME.colors["text_red"]
@@ -56,7 +57,7 @@ def _hud(flow: GameFlow, theme: Theme = _THEME) -> HudView:
 
 def _drawn(hud: HudView) -> pygame.Surface:
     surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
-    hud.draw(surface)
+    hud.draw(surface, 0)
     return surface
 
 
@@ -155,7 +156,7 @@ def _ink_and_walls(theme: Theme, flow: GameFlow) -> tuple[list[int], int, int]:
     left = max(x for x in wall_x if x < 112)
     right = min(x for x in wall_x if x >= 112)
     shown = walls.copy()
-    HudView(flow, theme, BitmapFont(theme.font, theme.manifest.font)).draw(shown)
+    HudView(flow, theme, BitmapFont(theme.font, theme.manifest.font)).draw(shown, 0)
     ink = [
         x
         for x in range(left + 1, right)

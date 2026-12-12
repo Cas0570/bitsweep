@@ -6,7 +6,7 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App, MenuScreen
+from pacman.app import App
 from pacman.config.constants import READY_NEW_GAME_TICKS
 from pacman.data.high_score_store import HighScoreStore
 from pacman.data.replay_store import ReplayStore
@@ -131,7 +131,7 @@ def test_replay_neither_reads_nor_writes_the_stored_high_score(tmp_path: Path) -
     assert (store.loads, len(store.saved)) == (1, 1)
 
     theme = _theme(app)
-    app._open(MenuScreen.REPLAY, theme)
+    app._show_replay_list(theme)
     app._scenes.handle_event(_key(pygame.K_RETURN))
     replay = _active(app)
     assert isinstance(replay, ReplayScene)
@@ -237,7 +237,7 @@ def test_window_close_during_a_replay_writes_nothing(
     store = SpyStore(tmp_path / "high_score.dat")
     app = App(high_score_store=store, replay_store=ReplayStore(tmp_path / "replays"))
     _play_and_escape(app)
-    app._open(MenuScreen.REPLAY, _theme(app))
+    app._show_replay_list(_theme(app))
     app._scenes.handle_event(_key(pygame.K_RETURN))
     assert isinstance(_active(app), ReplayScene)
     for _ in range(300):

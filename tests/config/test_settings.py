@@ -8,18 +8,12 @@ import pytest
 from pacman.app import App, main
 from pacman.config.constants import STARTING_LIVES
 from pacman.config.settings import (
-    DEFAULT_THEME_NAME,
     Settings,
     load_settings,
     save_settings,
 )
 from pacman.controls.keyboard import KeyboardController
 from pacman.core.direction import Direction
-from pacman.resources.theme import DEFAULT_THEME
-
-
-def test_default_theme_name_matches_resources() -> None:
-    assert DEFAULT_THEME_NAME == DEFAULT_THEME
 
 
 def test_round_trip(tmp_path: Path) -> None:
@@ -118,9 +112,7 @@ def test_unknown_key_name_uses_default() -> None:
     assert controller.intent().direction is Direction.UP
 
 
-def test_saved_scale_applies_and_cli_overrides(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_saved_scale_applies_and_cli_overrides(tmp_path: Path) -> None:
     path = tmp_path / "settings.json"
     save_settings(Settings(scale=2), path)
     assert App(settings_path=path)._scale == 2

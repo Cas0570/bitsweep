@@ -294,16 +294,16 @@ def test_frightened_speed_and_tunnel_priority() -> None:
 
 
 def test_state_flags() -> None:
-    # Each state's flags: frightened, lethal (kills the player), edible, may pass the house door.
-    def flags(state: GhostState) -> tuple[bool, bool, bool, bool]:
-        return (state.is_frightened, state.is_lethal, state.is_edible, state.can_use_door)
+    # Each state's flags: frightened, lethal (kills the player), edible.
+    def flags(state: GhostState) -> tuple[bool, bool, bool]:
+        return (state.is_frightened, state.is_lethal, state.is_edible)
 
-    assert flags(WaitingInHouse()) == (False, True, False, False)
-    assert flags(LeavingHouse()) == (False, True, False, True)
-    assert flags(Roaming()) == (False, True, False, False)
-    assert flags(Frightened()) == (True, False, True, False)
-    assert flags(Eyes()) == (False, False, False, True)
-    assert flags(EnteringHouse()) == (False, False, False, True)
+    assert flags(WaitingInHouse()) == (False, True, False)
+    assert flags(LeavingHouse()) == (False, True, False)
+    assert flags(Roaming()) == (False, True, False)
+    assert flags(Frightened()) == (True, False, True)
+    assert flags(Eyes()) == (False, False, False)
+    assert flags(EnteringHouse()) == (False, False, False)
 
 
 def test_eyes_target_the_house_exit_tile() -> None:

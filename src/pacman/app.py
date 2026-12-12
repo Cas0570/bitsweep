@@ -4,10 +4,9 @@ import argparse
 import contextlib
 import logging
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import fields, replace
 from datetime import datetime
-from enum import Enum
 from pathlib import Path
 
 import pygame
@@ -64,13 +63,6 @@ _MOUSE_EVENTS = (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONU
 _LOG = logging.getLogger(__name__)
 
 
-class MenuScreen(Enum):
-    """The menu buttons whose screen the App builds when pressed (settings, replay list)."""
-
-    SETTINGS = BUTTON_SETTINGS
-    REPLAY = BUTTON_REPLAY
-
-
 class App:
     """Run the active scene in a window or render a headless capture."""
 
@@ -80,7 +72,6 @@ class App:
         seed: int | None = None,
         theme: str | None = None,
         *,
-        settings: Settings | None = None,
         settings_path: Path | None = None,
         replay_store: ReplayStore | None = None,
         high_score_store: HighScoreStore | None = None,
@@ -89,7 +80,7 @@ class App:
         test_pattern: bool = False,
         audio: bool = False,
     ) -> None:
-        self._settings = load_settings(settings_path) if settings is None else settings
+        self._settings = load_settings(settings_path)
         self._settings_path = settings_path
         # The settings in effect: saved ones with this run's CLI overrides (not saved).
         self._run_settings = self._settings.with_overrides(
@@ -128,28 +119,23 @@ class App:
         self._scenes = SceneManager(scene)
         self._quit_requested = False
         self._settings_scene: SettingsScene | None = None
-        self._screen_factories: dict[MenuScreen, Callable[[Theme], Scene]] = {
-            MenuScreen.SETTINGS: self._open_settings,
-            MenuScreen.REPLAY: self._replay_list,
-        }
-
-    def set_screen_factory(self, kind: MenuScreen, factory: Callable[[Theme], Scene]) -> None:
-        """Use ``factory`` to build the scene the menu button of ``kind`` opens."""
-        self._screen_factories[kind] = factory
 
     def _menu_scene(self, theme: Theme) -> MenuScene:
         return MenuScene(
             theme,
             (
                 Button(BUTTON_START, lambda: self._show_title(theme)),
-                Button(BUTTON_SETTINGS, lambda: self._open(MenuScreen.SETTINGS, theme)),
-                Button(BUTTON_REPLAY, lambda: self._open(MenuScreen.REPLAY, theme)),
+                Button(BUTTON_SETTINGS, lambda: self._show_settings(theme)),
+                Button(BUTTON_REPLAY, lambda: self._show_replay_list(theme)),
                 Button(BUTTON_LEAVE, self._request_quit),
             ),
         )
 
-    def _open(self, kind: MenuScreen, theme: Theme) -> None:
-        self._scenes.switch(self._screen_factories[kind](theme))
+    def _show_settings(self, theme: Theme) -> None:
+        self._scenes.switch(self._open_settings(theme))
+
+    def _show_replay_list(self, theme: Theme) -> None:
+        self._scenes.switch(self._replay_list(theme))
 
     def show_menu(self, theme: Theme) -> None:
         """Switch to the main menu drawn with ``theme`` (the Escape target of menu screens)."""

@@ -18,7 +18,7 @@ from pacman.config.constants import (
 )
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.chaser import ChaserGhost
 from pacman.domain.enums import GamePhaseKind, GhostId, GhostMode
@@ -27,6 +27,7 @@ from pacman.domain.game_flow import GameFlow
 from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
+from tests.support.intents import NO_INTENT
 
 _TICK_LIMIT = 20_000
 _SEED = 5
@@ -349,24 +350,10 @@ def test_losing_the_last_life_ends_the_game() -> None:
     assert over_ticks == GAME_OVER_TICKS
 
 
-def test_a_new_game_after_game_over_keeps_the_high_score() -> None:
-    flow = _last_life_flow()
-    _run_until(flow, GamePhaseKind.GAME_OVER)
-    high_score = flow.world.scores.high_score
-
-    flow.new_game()
-
-    assert (_kind(flow), flow.is_over, flow.world.level_number) == (GamePhaseKind.READY, False, 1)
-    assert (flow.world.score, flow.world.scores.lives) == (0, STARTING_LIVES)
-    assert flow.world.scores.high_score == high_score > 0
-
-
 def test_starting_lives_reach_the_score_keeper() -> None:
     """GameFlow passes the chosen starting lives to its ScoreKeeper."""
     assert GameFlow(Maze.classic(), starting_lives=5).world.scores.lives == 5
     shared = ScoreKeeper(high_score=100)
     flow = GameFlow(Maze.classic(), scores=shared, starting_lives=2)
     assert (flow.world.scores.lives, flow.world.scores.high_score) == (2, 100)
-    flow.new_game()
-    assert flow.world.scores.lives == 2
     assert GameFlow(Maze.classic()).world.scores.lives == STARTING_LIVES

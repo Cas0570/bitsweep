@@ -2,9 +2,7 @@ from collections.abc import Callable
 
 from pacman.config.constants import (
     CHASER_SCATTER_TARGET,
-    DOT_COUNT,
     DOT_POINTS,
-    ENERGIZER_COUNT,
     ENERGIZER_PAUSE_TICKS,
     ENERGIZER_POINTS,
     EXTRA_LIFE_SCORE,
@@ -24,7 +22,7 @@ from pacman.config.constants import (
 )
 from pacman.core.direction import TIE_BREAK_ORDER, Direction
 from pacman.core.geometry import TilePos
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.states import (
     EnteringHouse,
@@ -50,6 +48,7 @@ from pacman.domain.levels import RELEASE_ORDER, house_dot_limit
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
 from pacman.domain.world import World
+from tests.support.intents import NO_INTENT
 
 # The player starts on tile (13, 26) facing left.
 _ROW_ABOVE = "#" * 28
@@ -196,8 +195,9 @@ def test_player_can_clear_every_pellet_of_the_classic_maze() -> None:
         ghost_points += sum(event.points for event in events if isinstance(event, GhostEaten))
 
     assert world.pellets.is_cleared
-    assert eaten == DOT_COUNT + ENERGIZER_COUNT
-    pellet_points = DOT_COUNT * DOT_POINTS + ENERGIZER_COUNT * ENERGIZER_POINTS
+    # The maze holds 240 dots and 4 energizers.
+    assert eaten == 240 + 4
+    pellet_points = 240 * DOT_POINTS + 4 * ENERGIZER_POINTS
     assert world.score == pellet_points + ghost_points
 
 

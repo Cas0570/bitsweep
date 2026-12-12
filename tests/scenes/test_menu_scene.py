@@ -1,9 +1,9 @@
 import pygame
 
-from pacman.app import App, MenuScreen
+from pacman.app import App
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
-from pacman.scenes.coming_soon_scene import ComingSoonScene
+from pacman.resources.theme import ThemeLoader
 from pacman.scenes.menu_scene import (
     BUTTON_LEAVE,
     BUTTON_REPLAY,
@@ -13,7 +13,6 @@ from pacman.scenes.menu_scene import (
     MenuScene,
 )
 from pacman.scenes.replay_list_scene import ReplayListScene
-from pacman.scenes.scene import Scene
 from pacman.scenes.settings_scene import SettingsScene
 from pacman.scenes.title_scene import TitleScene
 
@@ -23,7 +22,7 @@ def _key(key: int) -> pygame.event.Event:
 
 
 def _scene(pressed: list[str]) -> MenuScene:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     labels = (BUTTON_START, BUTTON_SETTINGS, BUTTON_REPLAY, BUTTON_LEAVE)
     return MenuScene(theme, [Button(x, lambda x=x: pressed.append(x)) for x in labels])  # type: ignore[misc]
 
@@ -64,7 +63,7 @@ def test_escape_does_nothing_on_the_menu() -> None:
 
 
 def test_selected_button_uses_the_accent_colour() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     surface = VirtualScreen().surface
     scene = _scene([])
     scene.draw(surface)
@@ -86,20 +85,6 @@ def test_settings_and_replay_open_their_screens_and_escape_returns() -> None:
         scenes.active_scene.draw(VirtualScreen().surface)
         scenes.handle_event(_key(pygame.K_ESCAPE))
         assert isinstance(scenes.active_scene, MenuScene)
-
-
-def test_screen_factory_replaces_the_default_screen() -> None:
-    app = App()
-    marker: list[Scene] = []
-
-    def factory(theme: object) -> Scene:
-        scene = ComingSoonScene(app._theme, "X", lambda: None)  # type: ignore[arg-type]
-        marker.append(scene)
-        return scene
-
-    app.set_screen_factory(MenuScreen.REPLAY, factory)
-    app._open(MenuScreen.REPLAY, app._theme)  # type: ignore[arg-type]
-    assert app._scenes.active_scene is marker[0]
 
 
 def test_leave_game_requests_quit_and_title_escape_goes_to_menu() -> None:

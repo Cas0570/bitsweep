@@ -3,8 +3,8 @@ import pygame
 from pacman.audio.sound_manager import SoundManager
 from pacman.audio.sound_player import PygameSoundPlayer
 from pacman.config.constants import PLAYER_START
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.events import EventBus
-from pacman.core.intent import NO_INTENT
 from pacman.domain.enums import BonusKind, GhostId, PelletKind
 from pacman.domain.events import (
     BonusEaten,
@@ -16,7 +16,8 @@ from pacman.domain.events import (
 )
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
+from tests.support.intents import NO_INTENT
 
 
 class FakePlayer:
@@ -137,7 +138,7 @@ def test_pygame_player_is_silent_without_loaded_sounds() -> None:
 def test_pygame_player_plays_theme_sounds_and_keeps_the_same_loop() -> None:
     pygame.mixer.init()
     try:
-        theme = ThemeLoader.load(DEFAULT_THEME)
+        theme = ThemeLoader.load(DEFAULT_THEME_NAME)
         player = PygameSoundPlayer(theme.sounds)
         player.set_volume(0.3)
         player.play("munch_a")

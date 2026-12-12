@@ -11,10 +11,8 @@ from typing import ClassVar
 
 import pygame
 
-from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.resources.manifest import ThemeError, ThemeManifest
 
-DEFAULT_THEME = DEFAULT_THEME_NAME
 _THEME_PACKAGE = "pacman.assets.themes"
 _MAZE_IMAGE = "maze.png"
 NO_THEME_MESSAGE = "No theme found: create one with `uv run python -m tools.make_theme your.zip`"

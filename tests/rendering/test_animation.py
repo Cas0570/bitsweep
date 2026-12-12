@@ -1,10 +1,11 @@
 import pygame
 import pytest
 
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.rendering.animation import Animation
 from pacman.rendering.sprite_sheet import SpriteSheet
 from pacman.resources.manifest import AnimationManifest
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 
 
 @pytest.mark.parametrize("loop", [False, True])
@@ -32,7 +33,7 @@ def test_animation_steps_wraps_or_finishes_and_resets(loop: bool) -> None:
 
 
 def test_animation_uses_packaged_manifest_frame_coordinates() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     sheet = SpriteSheet(theme.sprite_sheet, theme.manifest.sprite_sheet.frame_size)
     clip = theme.manifest.animations["player.death"]
     animation = Animation(sheet, clip)

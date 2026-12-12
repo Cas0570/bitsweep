@@ -117,11 +117,6 @@ class GhostState(ABC):
         return False
 
     @property
-    def can_use_door(self) -> bool:
-        """Return whether the ghost may pass the house door."""
-        return False
-
-    @property
     def _obeys_no_up_tiles(self) -> bool:
         """Return whether the no-up tiles (where UP may not be chosen) restrict this state."""
         return True
@@ -137,11 +132,6 @@ class _InsideHouse(GhostState, ABC):
     def __init__(self, mode_changed: bool = False, frightened: bool = False) -> None:
         self._mode_changed = mode_changed
         self._frightened = frightened
-
-    @property
-    def mode_changed(self) -> bool:
-        """Return whether the scatter/chase mode changed while the ghost was inside."""
-        return self._mode_changed
 
     @override
     def speed_pct(self, ghost: Ghost, ctx: TickContext) -> float:
@@ -218,11 +208,6 @@ class LeavingHouse(_InsideHouse):
             ghost.restart_navigation(Direction.RIGHT if self._mode_changed else Direction.LEFT)
             # A ghost released during a fright leaves frightened.
             ghost.change_state(Frightened() if self._frightened else Roaming())
-
-    @property
-    @override
-    def can_use_door(self) -> bool:
-        return True
 
 
 class Roaming(GhostState):
@@ -319,11 +304,6 @@ class Eyes(GhostState):
 
     @property
     @override
-    def can_use_door(self) -> bool:
-        return True
-
-    @property
-    @override
     def _obeys_no_up_tiles(self) -> bool:
         return False
 
@@ -366,8 +346,3 @@ class EnteringHouse(_InsideHouse):
     @override
     def is_lethal(self) -> bool:
         return False
-
-    @property
-    @override
-    def can_use_door(self) -> bool:
-        return True

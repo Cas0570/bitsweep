@@ -81,9 +81,6 @@ pretty = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
-markers = [
-    "display: needs a pygame display (runs headless via SDL dummy driver)",
-]
 
 [tool.coverage.run]
 source = ["pacman"]

@@ -13,17 +13,18 @@ from pacman.config.constants import (
     SPRITE_SIZE,
     TILE_SIZE,
 )
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.rng import GameRng
 from pacman.domain.bonus import BonusItem
 from pacman.rendering.bonus_view import BonusView
 from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import DEFAULT_THEME, Theme, ThemeLoader
+from pacman.resources.theme import Theme, ThemeLoader
 
 _FIRST_SPAWN = 70  # pellets eaten when the first bonus item appears
 
 
 def _view(bonus: BonusItem, *, sprites: bool = False) -> tuple[BonusView, Theme]:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     if not sprites:  # the font fallback path: a theme without score sprites
         theme = replace(theme, manifest=replace(theme.manifest, points={}))
     return BonusView(bonus, theme, BitmapFont(theme.font, theme.manifest.font)), theme

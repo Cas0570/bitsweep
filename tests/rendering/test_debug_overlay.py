@@ -1,10 +1,11 @@
 import pygame
 
 from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, TILE_SIZE
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.domain.maze import Maze
 from pacman.domain.world import World
 from pacman.rendering.debug_overlay import DebugOverlay
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 
 
 def _drawn(overlay: DebugOverlay) -> pygame.Surface:
@@ -14,7 +15,7 @@ def _drawn(overlay: DebugOverlay) -> pygame.Surface:
 
 
 def test_overlay_starts_hidden_and_draws_nothing() -> None:
-    overlay = DebugOverlay(World(Maze.classic()), ThemeLoader.load(DEFAULT_THEME))
+    overlay = DebugOverlay(World(Maze.classic()), ThemeLoader.load(DEFAULT_THEME_NAME))
 
     assert not overlay.visible
     assert _drawn(overlay).get_bounding_rect().width == 0
@@ -22,7 +23,7 @@ def test_overlay_starts_hidden_and_draws_nothing() -> None:
 
 def test_toggle_shows_the_grid_targets_and_mode() -> None:
     world = World(Maze.classic())
-    overlay = DebugOverlay(world, ThemeLoader.load(DEFAULT_THEME))
+    overlay = DebugOverlay(world, ThemeLoader.load(DEFAULT_THEME_NAME))
 
     overlay.toggle()
     surface = _drawn(overlay)
@@ -42,7 +43,7 @@ def test_toggle_shows_the_grid_targets_and_mode() -> None:
 
 def test_invincible_label_shows_next_to_the_mode_only_while_on() -> None:
     world = World(Maze.classic())
-    overlay = DebugOverlay(world, ThemeLoader.load(DEFAULT_THEME))
+    overlay = DebugOverlay(world, ThemeLoader.load(DEFAULT_THEME_NAME))
     overlay.toggle()
 
     plain = pygame.image.tobytes(_drawn(overlay), "RGBA")

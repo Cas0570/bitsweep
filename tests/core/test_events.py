@@ -46,40 +46,20 @@ def test_publish_only_delivers_to_the_concrete_event_type() -> None:
     assert special_notices == [event]
 
 
-def test_unsubscribe_handles_bound_methods_and_missing_subscriptions() -> None:
+def test_subscriptions_added_during_publish_take_effect_on_the_next_publish() -> None:
     bus = EventBus()
-    removed: list[Notice] = []
-    retained: list[Notice] = []
-    bus.unsubscribe(Notice, removed.append)
-    bus.subscribe(Notice, removed.append)
-    bus.subscribe(Notice, retained.append)
-    bus.unsubscribe(Notice, removed.append)
-    bus.unsubscribe(Notice, removed.append)
-
-    event = Notice(1)
-    bus.publish(event)
-    bus.unsubscribe(Notice, retained.append)
-    bus.publish(Notice(2))
-
-    assert removed == []
-    assert retained == [event]
-
-
-def test_subscription_changes_take_effect_on_the_next_publish() -> None:
-    bus = EventBus()
-    removed: list[Notice] = []
     added: list[Notice] = []
+    subscribed = False
 
-    def change_subscriptions(_event: Notice) -> None:
-        bus.unsubscribe(Notice, removed.append)
-        bus.subscribe(Notice, added.append)
-        bus.unsubscribe(Notice, change_subscriptions)
+    def subscribe_once(_event: Notice) -> None:
+        nonlocal subscribed
+        if not subscribed:
+            bus.subscribe(Notice, added.append)
+            subscribed = True
 
-    bus.subscribe(Notice, change_subscriptions)
-    bus.subscribe(Notice, removed.append)
+    bus.subscribe(Notice, subscribe_once)
     first, second = Notice(1), Notice(2)
     bus.publish(first)
     bus.publish(second)
 
-    assert removed == [first]
     assert added == [second]

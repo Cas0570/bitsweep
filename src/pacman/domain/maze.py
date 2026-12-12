@@ -104,14 +104,6 @@ class Maze:
         """Return whether a roaming ghost is barred from choosing up here."""
         return tile in NO_UP_TILES and self.is_passable_for_ghost(tile)
 
-    def is_door(self, tile: TilePos) -> bool:
-        """Return whether the tile is a ghost-house door."""
-        return self.tile_type(tile) is TileType.DOOR
-
-    def is_house(self, tile: TilePos) -> bool:
-        """Return whether the tile is inside the ghost house."""
-        return self.tile_type(tile) is TileType.HOUSE
-
     def pellet_tiles(self) -> Iterator[tuple[TilePos, PelletKind]]:
         """Yield initial pellet positions and kinds in row order."""
         for row, tiles in enumerate(self._rows, start=self._row_offset):

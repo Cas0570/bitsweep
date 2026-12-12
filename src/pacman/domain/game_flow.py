@@ -75,10 +75,3 @@ class GameFlow:
         events: list[DomainEvent] = []
         self.__phase = self.__phase.tick(self.__world, intent, events)
         return events
-
-    def new_game(self) -> None:
-        """Start a new game on level 1, keeping the session high score."""
-        self.__world.scores.new_game()
-        self.__world.invincible = False
-        self.__world.start_level(1)
-        self.__phase = Ready.new_game()
