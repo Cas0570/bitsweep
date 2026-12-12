@@ -59,3 +59,9 @@ def test_run_step_runs_the_module_with_this_interpreter(
     monkeypatch.setattr("tools.check.subprocess.run", fake_run)
     assert check.run_step("lint", ["ruff", "check", "."]) is ok
     assert calls == [[sys.executable, "-m", "ruff", "check", "."]]
+
+
+def test_unknown_arguments_are_reported(ran: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    assert check.main(["--fxi"]) == 0
+    assert "check: ignoring unknown argument(s): --fxi" in capsys.readouterr().err
+    assert ran == [name for name, _ in check.CHECK_STEPS]

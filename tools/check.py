@@ -33,6 +33,10 @@ def run_step(name: str, module_args: list[str]) -> bool:
 
 
 def main(argv: list[str]) -> int:
+    unknown = [arg for arg in argv if arg != "--fix"]
+    if unknown:
+        # A typo such as ``--fxi`` would otherwise run the check-only gate without a word.
+        print(f"check: ignoring unknown argument(s): {' '.join(unknown)}", file=sys.stderr)
     steps = (FIX_STEPS if "--fix" in argv else []) + CHECK_STEPS
     results = [(name, run_step(name, args)) for name, args in steps]
     print("\n=== summary")
