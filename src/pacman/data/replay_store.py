@@ -59,10 +59,15 @@ class SavedReplay:
         """Build a saved replay from ``to_json`` output.
 
         Raises:
-            ValueError: If the data is not a valid replay.
+            ValueError: If the data is not a valid replay of this format version, or a
+                score is negative or the level is below 1.
         """
         if not isinstance(data, dict):
             msg = "a replay file holds a JSON object"
+            raise ValueError(msg)
+        version = data.get("version")
+        if _checked_int(version) != REPLAY_FORMAT_VERSION:
+            msg = f"unsupported replay format version {version!r}"
             raise ValueError(msg)
         created = data.get("created")
         state_hash = data.get("state_hash")
@@ -71,6 +76,9 @@ class SavedReplay:
             msg = "replay needs created and state_hash strings"
             raise ValueError(msg)
         score, level, high = (_checked_int(number) for number in numbers)
+        if score < 0 or high < 0 or level < 1:
+            msg = f"replay needs scores of at least 0 and a level of at least 1, got {numbers!r}"
+            raise ValueError(msg)
         recording = Recording.from_json(data)
         created_at = datetime.fromisoformat(created)
         if created_at.utcoffset() is None:

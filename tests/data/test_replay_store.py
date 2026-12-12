@@ -170,3 +170,47 @@ def test_a_naive_created_time_is_saved_with_the_local_offset(tmp_path: Path) -> 
     loaded = store.load(path)
     assert loaded is not None
     assert loaded.created == naive.astimezone()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"score": -1},
+        {"start_high_score": -1},
+        {"level": 0},
+        {"level": -3},
+        {"version": 2},
+        {"version": None},
+        {"starting_lives": 0},
+        {"starting_lives": 10**6},
+        {"intents": [["L", 10**12]]},
+        {"intents": [["L", 10**20]]},
+        {"intents": [["L", 0]]},
+        {"intents": [["L", -1]]},
+    ],
+)
+def test_out_of_range_replays_are_skipped_and_saving_still_works(
+    tmp_path: Path, overrides: dict[str, object], caplog: pytest.LogCaptureFixture
+) -> None:
+    store = ReplayStore(tmp_path)
+    (tmp_path / "bad.json").write_text(_replay_json(**overrides), encoding="utf-8")
+    with caplog.at_level(logging.WARNING):
+        assert store.load(tmp_path / "bad.json") is None
+        assert store.list_all() == ()
+    assert "bad.json" in caplog.text
+    assert store.save(_replay()) is not None
+    assert [replay.score for replay in store.list_all()] == [100]
+
+
+def test_a_replay_without_a_version_is_skipped(tmp_path: Path) -> None:
+    data = _replay().to_json()
+    del data["version"]
+    (tmp_path / "old.json").write_text(json.dumps(data), encoding="utf-8")
+    assert ReplayStore(tmp_path).list_all() == ()
+
+
+def test_a_valid_replay_file_still_loads(tmp_path: Path) -> None:
+    (tmp_path / "good.json").write_text(_replay_json(), encoding="utf-8")
+    (loaded,) = ReplayStore(tmp_path).list_all()
+    assert loaded.recording == _replay().recording
+    assert (loaded.score, loaded.level, loaded.start_high_score) == (100, 1, 0)

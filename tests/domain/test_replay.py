@@ -9,11 +9,13 @@ change when gameplay changes on purpose. To update it, run
 """
 
 import json
+import tracemalloc
 from random import Random
 
 import pytest
 
 from pacman.config.constants import RNG_SEED, STARTING_LIVES
+from pacman.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
 from pacman.core.direction import Direction
 from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
@@ -145,6 +147,53 @@ def test_json_round_trip_keeps_gameplay_fields_and_run_length_codes() -> None:
 def test_from_json_rejects_malformed_data(data: dict[str, object]) -> None:
     with pytest.raises(ValueError, match=r"."):
         Recording.from_json(data)
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        [["L", 10**12]],
+        [["L", 10**20]],
+        [["L", MAX_REPLAY_TICKS + 1]],
+        [["U", -1]],
+        [["U", 0]],
+        [["U", 1.5]],
+    ],
+)
+def test_run_counts_must_be_positive_and_within_the_replay_length_limit(
+    runs: list[list[object]],
+) -> None:
+    """A corrupt count is rejected before any intents are expanded into memory."""
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValueError, match="intent run"):
+            Recording.from_json({"seed": 1, "intents": runs})
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000
+
+
+def test_the_replay_length_limit_counts_all_runs() -> None:
+    with pytest.raises(ValueError, match="longer than"):
+        Recording.from_json({"seed": 1, "intents": [["L", MAX_REPLAY_TICKS], ["", 1]]})
+
+
+def test_a_recording_at_the_replay_length_limit_loads() -> None:
+    loaded = Recording.from_json({"seed": 1, "intents": [["L", MAX_REPLAY_TICKS - 1], ["", 1]]})
+    assert len(loaded.intents) == MAX_REPLAY_TICKS
+
+
+@pytest.mark.parametrize("lives", [MIN_STARTING_LIVES - 1, -5, MAX_STARTING_LIVES + 1, 10**6])
+def test_starting_lives_outside_the_setting_range_are_rejected(lives: int) -> None:
+    with pytest.raises(ValueError, match="starting_lives"):
+        Recording.from_json({"seed": 1, "starting_lives": lives, "intents": []})
+
+
+@pytest.mark.parametrize("lives", [MIN_STARTING_LIVES, MAX_STARTING_LIVES])
+def test_starting_lives_at_the_setting_bounds_load(lives: int) -> None:
+    loaded = Recording.from_json({"seed": 1, "starting_lives": lives, "intents": [["U", 2]]})
+    assert loaded == Recording(1, (Intent(direction=Direction.UP),) * 2, lives)
 
 
 def test_has_player_input_needs_a_direction() -> None:

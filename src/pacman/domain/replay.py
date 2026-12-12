@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Final, TypeGuard
 
 from pacman.config.constants import RNG_SEED, STARTING_LIVES
+from pacman.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
 from pacman.core.direction import Direction
 from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
@@ -76,13 +77,20 @@ class Recording:
         """Build a recording from ``to_json`` output.
 
         Raises:
-            ValueError: If a field is missing or malformed.
+            ValueError: If a field is missing or malformed, the starting lives are outside
+                the range the settings allow, or the recording is longer than
+                ``MAX_REPLAY_TICKS``.
         """
         seed = data.get("seed")
         lives = data.get("starting_lives", STARTING_LIVES)
         runs = data.get("intents")
         if not _is_int(seed) or not _is_int(lives) or not isinstance(runs, list):
             msg = "recording needs an integer seed and starting_lives and an intents list"
+            raise ValueError(msg)
+        if not MIN_STARTING_LIVES <= lives <= MAX_STARTING_LIVES:
+            msg = (
+                f"starting_lives must be {MIN_STARTING_LIVES} to {MAX_STARTING_LIVES}, got {lives}"
+            )
             raise ValueError(msg)
         intents: list[Intent] = []
         for run in runs:
@@ -92,6 +100,10 @@ class Recording:
             code, count = run
             if not isinstance(code, str) or not _is_int(count) or count < 1:
                 msg = f"invalid intent run {run!r}"
+                raise ValueError(msg)
+            # Check the length before expanding, so a corrupt count cannot exhaust memory.
+            if len(intents) + count > MAX_REPLAY_TICKS:
+                msg = f"intent run {run!r} makes the recording longer than {MAX_REPLAY_TICKS} ticks"
                 raise ValueError(msg)
             intents.extend([_decode(code)] * count)
         return cls(seed, tuple(intents), lives)
