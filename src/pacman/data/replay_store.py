@@ -119,7 +119,7 @@ class ReplayStore:
         self._prune()
         return path
 
-    def load(self, path: Path) -> SavedReplay | None:
+    def load(self, path: Path) -> SavedReplay | None:  # ruff: ignore[no-self-use]
         """Read one replay file; a missing or corrupt file is logged and gives ``None``."""
         try:
             return SavedReplay.from_json(json.loads(path.read_text(encoding="utf-8")), path)

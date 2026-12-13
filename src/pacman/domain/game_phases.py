@@ -113,7 +113,7 @@ class GamePhase(ABC):
             return self._finish(world, events)
         return self
 
-    def _run(
+    def _run(  # ruff: ignore[no-self-use]
         self,
         world: World,  # noqa: ARG002
         intent: Intent,  # noqa: ARG002

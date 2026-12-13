@@ -198,9 +198,9 @@ class SettingsEntry(ABC):
         """Return the label drawn on the left."""
         return self._label
 
-    def adjust(self, editor: SettingsEditor, step: int) -> None:  # noqa: ARG002 - default ignores
+    def adjust(self, editor: SettingsEditor, step: int) -> None:  # noqa: ARG002 - default ignores  # ruff: ignore[no-self-use]
         """React to Left (``-1``) or Right (``+1``); nothing by default."""
-        return None
+        return None  # ruff: ignore[unnecessary-return-none]
 
     def press(self, editor: SettingsEditor) -> None:
         """React to Enter, Space or a click; a step forward by default."""
@@ -210,7 +210,7 @@ class SettingsEntry(ABC):
         """React to a left click at logical x pixel ``x``; like ``press`` by default."""
         self.press(editor)
 
-    def drag(self, editor: SettingsEditor, x: int) -> bool:  # noqa: ARG002 - only sliders drag
+    def drag(self, editor: SettingsEditor, x: int) -> bool:  # noqa: ARG002 - only sliders drag  # ruff: ignore[no-self-use]
         """Follow a mouse drag to ``x``; return whether this entry is draggable."""
         return False
 
@@ -254,7 +254,7 @@ class VolumeEntry(SettingsEntry):
         if volume != editor.settings.volume:
             editor.change(replace(editor.settings, volume=volume))
 
-    def draw_value(
+    def draw_value(  # ruff: ignore[no-self-use]
         self,
         surface: pygame.Surface,
         painter: Painter,
@@ -279,7 +279,7 @@ class VolumeEntry(SettingsEntry):
 class ChoiceEntry[T](SettingsEntry):
     """A value picked from a fixed list; Left/Right step, Enter cycles."""
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         label: str,
         options: Sequence[T],
@@ -363,7 +363,7 @@ class LivesEntry(ChoiceEntry[int]):
         else:
             self.press(editor)
 
-    def draw_value(
+    def draw_value(  # ruff: ignore[no-self-use]
         self,
         surface: pygame.Surface,
         painter: Painter,
@@ -491,7 +491,7 @@ class SettingsScene(Scene):
     keys and keys of other actions are refused. Escape otherwise calls ``on_back``.
     """
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         theme: Theme,
         settings: Settings,

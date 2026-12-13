@@ -39,7 +39,7 @@ class ReplayScene(Scene):
     ``REPLAY FINISHED`` (or ``REPLAY DIFFERS``) until Escape or Enter.
     """
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         theme: Theme,
         replay: SavedReplay,

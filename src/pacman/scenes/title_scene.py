@@ -304,7 +304,7 @@ class TitleScene(Scene):
         """Return whether the pellet legend is drawn."""
         return self._attract is not None and self._stage in _LEGEND_STAGES
 
-    def _text_start(self, ghost: int) -> int:
+    def _text_start(self, ghost: int) -> int:  # ruff: ignore[no-self-use]
         """Return the tick when ``ghost``'s first-language name appears."""
         return ATTRACT_HEADER_TICKS + ghost * ATTRACT_GHOST_STEP_TICKS + ATTRACT_NAME_DELAY_TICKS
 

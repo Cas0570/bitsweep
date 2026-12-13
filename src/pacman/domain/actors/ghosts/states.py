@@ -47,7 +47,7 @@ class GhostState(ABC):
     def speed_pct(self, ghost: Ghost, ctx: TickContext) -> float:
         """Return the ghost's speed for this tick, as a percentage of the base speed."""
 
-    def step_pixel(self, ghost: Ghost, ctx: TickContext) -> None:
+    def step_pixel(self, ghost: Ghost, ctx: TickContext) -> None:  # ruff: ignore[no-self-use]
         """Move the ghost one pixel; navigating states use the maze navigation."""
         ghost.navigate_pixel(ctx)
 
@@ -71,23 +71,23 @@ class GhostState(ABC):
             block_up=self._obeys_no_up_tiles and ctx.maze.is_no_up(tile),
         )
 
-    def target_tile(self, ghost: Ghost, ctx: TickContext) -> TilePos:
+    def target_tile(self, ghost: Ghost, ctx: TickContext) -> TilePos:  # ruff: ignore[no-self-use]
         """Return the tile the ghost steers toward; the scatter/chase target by default."""
         return ghost.mode_target(ctx)
 
-    def release(self, ghost: Ghost) -> None:  # noqa: ARG002 - Only a waiting ghost uses it.
+    def release(self, ghost: Ghost) -> None:  # noqa: ARG002 - Only a waiting ghost uses it.  # ruff: ignore[no-self-use]
         """Start leaving the house; only a waiting ghost reacts."""
         return  # A ghost that is not waiting is already out or on its way.
 
-    def on_mode_change(self, ghost: Ghost) -> None:
+    def on_mode_change(self, ghost: Ghost) -> None:  # ruff: ignore[no-self-use]
         """React to a scatter/chase change: a ghost outside the house reverses."""
         ghost.request_reversal()
 
-    def on_energizer(self, ghost: Ghost, frightens: bool) -> None:  # noqa: ARG002 - Roaming and house states use it.
+    def on_energizer(self, ghost: Ghost, frightens: bool) -> None:  # noqa: ARG002 - Roaming and house states use it.  # ruff: ignore[no-self-use]
         """React to an energizer; by default nothing changes (eyes and frightened ghosts)."""
         return  # Eyes and already frightened ghosts are unaffected.
 
-    def on_fright_end(self, ghost: Ghost) -> None:  # noqa: ARG002 - Frightened and house states use it.
+    def on_fright_end(self, ghost: Ghost) -> None:  # noqa: ARG002 - Frightened and house states use it.  # ruff: ignore[no-self-use]
         """React to the end of a fright; by default nothing changes."""
         return  # Only frightened ghosts return to scatter/chase.
 

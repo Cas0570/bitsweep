@@ -23,7 +23,7 @@ class ElroyStage(IntEnum):
     TWO = 2
 
 
-class Ghost(Actor, ABC):
+class Ghost(Actor, ABC):  # ruff: ignore[too-many-public-methods]
     """A target-seeking ghost that delegates its behaviour to a ``GhostState``.
 
     While navigating, the ghost keeps two directions: ``turn``, taken at the
@@ -108,15 +108,15 @@ class Ghost(Actor, ABC):
             return self.scatter_target
         return self.chase_target(ctx)
 
-    def elroy_level(self, ctx: TickContext) -> ElroyStage:  # noqa: ARG002 - The chaser uses it.
+    def elroy_level(self, ctx: TickContext) -> ElroyStage:  # noqa: ARG002 - The chaser uses it.  # ruff: ignore[no-self-use]
         """Return the Elroy stage; only the chaser upgrades."""
         return ElroyStage.NONE
 
-    def suspend_elroy(self) -> None:
+    def suspend_elroy(self) -> None:  # ruff: ignore[no-self-use]
         """Suspend Elroy after a life is lost; only the chaser has it."""
         return  # Ghosts without Elroy have nothing to suspend.
 
-    def resume_elroy(self) -> None:
+    def resume_elroy(self) -> None:  # ruff: ignore[no-self-use]
         """End an Elroy suspension; called when the shy ghost starts leaving the house."""
         return  # Ghosts without Elroy have nothing to resume.
 

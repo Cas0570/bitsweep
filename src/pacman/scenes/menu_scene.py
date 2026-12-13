@@ -36,7 +36,7 @@ class Button:
     label: str
     on_press: Callable[[], None]
 
-    def rect(self, index: int) -> pygame.Rect:
+    def rect(self, index: int) -> pygame.Rect:  # ruff: ignore[no-self-use]
         """Return the pixel rectangle of the button at ``index`` on the logical screen."""
         return pygame.Rect(
             _BUTTON_COL * TILE_SIZE,
