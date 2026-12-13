@@ -19,6 +19,9 @@ EMPTY_TEXT: Final = "NO REPLAYS YET"
 _LIST_HINT: Final = "ENTER PLAY  ESC BACK"
 _COLUMN_HEADER: Final = "DATE       TIME   SCORE LV"
 _MORE_TEXT: Final = "- MORE -"
+# Marks a replay in an older format, which plays back but cannot be verified.
+UNVERIFIABLE_MARK: Final = "!"
+UNVERIFIABLE_LEGEND: Final = f"{UNVERIFIABLE_MARK} CANNOT BE VERIFIED"
 # Layout in tiles of the 28 x 36 tile logical screen.
 _TITLE_ROW: Final = 3
 _HEADER_ROW: Final = 5
@@ -28,7 +31,9 @@ VISIBLE_ENTRIES: Final = 10
 _MORE_ABOVE_ROW: Final = _FIRST_ENTRY_ROW - 2
 _MORE_BELOW_ROW: Final = _FIRST_ENTRY_ROW + VISIBLE_ENTRIES * _ENTRY_ROW_STEP
 _EMPTY_ROW: Final = 17
+LEGEND_ROW: Final = 31  # between the lower MORE row and the hint
 _HINT_ROW: Final = 33
+MARK_COL: Final = 0  # the screen's first column, just left of where the rows start
 _ENTRY_COL: Final = 1
 _ENTRY_WIDTH_TILES: Final = SCREEN_COLS - 2 * _ENTRY_COL
 _DATE_COL: Final = 1
@@ -42,15 +47,21 @@ _ROW_PAD_Y: Final = 3
 
 
 def entry_columns(replay: SavedReplay) -> tuple[tuple[str, int], ...]:
-    """Return the texts of one list row with the tile column each starts at."""
+    """Return the texts of one list row with the tile column each starts at.
+
+    A replay that cannot be verified starts with ``UNVERIFIABLE_MARK``.
+    """
     score = str(replay.score)
     level = str(replay.level)
-    return (
+    columns = (
         (replay.created.strftime("%Y-%m-%d"), _DATE_COL),
         (replay.created.strftime("%H:%M"), _TIME_COL),
         (score, _SCORE_END_COL - len(score)),
         (level, _LEVEL_END_COL - len(level)),
     )
+    if replay.verifiable:
+        return columns
+    return ((UNVERIFIABLE_MARK, MARK_COL), *columns)
 
 
 class ReplayListScene(Scene):
@@ -58,7 +69,8 @@ class ReplayListScene(Scene):
 
     Up/Down (Page Up/Down by a page) move the highlight and scroll, Enter or Space plays
     the highlighted replay, Escape goes back. The mouse highlights on hover, plays on a
-    left click and scrolls with the wheel.
+    left click and scrolls with the wheel. Replays in an older format, which play back but
+    cannot be verified, carry ``UNVERIFIABLE_MARK``; a legend explains it while one shows.
     """
 
     def __init__(
@@ -195,6 +207,8 @@ class ReplayListScene(Scene):
             self._centered(surface, _MORE_TEXT, _MORE_ABOVE_ROW, self._frame_color)
         if self._top + VISIBLE_ENTRIES < len(self._replays):
             self._centered(surface, _MORE_TEXT, _MORE_BELOW_ROW, self._frame_color)
+        if not all(self._replays[index].verifiable for index in self._visible()):
+            self._centered(surface, UNVERIFIABLE_LEGEND, LEGEND_ROW, self._frame_color)
 
     def _centered(
         self,

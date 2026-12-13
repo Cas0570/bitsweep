@@ -3,18 +3,29 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Final, TypeGuard
 
 from pacman.config.constants import RNG_SEED, STARTING_LIVES
 from pacman.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
 from pacman.core.direction import Direction
+from pacman.core.geometry import PixelPos
 from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
-from pacman.domain.events import DomainEvent
+from pacman.core.rng import GameRng, RngSnapshot
+from pacman.domain.actors.actor import Actor
+from pacman.domain.actors.ghosts.ghost import Ghost
+from pacman.domain.actors.player import Player
+from pacman.domain.bonus import BonusItem
+from pacman.domain.events import DomainEvent, GhostEaten
+from pacman.domain.fright import FrightController
 from pacman.domain.game_flow import GameFlow
+from pacman.domain.game_phases import GamePhase
+from pacman.domain.ghost_house import GhostHouseSnapshot
+from pacman.domain.levels import LevelSpec
 from pacman.domain.maze import Maze
+from pacman.domain.mode_controller import ModeTimerSnapshot
 from pacman.domain.scoring import ScoreKeeper
 
 # Serialised tick codes: a direction letter (or nothing) plus ``!`` for an
@@ -225,49 +236,193 @@ class InputReplayer:
 
 
 def world_state_hash(flow: GameFlow) -> str:
-    """Return a SHA-256 hex digest of the gameplay state of ``flow``.
+    """Return a SHA-256 hex digest of the game state of ``flow``.
 
-    The digest covers the visible state: the phase and its elapsed ticks, level,
-    scatter/chase mode, score keeper, player position and direction, ghosts (in
-    processing order: position, direction, state, planned direction, pending
-    reversal), fright timer, bonus item and the remaining pellets. It leaves out
-    hidden state that can still change how the game plays on, such as the player's
-    buffered direction, the ghost-house counters and idle timer, the mode timer's
-    progress, the RNG position and the ``invincible`` flag. Equal hashes therefore
-    do not prove that two games will keep playing out alike.
+    The digest covers every piece of state that can change how the game plays, or what it
+    shows, on a later tick. Two games with equal digests therefore play out alike from then
+    on when they get the same input. It covers:
+
+    - the phase (kind, elapsed and total ticks, what it shows), the level number, the
+      level's parameters and the maze layout;
+    - the RNG's seed and position in its sequence;
+    - score, high score, lives, the extra life and the ``invincible`` flag;
+    - the scatter/chase schedule, the timer's progress through it and its pause, and the
+      fright timer with its length and flashing window;
+    - the ghost house (pellet limits, waiting ghosts, personal and global counters, idle
+      timer and its limit) and the ghost combo since the last energizer;
+    - the bonus item (kind, points, lifetime, points display, spawns this level);
+    - the player (position, direction, sub-pixel movement, buffered turn, eating pause);
+    - each ghost (position, direction, sub-pixel movement, state and what it remembers in
+      the house, turn and planned direction, re-plan and reversal flags, Elroy suspension,
+      house slot);
+    - the remaining pellets.
+
+    It leaves out the latest tick's collision results (``World.eaten_ghosts`` and
+    ``World.is_player_caught``), which the next tick replaces before anything reads them,
+    and the score keeper's ``starting_lives``, which only a new game uses.
 
     Args:
         flow: The game to hash.
 
     Returns:
-        The digest as 64 lowercase hex characters.
+        The digest of ``world_state_snapshot(flow)`` as 64 lowercase hex characters.
     """
-    return hashlib.sha256(_snapshot(flow).encode("utf-8")).hexdigest()
+    return hashlib.sha256(world_state_snapshot(flow).encode("utf-8")).hexdigest()
 
 
-def _snapshot(flow: GameFlow) -> str:
-    """Return a canonical text form of the state that ``world_state_hash`` covers."""
+def world_state_snapshot(flow: GameFlow) -> str:
+    """Return the canonical text of the game state that ``world_state_hash`` digests.
+
+    The text is compact JSON with sorted keys. It holds only names, numbers, flags and
+    lists in a fixed order, and floats as exact hex strings, so it depends on the state
+    alone: not on object identity, memory addresses, set or dict order, or float printing.
+
+    Args:
+        flow: The game to describe.
+
+    Returns:
+        The JSON text.
+    """
     world = flow.world
-    phase = flow.phase
-    scores = world.scores
-    player = world.player
-    fright = world.fright
-    bonus = world.bonus
-    lines = [
-        f"phase {phase.kind.name} {phase.elapsed_ticks}",
-        f"level {world.level_number} mode {world.mode.name}",
-        f"score {scores.score} high {scores.high_score} lives {scores.lives}"
-        f" extra {scores.extra_life_awarded}",
-        f"player {player.position.x},{player.position.y} {player.direction.name}",
-        f"fright {fright.is_active} {fright.remaining_ticks}",
-        f"bonus {bonus.is_active} {bonus.remaining_ticks} {bonus.shown_points}",
-    ]
-    for ghost_id, ghost in world.ghosts.items():
-        lines.append(
-            f"ghost {ghost_id.name} {ghost.position.x},{ghost.position.y}"
-            f" {ghost.direction.name} {type(ghost.state).__name__}"
-            f" {ghost.planned_direction.name} {ghost.reversal_pending}"
-        )
-    pellets = sorted((tile.col, tile.row, kind.name) for tile, kind in world.pellets)
-    lines.append(f"pellets {pellets}")
-    return "\n".join(lines)
+    state = {
+        "phase": _phase(flow.phase),
+        "level": world.level_number,
+        "level_spec": _level_spec(world.level),
+        "maze": _maze(world.maze),
+        "rng": _rng(world.rng_snapshot()),
+        "scores": _scores(world.scores),
+        "invincible": world.invincible,
+        "mode_timer": _mode_timer(world.mode_timer_snapshot()),
+        "fright": _fright(world.fright),
+        "ghost_house": _ghost_house(world.ghost_house_snapshot()),
+        "ghost_combo": world.ghosts_eaten_since_energizer,
+        "bonus": _bonus(world.bonus),
+        "player": _player(world.player),
+        "ghosts": {ghost_id.name: _ghost(ghost) for ghost_id, ghost in world.ghosts.items()},
+        "pellets": sorted((tile.col, tile.row, kind.name) for tile, kind in world.pellets),
+    }
+    return json.dumps(state, sort_keys=True, separators=(",", ":"))
+
+
+def _phase(phase: GamePhase) -> dict[str, object]:
+    return {
+        "kind": phase.kind.name,
+        "elapsed_ticks": phase.elapsed_ticks,
+        "duration_ticks": phase.duration_ticks,
+        # Whether READY hides the actors for its first half shows only through these flags.
+        "player_visible": phase.player_visible,
+        "ghosts_visible": phase.ghosts_visible,
+        "eaten_ghosts": [_ghost_eaten(event) for event in phase.eaten_ghosts],
+    }
+
+
+def _ghost_eaten(event: GhostEaten) -> list[object]:
+    return [event.ghost.name, event.points, _position(event.position)]
+
+
+def _level_spec(spec: LevelSpec) -> dict[str, object]:
+    # Every field, so a new level parameter is covered too. Enum values have no JSON form, so
+    # the bonus kind is written by name; a new enum field would fail loudly here, not silently.
+    values: dict[str, object] = {field.name: getattr(spec, field.name) for field in fields(spec)}
+    values["bonus_kind"] = spec.bonus_kind.name
+    return values
+
+
+def _maze(maze: Maze) -> dict[str, object]:
+    return {
+        "row_offset": maze.row_offset,
+        "rows": ["".join(tile.value for tile in row) for row in maze.rows],
+    }
+
+
+def _rng(snapshot: RngSnapshot) -> dict[str, object]:
+    return {"seed": snapshot.seed, "words": snapshot.words}
+
+
+def _scores(scores: ScoreKeeper) -> dict[str, object]:
+    return {
+        "score": scores.score,
+        "high_score": scores.high_score,
+        "lives": scores.lives,
+        "extra_life_awarded": scores.extra_life_awarded,
+    }
+
+
+def _mode_timer(snapshot: ModeTimerSnapshot) -> dict[str, object]:
+    return {
+        "schedule": [[phase.mode.name, phase.duration_ticks] for phase in snapshot.schedule],
+        "phase_index": snapshot.phase_index,
+        "elapsed_ticks": snapshot.elapsed_ticks,
+        "paused": snapshot.paused,
+    }
+
+
+def _fright(fright: FrightController) -> dict[str, object]:
+    return {
+        "remaining_ticks": fright.remaining_ticks,
+        "duration_ticks": fright.duration_ticks,
+        "flash_ticks": fright.flash_ticks,
+    }
+
+
+def _ghost_house(snapshot: GhostHouseSnapshot) -> dict[str, object]:
+    return {
+        "level": snapshot.level,
+        "idle_limit_ticks": snapshot.idle_limit_ticks,
+        "waiting": [ghost.name for ghost in snapshot.waiting],
+        "personal_counters": {ghost.name: count for ghost, count in snapshot.personal_counters},
+        "global_counter": snapshot.global_counter,
+        "idle_ticks": snapshot.idle_ticks,
+    }
+
+
+def _bonus(bonus: BonusItem) -> dict[str, object]:
+    return {
+        "kind": bonus.kind.name,
+        "points": bonus.points,
+        "remaining_ticks": bonus.remaining_ticks,
+        "points_display_ticks": bonus.points_display_ticks,
+        "spawned_at": bonus.spawned_at,
+    }
+
+
+def _player(player: Player) -> dict[str, object]:
+    return {
+        **_actor(player),
+        "desired_direction": player.desired_direction.name,
+        "eating_pause_ticks": player.eating_pause_ticks,
+    }
+
+
+def _ghost(ghost: Ghost) -> dict[str, object]:
+    state = ghost.state
+    return {
+        **_actor(ghost),
+        "state": type(state).__name__,
+        "frightened": state.is_frightened,
+        "remembers_mode_change": state.remembers_mode_change,
+        "turn_direction": ghost.turn_direction.name,
+        "planned_direction": ghost.planned_direction.name,
+        "needs_plan": ghost.needs_plan,
+        "reversal_pending": ghost.reversal_pending,
+        "elroy_suspended": ghost.elroy_suspended,
+        "house_slot": _position(ghost.house_slot),
+    }
+
+
+def _actor(actor: Actor) -> dict[str, object]:
+    return {
+        "position": _position(actor.position),
+        "direction": actor.direction.name,
+        "subpixel": _exact(actor.subpixel),
+    }
+
+
+def _position(position: PixelPos) -> list[int]:
+    return [position.x, position.y]
+
+
+def _exact(value: float) -> str:
+    # Hex keeps every bit and reads the same on every platform. Adding 0.0 turns -0.0 into 0.0;
+    # both move an actor alike.
+    return (value + 0.0).hex()

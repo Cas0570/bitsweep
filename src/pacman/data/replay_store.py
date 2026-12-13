@@ -10,12 +10,16 @@ from pathlib import Path
 from typing import Final
 
 from pacman.config import settings
+from pacman.config.constants import (
+    REPLAY_FORMAT_VERSION,
+    REPLAY_UNVERIFIABLE_VERSIONS,
+    REPLAY_VERIFIABLE_VERSIONS,
+)
 from pacman.core.files import atomic_write_text
 from pacman.domain.replay import Recording
 
 _LOG = logging.getLogger(__name__)
 
-REPLAY_FORMAT_VERSION: Final = 1
 _SUFFIX: Final = ".json"
 _FILE_TIME_FORMAT: Final = "%Y%m%d-%H%M%S-%f"
 
@@ -30,9 +34,15 @@ class SavedReplay:
             naive time is saved with the local offset, and a file without one is rejected.
         score: The final score.
         level: The level the game ended on.
-        state_hash: ``world_state_hash`` after the last recorded tick.
+        state_hash: ``world_state_hash`` after the last recorded tick, as the format version
+            computed it.
         start_high_score: The session high score when the game started (the hash covers it).
         path: The file it was loaded from or saved to; ``None`` before saving.
+        format_version: The replay file format; ``REPLAY_FORMAT_VERSION`` for a new game.
+            Older formats still play back but cannot be verified (see ``verifiable``).
+
+    Raises:
+        ValueError: If ``format_version`` is not a version this game can load.
     """
 
     recording: Recording
@@ -42,11 +52,24 @@ class SavedReplay:
     state_hash: str
     start_high_score: int = 0
     path: Path | None = None
+    format_version: int = REPLAY_FORMAT_VERSION
+
+    def __post_init__(self) -> None:
+        _checked_version(self.format_version)
+
+    @property
+    def verifiable(self) -> bool:
+        """Return whether playback can check the game against ``state_hash``.
+
+        An older format's hash left out hidden state, so an equal hash did not prove an
+        equal game; such a replay still plays back, unverified.
+        """
+        return self.format_version in REPLAY_VERIFIABLE_VERSIONS
 
     def to_json(self) -> dict[str, object]:
-        """Return the JSON form (the path is not stored)."""
+        """Return the JSON form in the replay's own format version (the path is not stored)."""
         return {
-            "version": REPLAY_FORMAT_VERSION,
+            "version": self.format_version,
             "created": _with_offset(self.created).isoformat(),
             "score": self.score,
             "level": self.level,
@@ -57,16 +80,16 @@ class SavedReplay:
 
     @classmethod
     def from_json(cls, data: object, path: Path | None = None) -> SavedReplay:
-        """Build a saved replay from ``to_json`` output.
+        """Build a saved replay from ``to_json`` output of any version this game can load.
 
         Raises:
-            ValueError: If the data is not a valid replay of this format version, or a
+            ValueError: If the version is unknown, the data is not a valid replay, or a
                 score is negative or the level is below 1.
         """
         if not isinstance(data, dict):
             msg = "a replay file holds a JSON object"
             raise ValueError(msg)
-        _check_version(data.get("version"))
+        version = _checked_version(data.get("version"))
         created = data.get("created")
         state_hash = data.get("state_hash")
         numbers = (data.get("score"), data.get("level"), data.get("start_high_score", 0))
@@ -83,7 +106,7 @@ class SavedReplay:
             # Replays are sorted by this time, and Python cannot order naive and aware times.
             msg = f"replay created time needs a UTC offset, got {created!r}"
             raise ValueError(msg)
-        return cls(recording, created_at, score, level, state_hash, high, path)
+        return cls(recording, created_at, score, level, state_hash, high, path, version)
 
 
 class ReplayStore:
@@ -145,11 +168,13 @@ class ReplayStore:
                 _LOG.warning("Cannot delete old replay %s: %s", replay.path, exc)
 
 
-def _check_version(version: object) -> None:
-    # Exactly the integer version: not a bool, a float or a missing key.
-    if type(version) is not int or version != REPLAY_FORMAT_VERSION:
+def _checked_version(version: object) -> int:
+    # Exactly an integer version this game can load: not a bool, a float or a missing key.
+    loadable = (*REPLAY_VERIFIABLE_VERSIONS, *REPLAY_UNVERIFIABLE_VERSIONS)
+    if type(version) is not int or version not in loadable:
         msg = f"unsupported replay format version {version!r}"
         raise ValueError(msg)
+    return version
 
 
 def _checked_int(value: object) -> int:

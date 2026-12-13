@@ -15,7 +15,7 @@ from pacman.config.constants import (
 from pacman.core.direction import Direction
 from pacman.core.geometry import TilePos
 from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
+from pacman.core.rng import GameRng, RngSnapshot
 from pacman.domain.actors.ghosts.factory import create_ghosts, reset_ghosts
 from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.actors.player import Player
@@ -25,10 +25,10 @@ from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostId, GhostMode, PelletKind
 from pacman.domain.events import DomainEvent, EnergizerEaten, GhostEaten, PelletEaten
 from pacman.domain.fright import FrightController
-from pacman.domain.ghost_house import GhostHouse
+from pacman.domain.ghost_house import GhostHouse, GhostHouseSnapshot
 from pacman.domain.levels import LevelSpec, level_spec
 from pacman.domain.maze import Maze
-from pacman.domain.mode_controller import ModeController
+from pacman.domain.mode_controller import ModeController, ModeTimerSnapshot
 from pacman.domain.pellets import PelletField
 from pacman.domain.scoring import ScoreKeeper
 
@@ -141,6 +141,18 @@ class World:
             {ghost_id: ghost.target_tile(ctx) for ghost_id, ghost in self.__ghosts.items()}
         )
 
+    def mode_timer_snapshot(self) -> ModeTimerSnapshot:
+        """Return a copy of the scatter/chase schedule and the timer's progress through it."""
+        return self.__modes.snapshot()
+
+    def ghost_house_snapshot(self) -> GhostHouseSnapshot:
+        """Return a copy of the ghost house's limits, waiting ghosts, counters and idle timer."""
+        return self.__house.snapshot()
+
+    def rng_snapshot(self) -> RngSnapshot:
+        """Return a copy of the game RNG's seed and position; drawing is unaffected."""
+        return self.__rng.snapshot()
+
     @property
     def eaten_ghosts(self) -> tuple[GhostEaten, ...]:
         """Return the ghosts eaten in the latest tick, in personality order."""
@@ -150,6 +162,11 @@ class World:
     def is_player_caught(self) -> bool:
         """Return whether a ghost killed the player in the latest tick."""
         return self.__player_caught
+
+    @property
+    def ghosts_eaten_since_energizer(self) -> int:
+        """Return how many ghosts were eaten since the last energizer; it picks the next points."""
+        return self.__collisions.eaten_since_energizer
 
     @property
     def scores(self) -> ScoreKeeper:

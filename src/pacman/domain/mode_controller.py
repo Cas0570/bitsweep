@@ -2,9 +2,28 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from pacman.domain.enums import GhostMode
 from pacman.domain.events import ModeChanged
 from pacman.domain.levels import ModePhase, mode_schedule
+
+
+@dataclass(frozen=True, slots=True)
+class ModeTimerSnapshot:
+    """A copy of where the scatter/chase timer stands.
+
+    Attributes:
+        schedule: The level's scatter/chase phases, in order.
+        phase_index: The index of the current phase in ``schedule``.
+        elapsed_ticks: The ticks counted towards the current phase.
+        paused: Whether the timer is paused (during a fright).
+    """
+
+    schedule: tuple[ModePhase, ...]
+    phase_index: int
+    elapsed_ticks: int
+    paused: bool
 
 
 class ModeController:
@@ -40,6 +59,10 @@ class ModeController:
     def is_paused(self) -> bool:
         """Return whether the timer is paused (during a fright)."""
         return self._paused
+
+    def snapshot(self) -> ModeTimerSnapshot:
+        """Return a copy of the schedule and of the progress through it."""
+        return ModeTimerSnapshot(self._schedule, self._phase_index, self._elapsed, self._paused)
 
     def tick(self) -> ModeChanged | None:
         """Advance the timer by one tick.

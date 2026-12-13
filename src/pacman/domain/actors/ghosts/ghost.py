@@ -81,9 +81,19 @@ class Ghost(Actor, ABC):
         return self.__state.is_eyes
 
     @property
+    def turn_direction(self) -> Direction:
+        """Return the direction taken at the center of the tile the ghost occupies."""
+        return self.__turn
+
+    @property
     def planned_direction(self) -> Direction:
         """Return the direction planned for the center of the next tile."""
         return self.__planned
+
+    @property
+    def needs_plan(self) -> bool:
+        """Return whether the ghost plans afresh from its current tile on its next pixel."""
+        return self.__needs_plan
 
     @property
     def reversal_pending(self) -> bool:
@@ -111,6 +121,11 @@ class Ghost(Actor, ABC):
     def elroy_level(self, ctx: TickContext) -> ElroyStage:  # noqa: ARG002 - The chaser uses it.
         """Return the Elroy stage; only the chaser upgrades."""
         return ElroyStage.NONE
+
+    @property
+    def elroy_suspended(self) -> bool:
+        """Return whether Elroy is suspended after a life was lost; only the chaser has Elroy."""
+        return False
 
     def suspend_elroy(self) -> None:
         """Suspend Elroy after a life is lost; only the chaser has it."""

@@ -45,6 +45,16 @@ class Maze:
         self._rows = rows
         self._row_offset = row_offset
 
+    @property
+    def rows(self) -> tuple[tuple[TileType, ...], ...]:
+        """Return the parsed layout rows, top to bottom."""
+        return self._rows
+
+    @property
+    def row_offset(self) -> int:
+        """Return the screen row of the layout's first row."""
+        return self._row_offset
+
     @classmethod
     def classic(cls) -> Maze:
         """Load the packaged classic maze layout."""

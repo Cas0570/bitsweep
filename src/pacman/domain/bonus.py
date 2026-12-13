@@ -81,6 +81,16 @@ class BonusItem:
         """Return the points to show after a pickup, or ``None`` when none are shown."""
         return self.points if self.__display_remaining > 0 else None
 
+    @property
+    def points_display_ticks(self) -> int:
+        """Return the ticks the points of a picked-up item stay shown, 0 when none are shown."""
+        return self.__display_remaining
+
+    @property
+    def spawned_at(self) -> tuple[int, ...]:
+        """Return the eaten-pellet counts at which the item appeared this level, ascending."""
+        return tuple(sorted(self.__spawned))
+
     def on_pellets_eaten(self, eaten: int, rng: GameRng) -> BonusSpawned | None:
         """Spawn the item when the level's eaten pellets reach a spawn count.
 

@@ -51,6 +51,11 @@ class Actor(ABC):
         """Return the actor's current facing direction."""
         return self.__direction
 
+    @property
+    def subpixel(self) -> float:
+        """Return the part of a pixel of movement carried over to the next tick (below 1)."""
+        return self.__subpixel
+
     def tick(self, ctx: TickContext) -> None:
         """Accumulate the tick's movement and dispatch each whole pixel."""
         # speed_pct is a percentage of the base speed; the accumulator is in pixels. Each whole

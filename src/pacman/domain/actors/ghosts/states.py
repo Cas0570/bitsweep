@@ -117,6 +117,11 @@ class GhostState(ABC):
         return False
 
     @property
+    def remembers_mode_change(self) -> bool:
+        """Return whether a scatter/chase change was seen inside the house (exit facing right)."""
+        return False
+
+    @property
     def _obeys_no_up_tiles(self) -> bool:
         """Return whether the no-up tiles (where UP may not be chosen) restrict this state."""
         return True
@@ -157,6 +162,11 @@ class _InsideHouse(GhostState, ABC):
     @override
     def is_frightened(self) -> bool:
         return self._frightened
+
+    @property
+    @override
+    def remembers_mode_change(self) -> bool:
+        return self._mode_changed
 
     @property
     @override

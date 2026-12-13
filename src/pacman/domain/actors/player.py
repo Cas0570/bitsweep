@@ -16,6 +16,16 @@ class Player(Actor):
         self.__desired = facing
         self.__pause_ticks = 0
 
+    @property
+    def desired_direction(self) -> Direction:
+        """Return the buffered direction, taken as soon as the maze allows it."""
+        return self.__desired
+
+    @property
+    def eating_pause_ticks(self) -> int:
+        """Return how many more ticks the player skips moving after eating."""
+        return self.__pause_ticks
+
     def set_desired(self, direction: Direction) -> None:
         """Buffer the latest direction until it can be taken."""
         self.__desired = direction

@@ -134,3 +134,15 @@ ENERGIZER_BLINK_TICKS: Final = 10
 # Estimated; not in the original arcade data. 1UP hides on alternate 16-tick phases.
 ONE_UP_BLINK_TICKS: Final = 16
 RNG_SEED: Final = 1980
+
+# --------------------------------------------------------------------------
+# Replay files: format versions, not gameplay values
+# --------------------------------------------------------------------------
+# New replay files are saved in this format version.
+REPLAY_FORMAT_VERSION: Final = 2
+# Versions whose saved state hash covers every piece of game state that can change a later
+# tick, so playing them back verifies the game.
+REPLAY_VERIFIABLE_VERSIONS: Final = (REPLAY_FORMAT_VERSION,)
+# Older versions that still load and play back but cannot be verified: their state hash left
+# out hidden state, so an equal hash did not prove an equal game. Other versions are rejected.
+REPLAY_UNVERIFIABLE_VERSIONS: Final = (1,)

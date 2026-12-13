@@ -42,6 +42,7 @@ class ChaserGhost(Ghost):
         return CHASER_SCATTER_TARGET
 
     @property
+    @override
     def elroy_suspended(self) -> bool:
         """Return whether Elroy is suspended after a life was lost."""
         return self.__elroy_suspended

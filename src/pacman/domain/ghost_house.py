@@ -8,6 +8,7 @@ global counter off at ``GLOBAL_COUNTER_OFF_AT``.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from pacman.domain.enums import GhostId
@@ -18,6 +19,27 @@ from pacman.domain.levels import (
     house_dot_limit,
     house_idle_limit_ticks,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class GhostHouseSnapshot:
+    """A copy of the ghost house's release state.
+
+    Attributes:
+        level: The level whose personal pellet limits apply.
+        idle_limit_ticks: Ticks without an eaten pellet that force a waiting ghost out.
+        waiting: The ghosts still waiting, in release order.
+        personal_counters: Each ghost's personal pellet counter, in release order.
+        global_counter: The global pellet counter, or ``None`` while it is off.
+        idle_ticks: The ticks counted since the last pellet was eaten.
+    """
+
+    level: int
+    idle_limit_ticks: int
+    waiting: tuple[GhostId, ...]
+    personal_counters: tuple[tuple[GhostId, int], ...]
+    global_counter: int | None
+    idle_ticks: int
 
 
 class GhostHouse:
@@ -72,6 +94,17 @@ class GhostHouse:
     def idle_ticks(self) -> int:
         """Return the ticks counted since the last pellet was eaten."""
         return self.__idle_ticks
+
+    def snapshot(self) -> GhostHouseSnapshot:
+        """Return a copy of the limits, the waiting ghosts, the counters and the idle timer."""
+        return GhostHouseSnapshot(
+            level=self.__level,
+            idle_limit_ticks=self.__idle_limit,
+            waiting=tuple(self.__waiting),
+            personal_counters=tuple((ghost, self.__personal[ghost]) for ghost in RELEASE_ORDER),
+            global_counter=self.__global,
+            idle_ticks=self.__idle_ticks,
+        )
 
     def on_pellet_eaten(self) -> tuple[GhostId, ...]:
         """Count one eaten pellet and reset the idle timer.

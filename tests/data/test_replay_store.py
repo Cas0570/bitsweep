@@ -2,25 +2,35 @@
 
 import json
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from pacman.config import settings
-from pacman.config.constants import RNG_SEED
+from pacman.config.constants import (
+    REPLAY_FORMAT_VERSION,
+    REPLAY_UNVERIFIABLE_VERSIONS,
+    REPLAY_VERIFIABLE_VERSIONS,
+    RNG_SEED,
+)
 from pacman.core.direction import Direction
 from pacman.core.intent import Intent
 from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.maze import Maze
 from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
-from tests.domain.test_replay import scripted_intents
+from tests.domain.test_replay import GOLDEN_TICKS, scripted_intents
 from tests.support.files import fail_writes_halfway
 from tests.support.intents import NO_INTENT
 from tests.support.replay import replay_recording
 
 _START = datetime(2026, 12, 8, 14, 3, 0, tzinfo=UTC)
+# What the previous format stored for the golden script: the state hash of the time, which
+# left out hidden state, and the final score and level.
+_VERSION_1_GOLDEN_HASH = "fefe8ea37cf1920179a01737301b14c00b9dceb3724a0345fa685977388b9490"
+_GOLDEN_SCORE = 910
 
 
 def _replay(minutes: int = 0, score: int = 100) -> SavedReplay:
@@ -219,8 +229,12 @@ def test_a_naive_created_time_is_saved_with_the_local_offset(tmp_path: Path) -> 
         {"start_high_score": -1},
         {"level": 0},
         {"level": -3},
-        {"version": 2},
+        {"version": 0},
+        {"version": REPLAY_FORMAT_VERSION + 1},
         {"version": None},
+        {"version": str(REPLAY_FORMAT_VERSION)},
+        {"version": float(REPLAY_FORMAT_VERSION)},
+        {"version": True},
         {"starting_lives": 0},
         {"starting_lives": 10**6},
         {"intents": [["L", 10**12]]},
@@ -254,3 +268,80 @@ def test_a_valid_replay_file_still_loads(tmp_path: Path) -> None:
     (loaded,) = ReplayStore(tmp_path).list_all()
     assert loaded.recording == _replay().recording
     assert (loaded.score, loaded.level, loaded.start_high_score) == (100, 1, 0)
+
+
+# --- format versions ------------------------------------------------------------------------
+
+
+def test_new_replays_are_saved_in_the_current_format_which_verifies() -> None:
+    assert REPLAY_FORMAT_VERSION in REPLAY_VERIFIABLE_VERSIONS
+    assert not set(REPLAY_VERIFIABLE_VERSIONS) & set(REPLAY_UNVERIFIABLE_VERSIONS)
+    replay = _replay()
+    assert (replay.format_version, replay.verifiable) == (REPLAY_FORMAT_VERSION, True)
+    assert replay.to_json()["version"] == REPLAY_FORMAT_VERSION
+
+
+def test_a_saved_game_round_trips_and_verifies(tmp_path: Path) -> None:
+    """A game saved now loads in the current format and replays to its stored hash."""
+    recording = Recording(RNG_SEED, scripted_intents(900), 2)
+    played = replay_recording(recording, Maze.classic())
+    store = ReplayStore(tmp_path)
+    saved = SavedReplay(recording, _START, played.world.scores.score, 1, world_state_hash(played))
+    path = store.save(saved)
+    assert path is not None
+    assert json.loads(path.read_text(encoding="utf-8"))["version"] == REPLAY_FORMAT_VERSION
+    loaded = store.load(path)
+    assert loaded is not None
+    assert loaded == replace(saved, path=path)
+    assert loaded.verifiable
+    assert world_state_hash(replay_recording(loaded.recording, Maze.classic())) == loaded.state_hash
+
+
+def _version_1_golden_file() -> dict[str, object]:
+    """Return the golden game as the previous format saved it."""
+    recording = Recording(RNG_SEED, scripted_intents(GOLDEN_TICKS))
+    return {
+        "version": 1,
+        "created": "2026-12-01T20:15:00+01:00",
+        "score": _GOLDEN_SCORE,
+        "level": 1,
+        "state_hash": _VERSION_1_GOLDEN_HASH,
+        "start_high_score": 0,
+        **recording.to_json(),
+    }
+
+
+def test_a_version_1_file_loads_unverifiable_and_still_plays_back(tmp_path: Path) -> None:
+    """Old files still play the same game, but their hash cannot verify it."""
+    assert 1 in REPLAY_UNVERIFIABLE_VERSIONS
+    (tmp_path / "old.json").write_text(json.dumps(_version_1_golden_file()), encoding="utf-8")
+    (loaded,) = ReplayStore(tmp_path).list_all()
+    assert (loaded.format_version, loaded.verifiable) == (1, False)
+    replayed = replay_recording(loaded.recording, Maze.classic())
+    assert (replayed.world.scores.score, replayed.world.level_number) == (_GOLDEN_SCORE, 1)
+    # The old hash left out hidden state, so it cannot match the hash the game computes now.
+    assert world_state_hash(replayed) != loaded.state_hash
+
+
+def test_an_old_replay_saved_again_keeps_its_own_version(tmp_path: Path) -> None:
+    """Saving never passes an old hash off as one of the current format."""
+    old = SavedReplay.from_json(_version_1_golden_file())
+    path = ReplayStore(tmp_path).save(old)
+    assert path is not None
+    assert json.loads(path.read_text(encoding="utf-8"))["version"] == 1
+    loaded = ReplayStore(tmp_path).load(path)
+    assert loaded is not None
+    assert not loaded.verifiable
+
+
+@pytest.mark.parametrize("version", [0, -1, REPLAY_FORMAT_VERSION + 1, 99, True])
+def test_a_replay_of_an_unknown_version_cannot_be_built(version: int) -> None:
+    with pytest.raises(ValueError, match="unsupported replay format version"):
+        replace(_replay(), format_version=version)
+
+
+@pytest.mark.parametrize("version", [0, REPLAY_FORMAT_VERSION + 1, 99, "1", 1.0, False, None])
+def test_files_of_unknown_versions_are_rejected(version: object) -> None:
+    data = {**_version_1_golden_file(), "version": version}
+    with pytest.raises(ValueError, match="unsupported replay format version"):
+        SavedReplay.from_json(data)

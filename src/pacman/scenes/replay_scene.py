@@ -27,6 +27,8 @@ _LOG: Final = logging.getLogger(__name__)
 
 _REPLAY_FINISHED_TEXT: Final = "REPLAY FINISHED"
 _REPLAY_MISMATCH_TEXT: Final = "REPLAY DIFFERS"  # the final state hash does not match the saved one
+# Shown after a replay in an older format, whose saved hash cannot verify the game.
+REPLAY_UNVERIFIABLE_TEXT: Final = "CANNOT BE VERIFIED"
 _BACK_KEYS: Final = (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
@@ -36,7 +38,8 @@ class ReplayScene(Scene):
     The game uses the recorded seed and starting lives and its own score keeper, so the
     session high score is never touched; the theme and volume are only presentation.
     Escape stops the playback; at the end the scene checks the state hash and shows
-    ``REPLAY FINISHED`` (or ``REPLAY DIFFERS``) until Escape or Enter.
+    ``REPLAY FINISHED`` (or ``REPLAY DIFFERS``) until Escape or Enter. A replay in an older
+    format plays back the same way but is not checked: it ends with ``CANNOT BE VERIFIED``.
     """
 
     def __init__(
@@ -65,6 +68,7 @@ class ReplayScene(Scene):
         scores = ScoreKeeper(high_score=replay.start_high_score)
         self._flow = self._replayer.new_game(Maze.classic(), scores)
         self._index = 0
+        self._finished = False
         self._matches: bool | None = None
         self._bus = bus if bus is not None else EventBus()
         sound_player = player if player is not None else PygameSoundPlayer(theme.sounds)
@@ -81,11 +85,14 @@ class ReplayScene(Scene):
     @property
     def is_finished(self) -> bool:
         """Return whether every recorded tick has been played."""
-        return self._matches is not None
+        return self._finished
 
     @property
     def hash_matches(self) -> bool | None:
-        """Return whether the final state hash equals the saved one; ``None`` until finished."""
+        """Return whether the final state hash equals the saved one.
+
+        ``None`` until the playback has finished, and for a replay that cannot be verified.
+        """
         return self._matches
 
     def close(self) -> None:
@@ -115,16 +122,25 @@ class ReplayScene(Scene):
             self._finish()
 
     def _finish(self) -> None:
-        self._matches = world_state_hash(self._flow) == self._replay.state_hash
+        self._finished = True
         self._sounds.silence_loop()
+        if not self._replay.verifiable:
+            _LOG.info("Replay %s is in an older format and cannot be verified", self._replay.path)
+            return
+        self._matches = world_state_hash(self._flow) == self._replay.state_hash
         if not self._matches:
             _LOG.warning("Replay %s ended in a different state than recorded", self._replay.path)
 
     def draw(self, surface: pygame.Surface) -> None:
         """Draw the game, and the end message once the replay has finished."""
         self._views.draw(surface)
-        if self._matches is None:
+        if not self._finished:
             return
-        text = _REPLAY_FINISHED_TEXT if self._matches else _REPLAY_MISMATCH_TEXT
+        text = self._end_text()
         col = (SCREEN_COLS - len(text)) // 2
         self._font.draw(surface, text, col, MESSAGE_ROW, self._accent_color)
+
+    def _end_text(self) -> str:
+        if not self._replay.verifiable:
+            return REPLAY_UNVERIFIABLE_TEXT
+        return _REPLAY_FINISHED_TEXT if self._matches else _REPLAY_MISMATCH_TEXT
