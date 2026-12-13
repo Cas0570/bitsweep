@@ -1,4 +1,4 @@
-"""The persistent, hand-edit-proof high score file (T717, D-065)."""
+"""The persistent, hand-edit-proof high score file."""
 
 import logging
 from pathlib import Path
@@ -101,9 +101,9 @@ def test_plain_number_written_by_hand_is_rejected(tmp_path: Path) -> None:
 def test_wrong_version_is_rejected_even_with_a_valid_mac(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import pacman.data.high_score_store as module  # noqa: PLC0415
-
-    monkeypatch.setattr(module, "HIGH_SCORE_FORMAT_VERSION", HIGH_SCORE_FORMAT_VERSION + 1)
+    monkeypatch.setattr(
+        "pacman.data.high_score_store.HIGH_SCORE_FORMAT_VERSION", HIGH_SCORE_FORMAT_VERSION + 1
+    )
     text = encode_high_score(1230, bytes(SALT_BYTES))
     monkeypatch.undo()
     with pytest.raises(ValueError, match="version"):
@@ -129,6 +129,57 @@ def test_bad_file_is_logged_once_moved_aside_and_only_the_latest_kept(
     assert store.bad_path.read_text(encoding="ascii") == "second edit"
     assert store.save(500)
     assert store.load() == 500
+
+
+def test_bad_file_that_cannot_be_moved_aside_still_reads_as_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _store(tmp_path)
+    store.path.write_text("edited", encoding="ascii")
+
+    def refuse(self: Path, target: Path) -> Path:
+        raise OSError("read-only folder")
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    with caplog.at_level(logging.WARNING):
+        assert store.load() == 0
+    assert "Cannot move" in caplog.text
+    assert store.path.read_text(encoding="ascii") == "edited"
+
+
+def test_read_error_is_logged_once_and_keeps_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _store(tmp_path)
+    store.save(1230)
+    before = store.path.read_bytes()
+    real_read_text = Path.read_text
+
+    def locked(self: Path, encoding: str | None = None, errors: str | None = None) -> str:
+        if self == store.path:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_read_text(self, encoding, errors)
+
+    monkeypatch.setattr(Path, "read_text", locked)
+    with caplog.at_level(logging.WARNING):
+        assert store.load() == 0
+    monkeypatch.undo()
+    assert len(caplog.records) == 1
+    assert store.path.read_bytes() == before
+    assert not store.bad_path.exists()
+    assert store.load() == 1230  # the score is back once the file can be read
+
+
+def test_directory_at_the_path_is_logged_and_left_alone(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _store(tmp_path)
+    store.path.mkdir()
+    with caplog.at_level(logging.WARNING):
+        assert store.load() == 0
+    assert len(caplog.records) == 1
+    assert store.path.is_dir()
+    assert not store.bad_path.exists()
 
 
 def test_atomic_write_leaves_no_temp_file(tmp_path: Path) -> None:

@@ -1,8 +1,6 @@
 import json
 import shutil
 import wave
-from collections.abc import Callable
-from importlib.resources.abc import Traversable
 from pathlib import Path
 from zipfile import Path as ZipPath
 from zipfile import ZipFile
@@ -11,6 +9,7 @@ import pygame
 import pytest
 
 from pacman.app import App, main
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
 from pacman.domain.enums import BonusKind, GhostId
 from pacman.domain.maze import Maze
@@ -22,10 +21,11 @@ from pacman.resources.manifest import (
     ThemeError,
     ThemeManifest,
 )
-from pacman.resources.theme import DEFAULT_THEME, NO_THEME_MESSAGE, ThemeLoader
+from pacman.resources.theme import NO_THEME_MESSAGE, ThemeLoader, ThemeNotFoundError
 from tests.conftest import SYNTHETIC_ROOT
+from tests.support.local_themes import UseRoot
 
-# ASSETS 3.1
+# Animation keys every theme manifest must provide.
 _DIRECTIONS = tuple(direction.name.lower() for direction in Direction)
 _ANIMATIONS = (
     "player.death",
@@ -119,7 +119,7 @@ def test_manifest_door_offset_is_optional_and_validated(theme_folder: Path) -> N
 
 
 def test_manifest_pellets_are_optional_and_validated(theme_folder: Path) -> None:
-    # D-054
+    # The manifest's `pellets` section is optional.
     data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
     assert ThemeManifest.from_dict(data, theme_folder).pellets == PelletStyle()
     data["pellets"] = {
@@ -150,11 +150,8 @@ def test_manifest_rejects_a_font_without_room_for_its_charset(theme_folder: Path
         ThemeManifest.from_dict(data, theme_folder)
 
 
-type _UseRoot = Callable[[Traversable | None], None]
-
-
 def test_loader_reads_theme_with_and_without_mixer(
-    theme_folder: Path, themes_root: _UseRoot
+    theme_folder: Path, themes_root: UseRoot
 ) -> None:
     themes_root(theme_folder.parent)
     pygame.mixer.quit()
@@ -175,7 +172,17 @@ def test_loader_reads_theme_with_and_without_mixer(
         pygame.mixer.quit()
 
 
-def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: _UseRoot) -> None:
+def test_a_too_deeply_nested_manifest_is_a_theme_error(
+    theme_folder: Path, themes_root: UseRoot
+) -> None:
+    # The JSON parser gives up on very deep nesting; that is a broken theme, not a crash.
+    (theme_folder / "manifest.json").write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    themes_root(theme_folder.parent)
+    with pytest.raises(ThemeError, match=r"manifest\.json"):
+        ThemeLoader.load("sample")
+
+
+def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: UseRoot) -> None:
     archive_path = theme_folder.parent / "themes.zip"
     with ZipFile(archive_path, "w") as archive:
         for asset in theme_folder.iterdir():
@@ -188,21 +195,19 @@ def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: _UseRo
         assert theme.sound_paths["death"].read_bytes().startswith(b"RIFF")
 
 
-def test_loads_every_local_theme(themes_root: _UseRoot) -> None:
-    # ASSETS 5: every theme folder present in the package loads (none in a fresh clone).
+def test_loads_every_local_theme(themes_root: UseRoot) -> None:
+    # Every theme folder present in the package loads (none in a fresh clone).
     themes_root(None)
     for name in ThemeLoader.available():
         assert ThemeLoader.load(name).manifest.name
 
 
 def test_loads_the_synthetic_test_theme_as_the_default() -> None:
-    assert ThemeLoader.available() == (DEFAULT_THEME,)
-    assert ThemeLoader.load(DEFAULT_THEME).manifest.name == "Synthetic"
+    assert ThemeLoader.available() == (DEFAULT_THEME_NAME,)
+    assert ThemeLoader.load(DEFAULT_THEME_NAME).manifest.name == "Synthetic"
 
 
-def test_cli_loads_selected_theme(
-    theme_folder: Path, tmp_path: Path, themes_root: _UseRoot
-) -> None:
+def test_cli_loads_selected_theme(theme_folder: Path, tmp_path: Path, themes_root: UseRoot) -> None:
     themes_root(theme_folder.parent)
     screenshot = tmp_path / "capture.png"
     args = ["--theme", "sample", "--screenshot", str(screenshot), "--ticks", "0"]
@@ -216,9 +221,9 @@ def test_cli_loads_selected_theme(
 
 
 def test_cli_explains_how_to_create_a_theme_when_there_is_none(
-    tmp_path: Path, themes_root: _UseRoot, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, themes_root: UseRoot, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # T716: a fresh clone ships no theme.
+    # A fresh clone ships no theme.
     themes_root(tmp_path)
     shot = ["--screenshot", str(tmp_path / "x.png"), "--ticks", "0"]  # never opens a window
     for args in (["--theme", "missing", *shot], shot):
@@ -229,7 +234,7 @@ def test_cli_explains_how_to_create_a_theme_when_there_is_none(
     assert "tools.make_theme" in NO_THEME_MESSAGE
 
 
-def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: _UseRoot) -> None:
+def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: UseRoot) -> None:
     themes_root(tmp_path)
     shot = tmp_path / "pattern.png"
     assert main(["--test-pattern", "--screenshot", str(shot), "--ticks", "0"]) == 0
@@ -237,18 +242,18 @@ def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: _UseRo
 
 
 def test_a_missing_default_falls_back_to_another_local_theme(
-    tmp_path: Path, themes_root: _UseRoot, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, themes_root: UseRoot, caplog: pytest.LogCaptureFixture
 ) -> None:
-    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME, tmp_path / "mine")
+    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, tmp_path / "mine")
     themes_root(tmp_path)
     app = App()
     assert app.theme is not None
     assert "'mine'" in caplog.text
 
 
-def test_theme_maze_image_is_optional(themes_root: _UseRoot, tmp_path: Path) -> None:
-    # T707 / D-050: maze.png in a theme folder is optional.
-    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME, tmp_path / "mine")
+def test_theme_maze_image_is_optional(themes_root: UseRoot, tmp_path: Path) -> None:
+    # maze.png in a theme folder is optional.
+    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, tmp_path / "mine")
     (tmp_path / "mine" / "maze.png").unlink()
     themes_root(tmp_path)
     assert ThemeLoader.load("mine").maze_image is None
@@ -258,8 +263,8 @@ def test_theme_maze_image_is_optional(themes_root: _UseRoot, tmp_path: Path) -> 
 
 
 def test_synthetic_maze_png_is_the_generated_wall_art() -> None:
-    # D-051: the test theme's maze.png is the generated wall style, byte for pixel.
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    # The test theme's maze.png is the generated wall art, pixel for pixel.
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     assert theme.maze_image is not None
     expected = render_wall_art(Maze.classic(), theme.colors["wall"])
     assert pygame.image.tobytes(theme.maze_image, "RGBA") == pygame.image.tobytes(expected, "RGBA")
@@ -277,8 +282,8 @@ def test_manifest_points_are_optional_and_validated(theme_folder: Path) -> None:
 
 
 def test_synthetic_sheet_holds_popups_round_frame_and_pellet_cells() -> None:
-    # D-053 / D-054: score popups, the round frame and pellet pictures are on the sheet.
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    # Score popups, the round frame and pellet pictures are on the sheet.
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     sprites = theme.manifest.pellet_sprites
     assert sprites.dot is not None and sprites.energizer is not None
     # Both pellets are whole 8 x 8 tile cells drawn at the tile's origin; the dot is
@@ -303,7 +308,7 @@ def test_synthetic_sheet_holds_popups_round_frame_and_pellet_cells() -> None:
 
 
 def test_manifest_pellet_sprites_are_optional_and_validated(theme_folder: Path) -> None:
-    # D-054
+    # The manifest's `pellet_sprites` section is optional.
     data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
     assert ThemeManifest.from_dict(data, theme_folder).pellet_sprites == PelletSprites()
     data["pellet_sprites"] = {
@@ -331,7 +336,7 @@ def test_missing_theme_falls_back_to_default_with_warning(
 ) -> None:
     app = App(theme="no_such_local_theme")
     assert app.theme is not None
-    assert app.theme.manifest.name == ThemeLoader.load(DEFAULT_THEME).manifest.name
+    assert app.theme.manifest.name == ThemeLoader.load(DEFAULT_THEME_NAME).manifest.name
     assert "no_such_local_theme" in caplog.text
 
 
@@ -343,3 +348,204 @@ def test_manifest_accepts_font_blocks_and_rejects_bad_ones(theme_folder: Path) -
     data["font"]["blocks"] = {"white": 0, "#000000": 5}
     with pytest.raises(ThemeError, match=r"(?s)font\.blocks\.white.*font\.blocks\.#000000"):
         ThemeManifest.from_dict(data, theme_folder)
+
+
+@pytest.mark.parametrize("name", ["", ".", "..", "../x", "a/b", "a\\b", "C:x", "bad\0name"])
+def test_loader_rejects_a_theme_name_that_is_not_a_single_folder(
+    name: str, theme_folder: Path, themes_root: UseRoot
+) -> None:
+    themes_root(theme_folder.parent)
+    with pytest.raises(ThemeError, match="single folder name") as error:
+        ThemeLoader.load(name)
+    assert not isinstance(error.value, ThemeNotFoundError)
+
+
+def test_loader_reports_a_corrupt_manifest(theme_folder: Path, themes_root: UseRoot) -> None:
+    themes_root(theme_folder.parent)
+    (theme_folder / "manifest.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(ThemeError, match=r"sample/manifest\.json"):
+        ThemeLoader.load("sample")
+
+
+def test_loader_reports_an_image_that_fails_to_load(
+    theme_folder: Path, themes_root: UseRoot
+) -> None:
+    themes_root(theme_folder.parent)
+    # Keep the PNG signature and size header the manifest checks; drop the pixel data.
+    font = theme_folder / "font.png"
+    font.write_bytes(font.read_bytes()[:33])
+    (theme_folder / "maze.png").write_bytes(b"not a png either")
+    with pytest.raises(ThemeError) as error:
+        ThemeLoader.load("sample")
+    assert "font.file (font.png)" in str(error.value)
+    assert "maze_image.file (maze.png)" in str(error.value)
+    assert "sprite_sheet" not in str(error.value)
+
+
+def test_loader_reports_a_missing_image(theme_folder: Path, themes_root: UseRoot) -> None:
+    themes_root(theme_folder.parent)
+    (theme_folder / "sprites.png").unlink()
+    with pytest.raises(ThemeError, match=r"sprite_sheet\.file.*sprites\.png"):
+        ThemeLoader.load("sample")
+
+
+def test_loader_reports_a_sound_that_fails_to_decode(
+    theme_folder: Path, themes_root: UseRoot
+) -> None:
+    themes_root(theme_folder.parent)
+    (theme_folder / "broken.wav").write_bytes(b"not a wav")
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    data["sounds"]["death"] = "broken.wav"
+    (theme_folder / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
+    pygame.mixer.init()
+    try:
+        with pytest.raises(ThemeError) as error:
+            ThemeLoader.load("sample")
+    finally:
+        pygame.mixer.quit()
+    assert "sounds.death (broken.wav)" in str(error.value)
+    assert "sounds.munch_a" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "problem"),
+    [
+        ("name", "  ", "name: expected a non-empty string"),
+        ("name", 3, "name: expected a non-empty string"),
+        ("version", 2, "version: expected schema version 1"),
+        ("version", True, "version: expected schema version 1"),
+    ],
+)
+def test_manifest_rejects_a_bad_name_or_version(
+    theme_folder: Path, key: str, value: object, problem: str
+) -> None:
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    data[key] = value
+    with pytest.raises(ThemeError, match=problem):
+        ThemeManifest.from_dict(data, theme_folder)
+
+
+def _attract_ghost(**changes: object) -> dict[str, object]:
+    ghost: dict[str, object] = {
+        "animation": "ghost.chaser.move.right",
+        "color": "#ff0000",
+        "lines": [["CHASER", "RED"]],
+    }
+    return {**ghost, **changes}
+
+
+def test_manifest_reads_a_valid_attract_section(theme_folder: Path) -> None:
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    assert ThemeManifest.from_dict(data, theme_folder).attract is None
+    data["attract"] = {"header": "CHARACTER / NICKNAME", "ghosts": [_attract_ghost()]}
+    attract = ThemeManifest.from_dict(data, theme_folder).attract
+    assert attract is not None
+    assert attract.header == "CHARACTER / NICKNAME"
+    assert attract.ghosts[0].color == "#FF0000"
+    assert attract.ghosts[0].animation == "ghost.chaser.move.right"
+    assert [(line.name, line.nickname) for line in attract.ghosts[0].lines] == [("CHASER", "RED")]
+
+
+@pytest.mark.parametrize(
+    ("attract", "problem"),
+    [
+        ("x", "attract: expected an object"),
+        ({"header": "HEADER", "ghosts": [_attract_ghost()]}, "attract.header: needs an M"),
+        ({"header": "lower M", "ghosts": [_attract_ghost()]}, "attract.header: expected a non"),
+        ({"header": "M", "ghosts": []}, "attract.ghosts: expected a non-empty list"),
+        ({"header": "M", "ghosts": [3]}, r"attract.ghosts\[0\]: expected an object"),
+        (
+            {"header": "M", "ghosts": [_attract_ghost(animation="ghost.nobody")]},
+            r"attract.ghosts\[0\].animation: expected a known animation key",
+        ),
+        (
+            {"header": "M", "ghosts": [_attract_ghost(color="red")]},
+            r"attract.ghosts\[0\].color: expected a #RRGGBB color",
+        ),
+        (
+            {"header": "M", "ghosts": [_attract_ghost(lines=[])]},
+            r"attract.ghosts\[0\].lines: expected a non-empty list",
+        ),
+        (
+            {"header": "M", "ghosts": [_attract_ghost(lines=[["ONLY"]])]},
+            r"attract.ghosts\[0\].lines\[0\]: expected \[name, nickname\]",
+        ),
+        (
+            {"header": "M", "ghosts": [_attract_ghost(lines=[["A", '"B"']])]},
+            r"attract.ghosts\[0\].lines\[0\]\[1\]: plain text only",
+        ),
+        (
+            {
+                "header": "M",
+                "ghosts": [_attract_ghost(), _attract_ghost(lines=[["A", "B"], ["C", "D"]])],
+            },
+            "attract.ghosts: every ghost needs the same number of lines",
+        ),
+    ],
+)
+def test_manifest_rejects_a_bad_attract_section(
+    theme_folder: Path, attract: object, problem: str
+) -> None:
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    data["attract"] = attract
+    with pytest.raises(ThemeError, match=problem):
+        ThemeManifest.from_dict(data, theme_folder)
+
+
+@pytest.mark.parametrize(
+    ("blocks", "problem"),
+    [
+        ([], "font.blocks: expected an object of #RRGGBB to glyph row"),
+        ({"#000000": -1}, "font.blocks.#000000: expected a glyph row of 0 or more"),
+        ({"#000000": True}, "font.blocks.#000000: expected a glyph row of 0 or more"),
+    ],
+)
+def test_manifest_rejects_bad_font_block_shapes(
+    theme_folder: Path, blocks: object, problem: str
+) -> None:
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    data["font"]["blocks"] = blocks
+    with pytest.raises(ThemeError, match=problem):
+        ThemeManifest.from_dict(data, theme_folder)
+
+
+@pytest.mark.parametrize(
+    "rect",
+    [[0, 0, 2], [0, 0, 2.0, 2], [0, 0, True, 2], [-1, 0, 2, 2], [0, 0, 0, 2], [15, 0, 2, 2]],
+)
+def test_manifest_rejects_a_pellet_rect_outside_the_sheet(
+    theme_folder: Path, rect: list[object]
+) -> None:
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    data["pellet_sprites"] = {"dot": {"rect": rect}}
+    with pytest.raises(ThemeError, match=r"pellet_sprites\.dot\.rect"):
+        ThemeManifest.from_dict(data, theme_folder)
+
+
+@pytest.mark.parametrize(
+    ("pellets", "problem"),
+    [
+        ({"dot_size": True}, "pellets.dot_size"),
+        ({"dot_size": 9}, "pellets.dot_size"),
+        ({"dot_offset": [-1, 0]}, "pellets.dot_offset"),
+        ({"energizer_rows": [1, 2, 3, 4, 5, 6, 7, 8, 8]}, "pellets.energizer_rows"),
+        ({"energizer_rows": "x"}, "pellets.energizer_rows"),
+        ([], "pellets: expected an object"),
+    ],
+)
+def test_manifest_rejects_more_bad_pellet_styles(
+    theme_folder: Path, pellets: object, problem: str
+) -> None:
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    data["pellets"] = pellets
+    with pytest.raises(ThemeError, match=problem):
+        ThemeManifest.from_dict(data, theme_folder)
+
+
+def test_manifest_keeps_a_valid_pellet_size_with_its_default_offset(theme_folder: Path) -> None:
+    data = json.loads((theme_folder / "manifest.json").read_text(encoding="utf-8"))
+    data["pellets"] = {"dot_size": 3}
+    pellets = ThemeManifest.from_dict(data, theme_folder).pellets
+    assert pellets.dot_size == 3
+    assert pellets.dot_offset == PelletStyle().dot_offset
+    assert pellets.energizer_rows is None

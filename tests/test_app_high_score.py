@@ -1,4 +1,4 @@
-"""App wiring of the persistent high score (T717, D-065)."""
+"""App wiring of the persistent high score."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App, MenuScreen
+from pacman.app import App
 from pacman.config.constants import READY_NEW_GAME_TICKS
 from pacman.data.high_score_store import HighScoreStore
 from pacman.data.replay_store import ReplayStore
@@ -15,8 +15,9 @@ from pacman.rendering.screen import VirtualScreen
 from pacman.resources.theme import Theme
 from pacman.scenes.play_scene import PlayScene
 from pacman.scenes.replay_scene import ReplayScene
-from pacman.scenes.scene import Scene
 from pacman.scenes.title_scene import TitleScene
+from tests.support.app_state import active_scene, app_theme
+from tests.support.pygame_events import key_down
 
 
 class SpyStore(HighScoreStore):
@@ -36,31 +37,17 @@ class SpyStore(HighScoreStore):
         return super().save(score)
 
 
-def _key(key: int) -> pygame.event.Event:
-    return pygame.event.Event(pygame.KEYDOWN, key=key)
-
-
-def _active(app: App) -> Scene:
-    return app._scenes.active_scene
-
-
-def _theme(app: App) -> Theme:
-    theme = app.theme
-    assert theme is not None
-    return theme
-
-
 def _play_and_escape(app: App) -> PlayScene:
-    app._start_game(_theme(app))
-    play = _active(app)
+    app._start_game(app_theme(app))
+    play = active_scene(app)
     assert isinstance(play, PlayScene)
-    app._scenes.handle_event(_key(pygame.K_a))
+    app._scenes.handle_event(key_down(pygame.K_a))
     for _ in range(READY_NEW_GAME_TICKS + 200):
         app._scenes.update()
     assert play.world.scores.score > 0
-    app._scenes.handle_event(_key(pygame.K_ESCAPE))
+    app._scenes.handle_event(key_down(pygame.K_ESCAPE))
     app._scenes.update()
-    assert isinstance(_active(app), TitleScene)
+    assert isinstance(active_scene(app), TitleScene)
     return play
 
 
@@ -76,7 +63,7 @@ def test_stored_high_score_seeds_the_keeper_and_shows_on_the_title(tmp_path: Pat
     app = App(high_score_store=store, replay_store=ReplayStore(tmp_path / "replays"))
     assert store.loads == 1
     assert app._scores.high_score == 1230
-    theme = _theme(app)
+    theme = app_theme(app)
     shown = _title_pixels(theme, app._scores)
     assert shown == _title_pixels(theme, ScoreKeeper(high_score=1230))
     assert shown != _title_pixels(theme, ScoreKeeper())
@@ -108,15 +95,15 @@ def test_game_over_saves_a_beaten_high_score(tmp_path: Path) -> None:
     store = SpyStore(tmp_path / "high_score.dat")
     app = App(high_score_store=store, replay_store=ReplayStore(tmp_path / "replays"))
     app.apply_settings(replace(app.settings, starting_lives=1))
-    app._start_game(_theme(app))
-    play = _active(app)
+    app._start_game(app_theme(app))
+    play = active_scene(app)
     assert isinstance(play, PlayScene)
-    app._scenes.handle_event(_key(pygame.K_a))
+    app._scenes.handle_event(key_down(pygame.K_a))
     for _ in range(30000):  # the player runs left until it is caught
         app._scenes.update()
-        if isinstance(_active(app), TitleScene):
+        if isinstance(active_scene(app), TitleScene):
             break
-    assert isinstance(_active(app), TitleScene)
+    assert isinstance(active_scene(app), TitleScene)
     assert play.world.scores.score > 0
     assert store.saved == [play.world.scores.score]
     assert HighScoreStore(store.path).load() == app._scores.high_score
@@ -130,15 +117,15 @@ def test_replay_neither_reads_nor_writes_the_stored_high_score(tmp_path: Path) -
     after_game = store.path.read_bytes()
     assert (store.loads, len(store.saved)) == (1, 1)
 
-    theme = _theme(app)
-    app._open(MenuScreen.REPLAY, theme)
-    app._scenes.handle_event(_key(pygame.K_RETURN))
-    replay = _active(app)
+    theme = app_theme(app)
+    app._show_replay_list(theme)
+    app._scenes.handle_event(key_down(pygame.K_RETURN))
+    replay = active_scene(app)
     assert isinstance(replay, ReplayScene)
     while not replay.is_finished:
         app._scenes.update()
     assert replay.flow.world.scores.high_score == play.world.scores.score  # recorded start 0
-    app._scenes.handle_event(_key(pygame.K_ESCAPE))
+    app._scenes.handle_event(key_down(pygame.K_ESCAPE))
     assert (store.loads, len(store.saved)) == (1, 1)
     assert store.path.read_bytes() == after_game
 
@@ -174,10 +161,10 @@ def _quit() -> list[pygame.event.Event]:
 
 
 def _play_some(app: App) -> PlayScene:
-    app._start_game(_theme(app))
-    play = _active(app)
+    app._start_game(app_theme(app))
+    play = active_scene(app)
     assert isinstance(play, PlayScene)
-    app._scenes.handle_event(_key(pygame.K_a))
+    app._scenes.handle_event(key_down(pygame.K_a))
     for _ in range(READY_NEW_GAME_TICKS + 200):
         app._scenes.update()
     assert play.world.scores.score > 0
@@ -222,10 +209,10 @@ def test_leave_game_after_a_game_saves(tmp_path: Path, monkeypatch: pytest.Monke
     store.saved.clear()
     store.path.unlink()  # as if the earlier write had failed
     app._stored_high_score = 0
-    app.show_menu(_theme(app))
+    app.show_menu(app_theme(app))
     leave = [
-        [_key(pygame.K_UP)],
-        [_key(pygame.K_RETURN)],
+        [key_down(pygame.K_UP)],
+        [key_down(pygame.K_RETURN)],
     ]
     _run_with(monkeypatch, app, *leave)
     assert store.saved == [play.world.scores.score]
@@ -237,9 +224,9 @@ def test_window_close_during_a_replay_writes_nothing(
     store = SpyStore(tmp_path / "high_score.dat")
     app = App(high_score_store=store, replay_store=ReplayStore(tmp_path / "replays"))
     _play_and_escape(app)
-    app._open(MenuScreen.REPLAY, _theme(app))
-    app._scenes.handle_event(_key(pygame.K_RETURN))
-    assert isinstance(_active(app), ReplayScene)
+    app._show_replay_list(app_theme(app))
+    app._scenes.handle_event(key_down(pygame.K_RETURN))
+    assert isinstance(active_scene(app), ReplayScene)
     for _ in range(300):
         app._scenes.update()
     saves = list(store.saved)

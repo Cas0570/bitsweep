@@ -1,12 +1,15 @@
-"""Draw the HUD and on-screen text (MECHANICS 2.2, 11.2, 11.3, ASSETS 3.2)."""
+"""Draw the HUD: scores, reserve lives, level items, READY!/GAME OVER and ghost points."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
 from pacman.config.constants import (
+    HUD_BONUS_HISTORY,
+    MESSAGE_ROW,
     ONE_UP_BLINK_TICKS,
     SCREEN_ROWS,
+    SCREEN_WIDTH,
     SPRITE_SIZE,
     TILE_SIZE,
 )
@@ -29,12 +32,9 @@ SCORE_LABEL_COL: Final = 3
 SCORE_RIGHT_COL: Final = 7  # one past the score's last digit
 HIGH_LABEL_COL: Final = 9
 HIGH_RIGHT_COL: Final = 17
-TWO_UP_COL: Final = 22  # the title screen draws a static 2UP here; the HUD never does (T710)
-_MESSAGE_ROW: Final = 20  # MECHANICS 1: the row of the bonus tile, READY! and GAME OVER
-_MESSAGE_CENTER_X: Final = 14 * TILE_SIZE  # the 28 columns centre on x = 112
+TWO_UP_COL: Final = 22  # the title screen draws a static 2UP here; the HUD never does
+_MESSAGE_CENTER_X: Final = SCREEN_WIDTH // 2  # x = 112 px
 _BOTTOM_Y: Final = (SCREEN_ROWS - 2) * TILE_SIZE  # rows 34-35 are the bottom HUD strip
-_SCREEN_RIGHT: Final = 28 * TILE_SIZE
-_ICON_COUNT: Final = 7  # MECHANICS 11.3
 _ZERO_SCORE: Final = "00"
 _MESSAGES: Final = {GamePhaseKind.READY: "READY!", GamePhaseKind.GAME_OVER: "GAME  OVER"}
 
@@ -58,7 +58,8 @@ class HudView:
         self._font = font
         self._text_color = theme.colors["text"]
         self._accent_color = theme.colors["text_accent"]
-        self._red_color = theme.colors.get("text_red", self._accent_color)  # GAME OVER (T505)
+        # GAME OVER colour; optional in a theme, falls back to the accent colour.
+        self._red_color = theme.colors.get("text_red", self._accent_color)
         sheet = SpriteSheet(theme.sprite_sheet, theme.manifest.sprite_sheet.frame_size)
         animations = theme.manifest.animations
         self._popup = PointsPopup(theme, font)
@@ -68,7 +69,7 @@ class HudView:
             for kind in BonusKind
         }
 
-    def draw(self, surface: pygame.Surface, tick: int = 0) -> None:
+    def draw(self, surface: pygame.Surface, tick: int) -> None:
         """Draw every HUD element for the flow's current state.
 
         Args:
@@ -87,7 +88,7 @@ class HudView:
                 else self._accent_color
             )
             x = _MESSAGE_CENTER_X - BitmapFont.width(message) // 2
-            self._font.draw_at(surface, message, x, _MESSAGE_ROW * TILE_SIZE, color)
+            self._font.draw_at(surface, message, x, MESSAGE_ROW * TILE_SIZE, color)
 
     def _draw_scores(self, surface: pygame.Surface, tick: int) -> None:
         scores = self._flow.world.scores
@@ -101,16 +102,18 @@ class HudView:
             self._font.draw(surface, text, HIGH_RIGHT_COL - len(text), VALUE_ROW, self._text_color)
 
     def _draw_lives(self, surface: pygame.Surface) -> None:
+        # The life being played is not shown; only spare lives get an icon.
         reserve = max(self._flow.world.scores.lives - 1, 0)
         for index in range(reserve):
             surface.blit(self._life_icon, (index * SPRITE_SIZE, _BOTTOM_Y))
 
     def _draw_level_icons(self, surface: pygame.Surface) -> None:
         level = self._flow.world.level_number
-        first = max(1, level - _ICON_COUNT + 1)
+        # Newest level item at the right edge, older ones to its left; HUD_BONUS_HISTORY at most.
+        first = max(1, level - HUD_BONUS_HISTORY + 1)
         for shown_level in range(first, level + 1):
             icon = self._level_icons[level_spec(shown_level).bonus_kind]
-            x = _SCREEN_RIGHT - (level - shown_level + 1) * SPRITE_SIZE
+            x = SCREEN_WIDTH - (level - shown_level + 1) * SPRITE_SIZE
             surface.blit(icon, (x, _BOTTOM_Y))
 
     def _draw_ghost_points(self, surface: pygame.Surface) -> None:

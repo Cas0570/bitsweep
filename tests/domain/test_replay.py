@@ -1,25 +1,30 @@
-"""Determinism and replay (ARCHITECTURE 7, MECHANICS 8.2).
+"""Determinism and replay: the same seed and per-tick inputs give the same game, including the
+frightened ghosts' random turns.
 
 Golden hash: ``GOLDEN_HASH`` is the state hash after ``scripted_intents()``
 (3000 ticks of level 1 on the classic maze, seed ``RNG_SEED``). It must only
 change when gameplay changes on purpose. To update it, run
 ``uv run python -m tests.domain.test_replay``, paste the printed hash into
-``GOLDEN_HASH`` and name the gameplay change in the task summary.
+``GOLDEN_HASH`` and explain the gameplay change in the commit message.
 """
 
 import json
+import tracemalloc
 from random import Random
 
 import pytest
 
 from pacman.config.constants import RNG_SEED, STARTING_LIVES
+from pacman.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
 from pacman.core.direction import Direction
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
-from pacman.domain.replay import InputRecorder, InputReplayer, Recording, world_state_hash
+from pacman.domain.replay import InputRecorder, Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
+from tests.support.intents import NO_INTENT
+from tests.support.replay import feed_intents, replay_recording
 
 GOLDEN_TICKS = 3000
 GOLDEN_HASH = "fefe8ea37cf1920179a01737301b14c00b9dceb3724a0345fa685977388b9490"
@@ -68,9 +73,9 @@ def test_recording_is_a_snapshot() -> None:
 
 
 def test_replay_gives_identical_state_hash() -> None:
-    """ARCHITECTURE 7: same seed + same per-tick inputs => same state."""
+    """Same seed + same per-tick inputs => same state."""
     flow, recording = _recorded_game(scripted_intents(1500))
-    replayed = InputReplayer(recording).replay(Maze.classic())
+    replayed = replay_recording(recording, Maze.classic())
     assert world_state_hash(replayed) == world_state_hash(flow)
 
 
@@ -91,22 +96,22 @@ def test_feed_continues_an_existing_game() -> None:
     intents = scripted_intents(800)
     whole, _ = _recorded_game(intents)
     split, _ = _recorded_game(intents[:300])
-    InputReplayer.feed(split, intents[300:])
+    feed_intents(split, intents[300:])
     assert world_state_hash(split) == world_state_hash(whole)
 
 
 def test_recording_carries_the_starting_lives() -> None:
-    """T714/T715: a recording replays with the lives its game started with."""
+    """A recording replays with the lives its game started with."""
     assert Recording(RNG_SEED, ()).starting_lives == STARTING_LIVES  # older recordings
     recorder = InputRecorder(RNG_SEED, starting_lives=5)
     recorder.record(NO_INTENT)
     recording = recorder.recording()
     assert recording == Recording(RNG_SEED, (NO_INTENT,), 5)
-    assert InputReplayer(recording).replay(Maze.classic()).world.scores.lives == 5
+    assert replay_recording(recording, Maze.classic()).world.scores.lives == 5
 
 
 def test_json_round_trip_keeps_gameplay_fields_and_run_length_codes() -> None:
-    """T715: the saved form survives JSON and replays to the same state."""
+    """The saved form survives JSON and replays to the same state."""
     intents = (
         NO_INTENT,
         NO_INTENT,
@@ -122,8 +127,8 @@ def test_json_round_trip_keeps_gameplay_fields_and_run_length_codes() -> None:
     assert loaded.seed == 42
     assert loaded.starting_lives == 2
     assert loaded.intents[2] == Intent(direction=Direction.LEFT)  # debug/mute dropped
-    first = InputReplayer(recording).replay(Maze.classic())
-    second = InputReplayer(loaded).replay(Maze.classic())
+    first = replay_recording(recording, Maze.classic())
+    second = replay_recording(loaded, Maze.classic())
     assert world_state_hash(second) == world_state_hash(first)
 
 
@@ -144,31 +149,78 @@ def test_from_json_rejects_malformed_data(data: dict[str, object]) -> None:
         Recording.from_json(data)
 
 
+@pytest.mark.parametrize(
+    "runs",
+    [
+        [["L", 10**12]],
+        [["L", 10**20]],
+        [["L", MAX_REPLAY_TICKS + 1]],
+        [["U", -1]],
+        [["U", 0]],
+        [["U", 1.5]],
+    ],
+)
+def test_run_counts_must_be_positive_and_within_the_replay_length_limit(
+    runs: list[list[object]],
+) -> None:
+    """A corrupt count is rejected before any intents are expanded into memory."""
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValueError, match="intent run"):
+            Recording.from_json({"seed": 1, "intents": runs})
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000
+
+
+def test_the_replay_length_limit_counts_all_runs() -> None:
+    with pytest.raises(ValueError, match="longer than"):
+        Recording.from_json({"seed": 1, "intents": [["L", MAX_REPLAY_TICKS], ["", 1]]})
+
+
+def test_a_recording_at_the_replay_length_limit_loads() -> None:
+    loaded = Recording.from_json({"seed": 1, "intents": [["L", MAX_REPLAY_TICKS - 1], ["", 1]]})
+    assert len(loaded.intents) == MAX_REPLAY_TICKS
+
+
+@pytest.mark.parametrize("lives", [MIN_STARTING_LIVES - 1, -5, MAX_STARTING_LIVES + 1, 10**6])
+def test_starting_lives_outside_the_setting_range_are_rejected(lives: int) -> None:
+    with pytest.raises(ValueError, match="starting_lives"):
+        Recording.from_json({"seed": 1, "starting_lives": lives, "intents": []})
+
+
+@pytest.mark.parametrize("lives", [MIN_STARTING_LIVES, MAX_STARTING_LIVES])
+def test_starting_lives_at_the_setting_bounds_load(lives: int) -> None:
+    loaded = Recording.from_json({"seed": 1, "starting_lives": lives, "intents": [["U", 2]]})
+    assert loaded == Recording(1, (Intent(direction=Direction.UP),) * 2, lives)
+
+
 def test_has_player_input_needs_a_direction() -> None:
     assert not Recording(1, (NO_INTENT, Intent(invincible_toggle=True))).has_player_input
     assert Recording(1, (NO_INTENT, Intent(direction=Direction.UP))).has_player_input
 
 
 def test_replayer_applies_the_invincibility_toggle_before_the_tick() -> None:
-    """T706/T715: F2 changes the game, so a replay repeats it like PlayScene does."""
+    """F2 (invincibility) changes the game, so a replay repeats it the way PlayScene does."""
     recording = Recording(RNG_SEED, (Intent(invincible_toggle=True), NO_INTENT))
-    assert InputReplayer(recording).replay(Maze.classic()).world.invincible
+    assert replay_recording(recording, Maze.classic()).world.invincible
 
 
 def test_replay_keeps_the_given_score_keepers_high_score() -> None:
     recording = Recording(RNG_SEED, scripted_intents(50), 4)
-    flow = InputReplayer(recording).replay(Maze.classic(), ScoreKeeper(high_score=9990))
+    flow = replay_recording(recording, Maze.classic(), ScoreKeeper(high_score=9990))
     assert flow.world.scores.high_score == 9990
     assert flow.world.scores.lives == 4
 
 
 def test_golden_scripted_run_matches_stored_hash() -> None:
     """A scripted 3000-tick level-1 run; see the module docstring to update the hash."""
-    flow = InputReplayer(Recording(RNG_SEED, scripted_intents())).replay(Maze.classic())
+    flow = replay_recording(Recording(RNG_SEED, scripted_intents()), Maze.classic())
     actual = world_state_hash(flow)
     assert actual == GOLDEN_HASH, f"golden hash changed: {actual} (see module docstring)"
 
 
 if __name__ == "__main__":
-    _flow = InputReplayer(Recording(RNG_SEED, scripted_intents())).replay(Maze.classic())
+    _flow = replay_recording(Recording(RNG_SEED, scripted_intents()), Maze.classic())
     print(world_state_hash(_flow))

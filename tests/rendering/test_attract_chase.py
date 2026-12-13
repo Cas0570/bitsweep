@@ -1,6 +1,9 @@
+from collections.abc import Callable
+
 import pygame
 
 from pacman.config.constants import GHOST_POINTS
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.rendering.attract_chase import (
     CHASE_END_PAUSE_TICKS,
     CHASE_ENERGIZER_COL,
@@ -9,17 +12,17 @@ from pacman.rendering.attract_chase import (
     AttractChase,
 )
 from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 
 
 def _chase() -> AttractChase:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     return AttractChase(theme, BitmapFont(theme.font, theme.manifest.font))
 
 
-def _until(chase: AttractChase, done: object, limit: int = 3000) -> int:
+def _until(chase: AttractChase, done: Callable[[], bool], limit: int = 3000) -> int:
     for tick in range(limit):
-        if done():  # type: ignore[operator]
+        if done():
             return tick
         chase.update()
     raise AssertionError("condition never reached")
@@ -35,7 +38,6 @@ def test_ghosts_follow_the_player_in_order() -> None:
     assert gaps == [CHASE_GHOST_SPACING * n for n in (1, 2, 3, 4)]
 
 
-# MECHANICS 8.4: the energizer is eaten when the player reaches it
 def test_energizer_is_eaten_when_the_player_reaches_it() -> None:
     chase = _chase()
     centre = CHASE_ENERGIZER_COL * 8 + 4
@@ -43,7 +45,7 @@ def test_energizer_is_eaten_when_the_player_reaches_it() -> None:
     assert chase.player_x == centre
 
 
-# MECHANICS 8.4: 200, 400, 800, 1600 in order, one ghost at a time
+# Ghost points: 200, 400, 800, 1600 in order, one ghost at a time
 def test_ghost_points_come_in_order_from_the_scoring_constants() -> None:
     chase = _chase()
     shown: list[int] = []

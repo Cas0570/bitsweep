@@ -3,7 +3,7 @@
 Forces SDL to use dummy video/audio drivers so tests that touch pygame run
 headless (CI, Claude Code sandbox) without opening a window or a sound device.
 
-The repository ships no theme (T716), so the session builds a synthetic one in
+The repository ships no theme, so the session builds a synthetic one in
 a temporary folder, under the default theme name, and points ``ThemeLoader`` at
 it. Tests never see the user's local themes unless they ask for them.
 """
@@ -29,10 +29,11 @@ SYNTHETIC_ROOT = Path(tempfile.mkdtemp(prefix="pacman-test-themes-"))
 def pytest_configure(config: pytest.Config) -> None:
     """Build the synthetic theme before collection (some modules load it at import)."""
     # Imported here so pygame loads after the SDL environment above is set.
-    from pacman.resources.theme import DEFAULT_THEME, ThemeLoader  # noqa: PLC0415
+    from pacman.config.settings import DEFAULT_THEME_NAME  # noqa: PLC0415
+    from pacman.resources.theme import ThemeLoader  # noqa: PLC0415
     from tests.support.synthetic_theme import build_synthetic_theme  # noqa: PLC0415
 
-    build_synthetic_theme(SYNTHETIC_ROOT / DEFAULT_THEME)
+    build_synthetic_theme(SYNTHETIC_ROOT / DEFAULT_THEME_NAME)
     ThemeLoader.use_root(SYNTHETIC_ROOT)
 
 
@@ -59,3 +60,17 @@ def _isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "SETTINGS_PATH", tmp_path / "default-settings.json")
     monkeypatch.setattr(settings, "REPLAY_DIR", tmp_path / "default-replays")
     monkeypatch.setattr(settings, "HIGH_SCORE_PATH", tmp_path / "default-high_score.dat")
+
+
+@pytest.fixture(autouse=True)
+def _pygame_video() -> None:
+    """Start pygame's video subsystem, as the running game always has it before input is read.
+
+    Key-name lookups (``pygame.key.key_code``) need it, and ``App.run`` shuts it down when a
+    test's app exits, so it is restarted per test when needed.
+    """
+    # Imported here, like the hooks above, so pygame loads after the SDL environment is set.
+    import pygame  # noqa: PLC0415
+
+    if not pygame.display.get_init():
+        pygame.display.init()

@@ -1,4 +1,4 @@
-"""The settings screen behind the menu's Settings button (T714)."""
+"""The settings screen behind the menu's Settings button."""
 
 from __future__ import annotations
 
@@ -10,47 +10,47 @@ from typing import Final, Protocol
 import pygame
 
 from pacman.audio.sound_player import SoundPlayer
-from pacman.config.constants import SCREEN_COLS, SCREEN_WIDTH, SPRITE_SIZE, TILE_SIZE
+from pacman.config.constants import SCREEN_WIDTH, SPRITE_SIZE, TILE_SIZE
 from pacman.config.settings import (
     DEFAULT_KEY_BINDINGS,
     MAX_SCALE,
     MAX_STARTING_LIVES,
+    MIN_SCALE,
     MIN_STARTING_LIVES,
     Settings,
 )
+from pacman.controls.keyboard import RESERVED_KEYS
 from pacman.rendering.animation import Animation
 from pacman.rendering.sprite_sheet import SpriteSheet
 from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
+from pacman.scenes.menu_scene import CONFIRM_KEYS
 from pacman.scenes.scene import Scene
 
-SETTINGS_TITLE: Final = "SETTINGS"
-SETTINGS_HINT: Final = "ENTER CHANGE  ESC BACK"
-PRESS_KEY_TEXT: Final = "PRESS A KEY"
+_SETTINGS_TITLE: Final = "SETTINGS"
+_SETTINGS_HINT: Final = "ENTER CHANGE  ESC BACK"
+_PRESS_KEY_TEXT: Final = "PRESS A KEY"
 KEY_RESERVED_TEXT: Final = "KEY RESERVED"
 KEY_IN_USE_TEXT: Final = "IN USE BY {action}"
-VOLUME_PREVIEW_SOUND: Final = "munch_a"
+_VOLUME_PREVIEW_SOUND: Final = "munch_a"
 # Layout in tiles of the 28 x 36 tile logical screen.
-TITLE_ROW: Final = 2
-FIRST_ENTRY_ROW: Final = 5
-ENTRY_ROW_STEP: Final = 2
-MESSAGE_ROW: Final = 31
-HINT_ROW: Final = 33
-CURSOR_COL: Final = 0
-LABEL_COL: Final = 2
-VALUE_COL: Final = 13
-VALUE_END_COL: Final = 27  # exclusive
+_TITLE_ROW: Final = 2
+_FIRST_ENTRY_ROW: Final = 5
+_ENTRY_ROW_STEP: Final = 2
+_STATUS_ROW: Final = 31  # status line (key capture prompts and errors)
+_HINT_ROW: Final = 33
+_CURSOR_COL: Final = 0
+_LABEL_COL: Final = 2
+_VALUE_COL: Final = 13
+_VALUE_END_COL: Final = 27  # exclusive
 # Volume slider: 11 pellet marks one tile apart for 0 to 100 percent.
 VOLUME_STEPS: Final = 10
-VOLUME_STEP: Final = 1 / VOLUME_STEPS
-SLIDER_FIRST_X: Final = VALUE_COL * TILE_SIZE + TILE_SIZE // 2  # centre of the 0 mark
+_VOLUME_STEP: Final = 1 / VOLUME_STEPS
+SLIDER_FIRST_X: Final = _VALUE_COL * TILE_SIZE + TILE_SIZE // 2  # centre of the 0 mark
 SLIDER_SPACING: Final = TILE_SIZE
-_DOT_SIZE = 2  # px, like a maze dot (ASSETS 3.2)
-_DISC_RADIUS = 4  # px, an 8 x 8 energizer-like disc (ASSETS 3.2)
-_PERCENT = 100
-# Keys the game itself uses (quit/cancel, debug overlay, invincibility, fullscreen).
-RESERVED_KEYS: Final = frozenset((pygame.K_ESCAPE, pygame.K_F1, pygame.K_F2, pygame.K_F11))
-CONFIRM_KEYS: Final = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
+_DOT_SIZE: Final = 2  # px, the size of a maze dot
+_DISC_RADIUS: Final = TILE_SIZE // 2  # px, an 8 x 8 disc like an energizer
+_PERCENT: Final = 100
 
 
 def slider_mark(volume: float) -> int:
@@ -60,7 +60,7 @@ def slider_mark(volume: float) -> int:
 
 def slider_volume(mark: int) -> float:
     """Return the volume of slider mark ``mark``, clamped to the slider."""
-    return round(max(0, min(VOLUME_STEPS, mark)) * VOLUME_STEP, 2)
+    return round(max(0, min(VOLUME_STEPS, mark)) * _VOLUME_STEP, 2)
 
 
 def slider_mark_x(mark: int) -> int:
@@ -73,15 +73,17 @@ def slider_volume_at(x: int) -> float:
     return slider_volume(round((x - SLIDER_FIRST_X) / SLIDER_SPACING))
 
 
-def entry_row(index: int) -> int:
+def _entry_row(index: int) -> int:
     """Return the text row of the entry at ``index``."""
-    return FIRST_ENTRY_ROW + index * ENTRY_ROW_STEP
+    return _FIRST_ENTRY_ROW + index * _ENTRY_ROW_STEP
 
 
 def entry_rect(index: int) -> pygame.Rect:
     """Return the full-width logical pixel band of the entry at ``index``."""
-    top = entry_row(index) * TILE_SIZE - (ENTRY_ROW_STEP * TILE_SIZE - TILE_SIZE) // 2
-    return pygame.Rect(0, top, SCREEN_WIDTH, ENTRY_ROW_STEP * TILE_SIZE)
+    # Each band is _ENTRY_ROW_STEP tiles tall and centred on the 8 px text row, so adjacent
+    # bands touch without gaps and hover hit-testing has no dead rows.
+    top = _entry_row(index) * TILE_SIZE - (_ENTRY_ROW_STEP * TILE_SIZE - TILE_SIZE) // 2
+    return pygame.Rect(0, top, SCREEN_WIDTH, _ENTRY_ROW_STEP * TILE_SIZE)
 
 
 class SettingsEditor(Protocol):
@@ -114,13 +116,38 @@ class Painter:
         """Take the font, colours and the life icon from ``theme``."""
         self._font = BitmapFont(theme.font, theme.manifest.font)
         self._charset = frozenset(theme.manifest.font.charset)
-        self.text_color = theme.colors["text"]
-        self.accent_color = theme.colors["text_accent"]
-        self.pellet_color = theme.colors["pellet"]
-        self.dim_color = theme.colors["wall"]
+        self._text_color = theme.colors["text"]
+        self._accent_color = theme.colors["text_accent"]
+        self._pellet_color = theme.colors["pellet"]
+        self._dim_color = theme.colors["wall"]
         sheet = SpriteSheet(theme.sprite_sheet, theme.manifest.sprite_sheet.frame_size)
         animation = theme.manifest.animations["player.move.left"]
-        self.life_icon = Animation(sheet, animation).current_frame  # as in the HUD
+        self._life_icon = Animation(sheet, animation).current_frame  # as in the HUD
+
+    @property
+    def text_color(self) -> tuple[int, int, int]:
+        """Return the colour of plain text."""
+        return self._text_color
+
+    @property
+    def accent_color(self) -> tuple[int, int, int]:
+        """Return the colour of highlighted text and the selected knob."""
+        return self._accent_color
+
+    @property
+    def pellet_color(self) -> tuple[int, int, int]:
+        """Return the colour of lit slider marks, the knob and the cursor."""
+        return self._pellet_color
+
+    @property
+    def dim_color(self) -> tuple[int, int, int]:
+        """Return the colour of unlit slider marks and free life slots."""
+        return self._dim_color
+
+    @property
+    def life_icon(self) -> pygame.Surface:
+        """Return the player frame drawn once per starting life."""
+        return self._life_icon
 
     def printable(self, text: str) -> str:
         """Return ``text`` in capitals with characters the font lacks shown as ``-``."""
@@ -136,14 +163,16 @@ class Painter:
         self, surface: pygame.Surface, text: str, row: int, color: tuple[int, int, int]
     ) -> None:
         """Draw ``text`` centred on the screen at tile ``row``."""
-        x = (SCREEN_COLS * TILE_SIZE - BitmapFont.width(text)) // 2
-        self._font.draw_at(surface, self.printable(text), x, row * TILE_SIZE, color)
+        shown = self.printable(text)  # measured as drawn: upper() can change the length
+        x = (SCREEN_WIDTH - BitmapFont.width(shown)) // 2
+        self._font.draw_at(surface, shown, x, row * TILE_SIZE, color)
 
     def right(
         self, surface: pygame.Surface, text: str, row: int, color: tuple[int, int, int]
     ) -> None:
-        """Draw ``text`` so that it ends at ``VALUE_END_COL``."""
-        self.text(surface, text, VALUE_END_COL - len(text), row, color)
+        """Draw ``text`` so that it ends at ``_VALUE_END_COL``."""
+        shown = self.printable(text)
+        self._font.draw(surface, shown, _VALUE_END_COL - len(shown), row, color)
 
     @staticmethod
     def dot(surface: pygame.Surface, center: tuple[int, int], color: tuple[int, int, int]) -> None:
@@ -169,9 +198,9 @@ class SettingsEntry(ABC):
         """Return the label drawn on the left."""
         return self._label
 
-    def adjust(self, editor: SettingsEditor, step: int) -> None:  # noqa: ARG002 - default ignores
+    def adjust(self, editor: SettingsEditor, step: int) -> None:  # noqa: ARG002 - default ignores  # ruff: ignore[no-self-use]
         """React to Left (``-1``) or Right (``+1``); nothing by default."""
-        return None
+        return None  # ruff: ignore[unnecessary-return-none]
 
     def press(self, editor: SettingsEditor) -> None:
         """React to Enter, Space or a click; a step forward by default."""
@@ -181,7 +210,7 @@ class SettingsEntry(ABC):
         """React to a left click at logical x pixel ``x``; like ``press`` by default."""
         self.press(editor)
 
-    def drag(self, editor: SettingsEditor, x: int) -> bool:  # noqa: ARG002 - only sliders drag
+    def drag(self, editor: SettingsEditor, x: int) -> bool:  # noqa: ARG002 - only sliders drag  # ruff: ignore[no-self-use]
         """Follow a mouse drag to ``x``; return whether this entry is draggable."""
         return False
 
@@ -225,7 +254,7 @@ class VolumeEntry(SettingsEntry):
         if volume != editor.settings.volume:
             editor.change(replace(editor.settings, volume=volume))
 
-    def draw_value(
+    def draw_value(  # ruff: ignore[no-self-use]
         self,
         surface: pygame.Surface,
         painter: Painter,
@@ -250,7 +279,7 @@ class VolumeEntry(SettingsEntry):
 class ChoiceEntry[T](SettingsEntry):
     """A value picked from a fixed list; Left/Right step, Enter cycles."""
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         label: str,
         options: Sequence[T],
@@ -308,7 +337,7 @@ class ChoiceEntry[T](SettingsEntry):
     ) -> None:
         """Draw the current option's text."""
         color = painter.accent_color if selected else painter.text_color
-        painter.text(surface, self._text(self._get(editor.settings)), VALUE_COL, row, color)
+        painter.text(surface, self._text(self._get(editor.settings)), _VALUE_COL, row, color)
 
 
 class LivesEntry(ChoiceEntry[int]):
@@ -327,13 +356,14 @@ class LivesEntry(ChoiceEntry[int]):
 
     def click(self, editor: SettingsEditor, x: int) -> None:
         """Pick the count of the icon slot under the click; elsewhere cycle."""
-        slot = (x - VALUE_COL * TILE_SIZE) // SPRITE_SIZE
-        if 0 <= slot < MAX_STARTING_LIVES and x >= VALUE_COL * TILE_SIZE:
+        # Slots are SPRITE_SIZE px wide from the value column; slot n means n + 1 lives.
+        slot = (x - _VALUE_COL * TILE_SIZE) // SPRITE_SIZE
+        if 0 <= slot < MAX_STARTING_LIVES and x >= _VALUE_COL * TILE_SIZE:
             self._choose(editor, slot + 1)
         else:
             self.press(editor)
 
-    def draw_value(
+    def draw_value(  # ruff: ignore[no-self-use]
         self,
         surface: pygame.Surface,
         painter: Painter,
@@ -345,7 +375,7 @@ class LivesEntry(ChoiceEntry[int]):
         lives = editor.settings.starting_lives
         top = row * TILE_SIZE + (TILE_SIZE - SPRITE_SIZE) // 2
         for slot in range(MAX_STARTING_LIVES):
-            x = VALUE_COL * TILE_SIZE + slot * SPRITE_SIZE
+            x = _VALUE_COL * TILE_SIZE + slot * SPRITE_SIZE
             if slot < lives:
                 surface.blit(painter.life_icon, (x, top))
             else:
@@ -382,12 +412,12 @@ class KeyEntry(SettingsEntry):
     ) -> None:
         """Draw the key names, or the prompt while waiting for a key."""
         if editor.rebinding == self._action:
-            painter.text(surface, PRESS_KEY_TEXT, VALUE_COL, row, painter.accent_color)
+            painter.text(surface, _PRESS_KEY_TEXT, _VALUE_COL, row, painter.accent_color)
             return
         names = " ".join(editor.settings.key_bindings.get(self._action, ()))
-        text = names[: VALUE_END_COL - VALUE_COL]
+        text = names[: _VALUE_END_COL - _VALUE_COL]
         color = painter.accent_color if selected else painter.text_color
-        painter.text(surface, text, VALUE_COL, row, color)
+        painter.text(surface, text, _VALUE_COL, row, color)
 
 
 class ActionEntry(SettingsEntry):
@@ -413,7 +443,7 @@ class ActionEntry(SettingsEntry):
         """Nothing to draw."""
 
 
-def default_entries(themes: Sequence[str]) -> tuple[SettingsEntry, ...]:
+def _default_entries(themes: Sequence[str]) -> tuple[SettingsEntry, ...]:
     """Return every settings line, top to bottom.
 
     Args:
@@ -424,7 +454,7 @@ def default_entries(themes: Sequence[str]) -> tuple[SettingsEntry, ...]:
         LivesEntry(),
         ChoiceEntry(
             "SCALE",
-            range(1, MAX_SCALE + 1),
+            range(MIN_SCALE, MAX_SCALE + 1),
             lambda settings: settings.scale,
             lambda settings, scale: replace(settings, scale=scale),
             lambda scale: f"{scale}X",
@@ -461,7 +491,7 @@ class SettingsScene(Scene):
     keys and keys of other actions are refused. Escape otherwise calls ``on_back``.
     """
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         theme: Theme,
         settings: Settings,
@@ -487,7 +517,7 @@ class SettingsScene(Scene):
         self._on_change = on_change
         self._on_back = on_back
         self._preview = preview
-        self._entries = default_entries(themes)
+        self._entries = _default_entries(themes)
         self._selected = max(0, min(len(self._entries) - 1, selected))
         self._painter = Painter(theme)
         self._rebinding: str | None = None
@@ -531,7 +561,7 @@ class SettingsScene(Scene):
         self._on_change(settings)
         if volume_changed and self._preview is not None:
             self._preview.set_volume(settings.volume)
-            self._preview.play(VOLUME_PREVIEW_SOUND)
+            self._preview.play(_VOLUME_PREVIEW_SOUND)
 
     def start_rebind(self, action: str) -> None:
         """Wait for the next key press to bind it to ``action``."""
@@ -558,22 +588,31 @@ class SettingsScene(Scene):
         if event.type == pygame.KEYDOWN:
             self._key_down(event.key)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            hit = self.entry_at(event.pos)
-            if hit is not None:
-                self._selected = hit
-                entry = self._entries[hit]
-                self._dragging = entry.drag(self, event.pos[0])
-                if not self._dragging:
-                    entry.click(self, event.pos[0])
+            self._mouse_down(event.pos)
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self._dragging = False
         elif event.type == pygame.MOUSEMOTION:
-            if self._dragging:
-                self._entries[self._selected].drag(self, event.pos[0])
-            else:
-                hovered = self.entry_at(event.pos)
-                if hovered is not None:
-                    self._selected = hovered
+            self._mouse_motion(event.pos)
+
+    def _mouse_down(self, pos: tuple[int, int]) -> None:
+        """Select the line under ``pos``; start a drag on the slider, otherwise click it."""
+        hit = self.entry_at(pos)
+        if hit is None:
+            return
+        self._selected = hit
+        entry = self._entries[hit]
+        self._dragging = entry.drag(self, pos[0])
+        if not self._dragging:
+            entry.click(self, pos[0])
+
+    def _mouse_motion(self, pos: tuple[int, int]) -> None:
+        """Follow a slider drag, or highlight the line under ``pos``."""
+        if self._dragging:
+            self._entries[self._selected].drag(self, pos[0])
+            return
+        hovered = self.entry_at(pos)
+        if hovered is not None:
+            self._selected = hovered
 
     def _key_down(self, key: int) -> None:
         entry = self._entries[self._selected]
@@ -625,19 +664,22 @@ class SettingsScene(Scene):
         """Draw the title, every line, the notice and the hint."""
         painter = self._painter
         surface.fill((0, 0, 0))
-        painter.centred(surface, SETTINGS_TITLE, TITLE_ROW, painter.accent_color)
+        painter.centred(surface, _SETTINGS_TITLE, _TITLE_ROW, painter.accent_color)
         for index, entry in enumerate(self._entries):
-            row = entry_row(index)
+            row = _entry_row(index)
             selected = index == self._selected
             if selected:
-                center = (CURSOR_COL * TILE_SIZE + TILE_SIZE // 2, row * TILE_SIZE + TILE_SIZE // 2)
+                center = (
+                    _CURSOR_COL * TILE_SIZE + TILE_SIZE // 2,
+                    row * TILE_SIZE + TILE_SIZE // 2,
+                )
                 painter.disc(surface, center, painter.pellet_color)
             color = painter.accent_color if selected else painter.text_color
-            painter.text(surface, entry.label, LABEL_COL, row, color)
+            painter.text(surface, entry.label, _LABEL_COL, row, color)
             entry.draw_value(surface, painter, row, self, selected)
         if self._message:
-            painter.centred(surface, self._message, MESSAGE_ROW, painter.accent_color)
-        painter.centred(surface, SETTINGS_HINT, HINT_ROW, painter.text_color)
+            painter.centred(surface, self._message, _STATUS_ROW, painter.accent_color)
+        painter.centred(surface, _SETTINGS_HINT, _HINT_ROW, painter.text_color)
 
 
 def _key_codes(names: Sequence[str]) -> tuple[int | None, ...]:

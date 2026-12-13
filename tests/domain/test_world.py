@@ -2,9 +2,7 @@ from collections.abc import Callable
 
 from pacman.config.constants import (
     CHASER_SCATTER_TARGET,
-    DOT_COUNT,
     DOT_POINTS,
-    ENERGIZER_COUNT,
     ENERGIZER_PAUSE_TICKS,
     ENERGIZER_POINTS,
     EXTRA_LIFE_SCORE,
@@ -17,14 +15,14 @@ from pacman.config.constants import (
     PLAYER_START,
     SCREEN_WIDTH,
     STARTING_LIVES,
-    TICK_RATE,
+    TICKS_PER_SECOND,
     TILE_SIZE,
     TUNNEL_HIDDEN_TILES,
     TUNNEL_ROW,
 )
 from pacman.core.direction import TIE_BREAK_ORDER, Direction
 from pacman.core.geometry import TilePos
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.states import (
     EnteringHouse,
@@ -50,19 +48,14 @@ from pacman.domain.levels import RELEASE_ORDER, house_dot_limit
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
 from pacman.domain.world import World
+from tests.support.intents import NO_INTENT
+from tests.support.mazes import DOT_ROW, ENERGIZER_ROUTE, corridor_maze, corridor_world
 
-# The player starts on tile (13, 26) facing left (MECHANICS 1.2).
-_ROW_ABOVE = "#" * 28
-_DOT_ROW = "#" + "." * 12 + "  " + "." * 12 + "#"
 _ENERGIZER_ROW = "#" + "." * 11 + "o" + "  " + "." * 12 + "#"
 _WRAP_OFFSET_COLS = TUNNEL_HIDDEN_TILES
 _WRAP_COLS = SCREEN_WIDTH // TILE_SIZE + 2 * TUNNEL_HIDDEN_TILES
 _TICK_LIMIT = 20_000
 _TUNNEL_CROSSING_TICKS = 40  # about 40 px at 80 % speed: through the wrap
-
-
-def _world(row: str) -> World:
-    return World(Maze.from_rows((_ROW_ABOVE, row, _ROW_ABOVE), row_offset=25))
 
 
 def _step_until_event(world: World, intent: Intent = NO_INTENT) -> list[DomainEvent]:
@@ -74,21 +67,20 @@ def _step_until_event(world: World, intent: Intent = NO_INTENT) -> list[DomainEv
 
 
 def test_step_eats_a_dot_and_emits_pellet_eaten() -> None:
-    # MECHANICS 4.5, 11.1
-    world = _world(_DOT_ROW)
+    world = corridor_world(DOT_ROW)
     remaining = world.pellets.remaining
 
     events = _step_until_event(world)
 
     assert events == [PelletEaten(PelletKind.DOT, DOT_POINTS, world.player.position)]
     assert world.player.tile == TilePos(12, 26)
-    assert world.score == DOT_POINTS
+    assert world.scores.score == DOT_POINTS
     assert world.pellets.remaining == remaining - 1
 
 
 def test_dot_starts_a_one_tick_eating_pause() -> None:
-    # MECHANICS 4.5: skip movement for 1 tick after a dot.
-    world = _world(_DOT_ROW)
+    # The player skips movement for 1 tick after a dot.
+    world = corridor_world(DOT_ROW)
     _step_until_event(world)
     eaten_at = world.player.position
 
@@ -100,8 +92,7 @@ def test_dot_starts_a_one_tick_eating_pause() -> None:
 
 
 def test_energizer_scores_fifty_and_pauses_three_ticks() -> None:
-    # MECHANICS 4.5, 11.1
-    world = _world(_ENERGIZER_ROW)
+    world = corridor_world(_ENERGIZER_ROW)
 
     events = _step_until_event(world)
     eaten_at = world.player.position
@@ -114,15 +105,15 @@ def test_energizer_scores_fifty_and_pauses_three_ticks() -> None:
     assert events == [
         PelletEaten(PelletKind.ENERGIZER, ENERGIZER_POINTS, eaten_at),
         EnergizerEaten(eaten_at),
-        FrightStarted(duration_ticks=6 * TICK_RATE),
+        FrightStarted(duration_ticks=6 * TICKS_PER_SECOND),
     ]
-    assert world.score == ENERGIZER_POINTS
+    assert world.scores.score == ENERGIZER_POINTS
     assert paused == [eaten_at] * ENERGIZER_PAUSE_TICKS
     assert world.player.position != eaten_at
 
 
 def test_ghosts_keep_moving_during_the_eating_pause() -> None:
-    # MECHANICS 4.5: only the player skips movement after eating.
+    # Only the player skips movement after eating.
     world = World(Maze.classic())
     _step_until_event(world)
     eaten_at = world.player.position
@@ -136,18 +127,17 @@ def test_ghosts_keep_moving_during_the_eating_pause() -> None:
 
 
 def test_score_keeps_running_over_several_pellets() -> None:
-    # MECHANICS 11.1
-    world = _world(_DOT_ROW)
+    world = corridor_world(DOT_ROW)
 
     _step_until_event(world)
     _step_until_event(world)
 
-    assert world.score == 2 * DOT_POINTS
+    assert world.scores.score == 2 * DOT_POINTS
 
 
 def test_intent_direction_steers_the_player() -> None:
-    # MECHANICS 4.1: reversing is allowed at any time.
-    world = _world(_DOT_ROW)
+    # Reversing is allowed at any time.
+    world = corridor_world(DOT_ROW)
 
     world.step(Intent(direction=Direction.RIGHT))
 
@@ -156,7 +146,7 @@ def test_intent_direction_steers_the_player() -> None:
 
 
 def test_empty_start_tiles_emit_no_events() -> None:
-    # MECHANICS 1.2: the player starts between two pellet-free tiles.
+    # The player starts between two pellet-free tiles.
     world = World(Maze.classic())
 
     assert world.step(NO_INTENT) == []
@@ -186,7 +176,7 @@ def _first_step(world: World, is_goal: Callable[[TilePos], bool]) -> Direction:
 
 
 def test_player_can_clear_every_pellet_of_the_classic_maze() -> None:
-    # MECHANICS 1.1, 4.5, 11.1: steering reaches and eats every pellet once.
+    # Steering reaches and eats every pellet once.
     world = World(Maze.classic())
     eaten = 0
     ghost_points = 0
@@ -199,13 +189,14 @@ def test_player_can_clear_every_pellet_of_the_classic_maze() -> None:
         ghost_points += sum(event.points for event in events if isinstance(event, GhostEaten))
 
     assert world.pellets.is_cleared
-    assert eaten == DOT_COUNT + ENERGIZER_COUNT
-    pellet_points = DOT_COUNT * DOT_POINTS + ENERGIZER_COUNT * ENERGIZER_POINTS
-    assert world.score == pellet_points + ghost_points
+    # The maze holds 240 dots and 4 energizers.
+    assert eaten == 240 + 4
+    pellet_points = 240 * DOT_POINTS + 4 * ENERGIZER_POINTS
+    assert world.scores.score == pellet_points + ghost_points
 
 
 def test_player_can_be_steered_through_the_tunnel() -> None:
-    # MECHANICS 1.3: leaving on the left re-enters on the right.
+    # Leaving on the left re-enters on the right.
     world = World(Maze.classic())
     tunnel_mouth = TilePos(1, TUNNEL_ROW)
     for _ in range(_TICK_LIMIT):
@@ -223,13 +214,13 @@ def test_player_can_be_steered_through_the_tunnel() -> None:
     assert xs[-1] > SCREEN_WIDTH - TILE_SIZE
 
 
-# T404: ghosts roam the world under the mode controller.
-_SCATTER_TICKS_L1 = 7 * 60  # MECHANICS 7: first scatter phase on level 1
-_IDLE_RELEASE_TICKS_L1 = 4 * TICK_RATE  # MECHANICS 9.5: idle timer on levels 1-4
+# Ghosts roam the world under the mode controller.
+_SCATTER_TICKS_L1 = 7 * 60  # first scatter phase on level 1
+_IDLE_RELEASE_TICKS_L1 = 4 * TICKS_PER_SECOND  # idle-release timer on levels 1-4
 
 
 def test_world_starts_the_ghosts_at_their_start_poses_in_personality_order() -> None:
-    # MECHANICS 1.2 start poses, 2.1 step 5 order.
+    # Ghosts move in personality order: chaser, ambusher, flanker, shy.
     world = World(Maze.classic())
 
     poses = [(ghost.position, ghost.direction) for ghost in world.ghosts.values()]
@@ -246,7 +237,7 @@ def test_world_starts_the_ghosts_at_their_start_poses_in_personality_order() -> 
 
 
 def test_ghosts_move_every_tick_of_play() -> None:
-    # MECHANICS 9.2: the roaming chaser leaves the exit point, waiting ghosts bounce.
+    # The roaming chaser leaves the exit point, waiting ghosts bounce.
     world = World(Maze.classic())
     start = [ghost.position for ghost in world.ghosts.values()]
 
@@ -261,7 +252,7 @@ def _waiting_ids(world: World) -> list[GhostId]:
 
 
 def test_house_releases_ambusher_at_once_and_the_rest_by_the_idle_timer() -> None:
-    # MECHANICS 9.3: the ambusher's level-1 limit is 0; 9.5: with no pellet eaten
+    # The ambusher's level-1 dot limit is 0; with no pellet eaten
     # for 4 s the most-preferred waiting ghost is released.
     world = World(Maze.classic())
     world.step(NO_INTENT)
@@ -279,7 +270,7 @@ def test_house_releases_ambusher_at_once_and_the_rest_by_the_idle_timer() -> Non
 
 
 def test_steady_eating_releases_flanker_and_shy_by_their_personal_counters() -> None:
-    # MECHANICS 9.3: on level 1 the flanker leaves on its 30th pellet; the shy
+    # On level 1 the flanker leaves on its 30th pellet; the shy
     # ghost's counter only starts then, so it leaves 60 pellets later (90 in all).
     world = World(Maze.classic())
     eaten = 0
@@ -302,7 +293,7 @@ def test_steady_eating_releases_flanker_and_shy_by_their_personal_counters() -> 
 
 
 def test_released_ghost_leaves_the_house_and_roams() -> None:
-    # MECHANICS 9.6: the ambusher is released first and exits facing LEFT.
+    # The ambusher is released first and exits facing LEFT.
     world = World(Maze.classic())
     ambusher = world.ghosts[GhostId.AMBUSHER]
     for _ in range(_TICK_LIMIT):
@@ -315,7 +306,6 @@ def test_released_ghost_leaves_the_house_and_roams() -> None:
 
 
 def test_scatter_targets_are_the_corner_tiles() -> None:
-    # MECHANICS 6.1
     world = World(Maze.classic())
 
     assert dict(world.ghost_targets()) == {
@@ -327,7 +317,7 @@ def test_scatter_targets_are_the_corner_tiles() -> None:
 
 
 def test_mode_change_is_emitted_and_reverses_every_ghost() -> None:
-    # MECHANICS 7 and 5.4: the first scatter ends after 7 s with a forced reversal.
+    # The first scatter ends after 7 s with a forced reversal.
     world = World(Maze.classic())
     for _ in range(_SCATTER_TICKS_L1 - 1):
         assert not any(isinstance(event, ModeChanged) for event in world.step(NO_INTENT))
@@ -345,7 +335,8 @@ def test_mode_change_is_emitted_and_reverses_every_ghost() -> None:
 
 
 def test_ghost_inside_during_a_mode_change_exits_facing_right() -> None:
-    # MECHANICS 9.6, 5.4: the shy ghost waits through the 7 s mode change.
+    # The shy ghost waits through the 7 s mode change, which it remembers instead of
+    # reversing.
     world = World(Maze.classic())
     shy = world.ghosts[GhostId.SHY]
     for _ in range(_TICK_LIMIT):
@@ -357,7 +348,7 @@ def test_ghost_inside_during_a_mode_change_exits_facing_right() -> None:
 
 
 def test_chase_targets_follow_the_player() -> None:
-    # MECHANICS 6.2: the chaser targets the player's tile in chase mode.
+    # The chaser targets the player's tile in chase mode.
     world = World(Maze.classic())
     for _ in range(_SCATTER_TICKS_L1):
         world.step(NO_INTENT)
@@ -367,17 +358,9 @@ def test_chase_targets_follow_the_player() -> None:
 
 # ------------------------------------------------------------------ fright
 
-_FRIGHT_TICKS_L1 = 6 * TICK_RATE  # MECHANICS 3.1: 6 s on level 1
-_FLASH_TICKS_L1 = 5 * FRIGHT_FLASH_TICKS_PER_FLASH  # MECHANICS 8.3: 5 flashes
-_NO_FRIGHT_LEVEL = 17  # MECHANICS 3.1
-# From the start tile to the bottom-left energizer at (1, 26) of the classic maze.
-_ENERGIZER_ROUTE = (
-    (Direction.LEFT, TilePos(6, 26)),
-    (Direction.DOWN, TilePos(6, 29)),
-    (Direction.LEFT, TilePos(3, 29)),
-    (Direction.UP, TilePos(3, 26)),
-    (Direction.LEFT, TilePos(1, 26)),
-)
+_FRIGHT_TICKS_L1 = 6 * TICKS_PER_SECOND  # 6 s on level 1
+_FLASH_TICKS_L1 = 5 * FRIGHT_FLASH_TICKS_PER_FLASH  # 5 flashes on level 1
+_NO_FRIGHT_LEVEL = 17  # level 17 has no fright
 _TWO_ENERGIZER_ROW = "#" + " " * 6 + "o" + " " * 5 + "o" + "  " + " " * 12 + "#"
 
 
@@ -386,7 +369,7 @@ def _eat_first_energizer(
 ) -> tuple[int, list[DomainEvent], dict[GhostId, Direction]]:
     """Steer to an energizer; return that tick, its events and the ghost directions before it."""
     ticks = 0
-    for direction, tile in _ENERGIZER_ROUTE:
+    for direction, tile in ENERGIZER_ROUTE:
         while world.player.tile != tile:
             before = {ghost_id: ghost.direction for ghost_id, ghost in world.ghosts.items()}
             events = world.step(Intent(direction=direction))
@@ -403,7 +386,7 @@ def _run(world: World, ticks: int) -> dict[int, list[DomainEvent]]:
 
 
 def test_energizer_frightens_every_ghost_and_reverses_those_outside() -> None:
-    # MECHANICS 8.1, 5.4
+    # Ghosts in the house become frightened too but do not reverse.
     world = World(Maze.classic())
 
     _, events, before = _eat_first_energizer(world)
@@ -419,7 +402,7 @@ def test_energizer_frightens_every_ghost_and_reverses_those_outside() -> None:
 
 
 def test_fright_pauses_the_mode_timer_then_flashes_and_ends() -> None:
-    # MECHANICS 7, 8.3, 2.1 step 2
+    # The scatter/chase timer is paused while a fright runs and resumes when it ends.
     world = World(Maze.classic())
     eaten_at, _, _ = _eat_first_energizer(world)
 
@@ -440,12 +423,12 @@ def test_fright_pauses_the_mode_timer_then_flashes_and_ends() -> None:
 
 
 def test_ghosts_return_to_scatter_chase_when_the_fright_ends() -> None:
-    # MECHANICS 8.3: survivors resume the current mode without reversing.
+    # Survivors resume the current mode without reversing.
     world = World(Maze.classic())
     _eat_first_energizer(world)
     _run(world, _FRIGHT_TICKS_L1 - 1)
     active_before = world.fright.is_active
-    # The waiting player may have eaten some ghosts (MECHANICS 10); the rest survive.
+    # The waiting player may have eaten some ghosts; the rest survive.
     survivors = [
         ghost_id for ghost_id, ghost in world.ghosts.items() if isinstance(ghost.state, Frightened)
     ]
@@ -461,8 +444,8 @@ def test_ghosts_return_to_scatter_chase_when_the_fright_ends() -> None:
 
 
 def test_second_energizer_restarts_the_fright() -> None:
-    # MECHANICS 8.1: starts or restarts with the full duration.
-    world = _world(_TWO_ENERGIZER_ROW)
+    # Starts or restarts with the full duration.
+    world = corridor_world(_TWO_ENERGIZER_ROW)
 
     events = _run(world, 200)
     started = [
@@ -478,7 +461,7 @@ def test_second_energizer_restarts_the_fright() -> None:
 
 
 def test_energizer_on_a_level_without_fright_only_reverses() -> None:
-    # MECHANICS 8.1: on levels with no fright, ghosts only reverse.
+    # On levels with no fright, ghosts only reverse.
     world = World(Maze.classic(), level=_NO_FRIGHT_LEVEL)
 
     _, events, before = _eat_first_energizer(world)
@@ -491,9 +474,9 @@ def test_energizer_on_a_level_without_fright_only_reverses() -> None:
 
 
 def test_the_player_runs_at_fright_speed_during_a_fright() -> None:
-    # MECHANICS 4.6: level 1 fright player speed 90 % instead of 80 %.
+    # Level 1 fright player speed 90 % instead of 80 %.
     def distance_after_eating(row: str) -> int:
-        world = _world(row)
+        world = corridor_world(row)
         _step_until_event(world)
         _run(world, 10)
         start = world.player.position.x
@@ -521,13 +504,13 @@ def _ghost_trail(rng: GameRng) -> list[tuple[int, int]]:
 
 
 def test_frightened_ghosts_wander_reproducibly_with_the_seeded_rng() -> None:
-    # MECHANICS 8.2, ARCHITECTURE 7: same seed and inputs give the same play.
+    # Same seed and inputs give the same play.
     assert _ghost_trail(GameRng(5)) == _ghost_trail(GameRng(5))
     assert _ghost_trail(GameRng(5)) != _ghost_trail(GameRng(6))
 
 
 def test_world_reseeds_the_rng_at_the_start_of_the_level() -> None:
-    # MECHANICS 8.2: the RNG is re-seeded at the start of every level.
+    # The RNG is re-seeded at the start of every level.
     used = GameRng(5)
     for _ in range(10):
         used.randrange(4)
@@ -541,7 +524,7 @@ _RETURN_TICK_LIMIT = 1000
 
 
 def test_eaten_ghosts_revive_and_the_house_lets_them_out_at_once() -> None:
-    # MECHANICS 9.1: eyes revive in the house; the chaser leaves at once and the
+    # Eyes revive in the house; the chaser leaves at once and the
     # ambusher's personal counter already reached its limit, so it leaves at
     # once too. Revived ghosts are not frightened, even while the fright runs.
     world = World(Maze.classic())
@@ -575,18 +558,18 @@ def test_eaten_ghosts_revive_and_the_house_lets_them_out_at_once() -> None:
 
 
 def _dot_world(level: int) -> World:
-    return World(Maze.from_rows((_ROW_ABOVE, _DOT_ROW, _ROW_ABOVE), row_offset=25), level)
+    return corridor_world(DOT_ROW, level)
 
 
 def test_chaser_in_elroy_chases_during_scatter_in_the_world() -> None:
-    # MECHANICS 6.6: 24 dots remain, at most 30 is Elroy 1 on level 2.
+    # 24 dots remain; at most 30 is Elroy 1 on level 2.
     world = _dot_world(2)
     assert world.mode is GhostMode.SCATTER
     assert world.ghost_targets()[GhostId.CHASER] == world.player.tile
 
 
 def test_suspended_elroy_resumes_when_the_shy_ghost_starts_leaving() -> None:
-    # MECHANICS 6.6; 9.3: on level 2 the ambusher and flanker leave at once,
+    # On level 2 the ambusher and flanker leave at once,
     # the shy ghost later (personal limit 50, or the idle timer).
     world = _dot_world(2)
     world.suspend_elroy()
@@ -609,7 +592,7 @@ def test_suspended_elroy_resumes_when_the_shy_ghost_starts_leaving() -> None:
 
 
 def test_a_roaming_ghost_catches_the_idle_player() -> None:
-    # MECHANICS 10, 2.1 step 6: collisions resolve after all movement.
+    # Collisions are resolved after every actor has moved.
     world = World(Maze.classic())
 
     died: list[DomainEvent] = []
@@ -625,7 +608,7 @@ def test_a_roaming_ghost_catches_the_idle_player() -> None:
 
 
 def test_the_player_eats_a_frightened_ghost_that_reaches_him() -> None:
-    # MECHANICS 10, 8.4: the eaten ghost turns into eyes where it was.
+    # The eaten ghost turns into eyes where it was.
     world = World(Maze.classic())
     _eat_first_energizer(world)
 
@@ -644,10 +627,10 @@ def test_the_player_eats_a_frightened_ghost_that_reaches_him() -> None:
 
 
 def test_eaten_ghost_points_are_added_to_the_score() -> None:
-    # MECHANICS 11.1, 8.4: ghost points count towards the score.
+    # Ghost points count towards the score.
     world = World(Maze.classic())
     _eat_first_energizer(world)
-    before = world.score
+    before = world.scores.score
 
     eaten: list[GhostEaten] = []
     for _ in range(_FRIGHT_TICKS_L1):
@@ -656,20 +639,20 @@ def test_eaten_ghost_points_are_added_to_the_score() -> None:
         if eaten:
             break
 
-    assert world.score == before + sum(event.points for event in eaten)
+    assert world.scores.score == before + sum(event.points for event in eaten)
 
 
 def test_the_world_reports_the_extra_life_once() -> None:
-    # MECHANICS 11.2: the score is carried in an injected ScoreKeeper.
+    # The score is carried in an injected ScoreKeeper.
     scores = ScoreKeeper()
     scores.award([PelletEaten(PelletKind.DOT, EXTRA_LIFE_SCORE - DOT_POINTS, PLAYER_START)])
-    maze = Maze.from_rows((_ROW_ABOVE, _DOT_ROW, _ROW_ABOVE), row_offset=25)
+    maze = corridor_maze(DOT_ROW)
     world = World(maze, scores=scores)
 
     awarded: list[DomainEvent] = []
     for _ in range(_TICK_LIMIT):
         awarded += [e for e in world.step(NO_INTENT) if isinstance(e, ExtraLifeAwarded)]
-        if world.score >= EXTRA_LIFE_SCORE + 3 * DOT_POINTS:
+        if world.scores.score >= EXTRA_LIFE_SCORE + 3 * DOT_POINTS:
             break
 
     assert world.scores is scores

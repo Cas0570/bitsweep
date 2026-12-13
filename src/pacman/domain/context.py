@@ -13,7 +13,11 @@ class TickContext:
     """Game state available to an actor during a simulation tick.
 
     All fields are read-only except ``rng``, the injected game RNG that
-    frightened ghosts draw from (MECHANICS 8.2).
+    frightened ghosts draw from to pick their turns.
+
+    ``chaser_tile`` is the chaser's tile after its own move this tick; the flanker
+    uses it as the pivot of its target. ``pellets_remaining`` drives the chaser's
+    Elroy speed-up, which starts once few pellets are left.
     """
 
     maze: Maze

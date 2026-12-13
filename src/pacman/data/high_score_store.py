@@ -1,4 +1,4 @@
-"""The high score kept between sessions in a file a text editor cannot change (T717, D-065).
+"""The high score kept between sessions in a file a text editor cannot change.
 
 File layout (``HIGH_SCORE_FORMAT_VERSION`` 1), before the text encoding::
 
@@ -19,17 +19,15 @@ does not depend on the folder or the machine, so a copied file stays valid.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import hmac
 import logging
-import os
 import secrets
-from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
 from pacman.config import settings
+from pacman.core.files import atomic_write_text
 
 _LOG = logging.getLogger(__name__)
 
@@ -40,7 +38,6 @@ MAC_BYTES: Final = hashlib.sha256().digest_size
 RECORD_BYTES: Final = 1 + SALT_BYTES + SCORE_BYTES + MAC_BYTES
 MAX_STORED_SCORE: Final = 2 ** (8 * SCORE_BYTES) - 1
 BAD_SUFFIX: Final = ".bad"  # a rejected file is moved aside to <name>.bad (only the latest kept)
-_TEMP_SUFFIX: Final = ".tmp"
 # Hex digits written as letters, so the file contains no decimal digits.
 _ALPHABET: Final = "abcdefghijklmnop"
 _DECODE: Final = {char: value for value, char in enumerate(_ALPHABET)}
@@ -104,19 +101,13 @@ def decode_high_score(text: str) -> int:
 class HighScoreStore:
     """Load and save the high score in one obfuscated, integrity-checked file."""
 
-    def __init__(
-        self,
-        path: Path | None = None,
-        salt_source: Callable[[int], bytes] = secrets.token_bytes,
-    ) -> None:
+    def __init__(self, path: Path | None = None) -> None:
         """Use ``path`` (default: ``HIGH_SCORE_PATH`` in the user data folder).
 
         Args:
             path: The high score file; its folder is created on the first save.
-            salt_source: Returns ``n`` random bytes (tests may pass a fixed one).
         """
         self._path = settings.HIGH_SCORE_PATH if path is None else path
-        self._salt_source = salt_source
 
     @property
     def path(self) -> Path:
@@ -132,14 +123,19 @@ class HighScoreStore:
         """Return the stored high score; 0 when the file is missing, unreadable or invalid.
 
         An invalid file is logged once and moved to ``bad_path`` (replacing an older one),
-        so the next save does not silently overwrite it.
+        so the next save does not silently overwrite it. A file that cannot be read
+        (no permission, locked by other software, a folder at the path) may be fine,
+        so it is logged once and left in place.
         """
         try:
             text = self._path.read_text(encoding="ascii")
         except FileNotFoundError:
             return 0
-        except (OSError, UnicodeDecodeError) as exc:
-            self._reject(f"cannot read it ({exc})")
+        except UnicodeDecodeError as exc:
+            self._reject(f"it is not ASCII text ({exc})")
+            return 0
+        except OSError as exc:
+            _LOG.warning("Cannot read high score file %s: %s; treating it as 0", self._path, exc)
             return 0
         try:
             return decode_high_score(text)
@@ -156,19 +152,11 @@ class HighScoreStore:
         Raises:
             ValueError: If ``score`` is negative or too big (a programming error).
         """
-        text = encode_high_score(score, self._salt_source(SALT_BYTES))
-        temp = self._path.with_name(self._path.name + _TEMP_SUFFIX)
+        text = encode_high_score(score, secrets.token_bytes(SALT_BYTES))
         try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            with temp.open("w", encoding="ascii") as file:
-                file.write(text)
-                file.flush()
-                os.fsync(file.fileno())
-            temp.replace(self._path)
+            atomic_write_text(self._path, text, "ascii")
         except OSError as exc:
             _LOG.warning("Cannot save the high score to %s: %s", self._path, exc)
-            with contextlib.suppress(OSError):
-                temp.unlink(missing_ok=True)
             return False
         return True
 

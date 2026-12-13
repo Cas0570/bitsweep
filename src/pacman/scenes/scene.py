@@ -6,9 +6,9 @@ import pygame
 class Scene(ABC):
     """Receive input, advance by one tick, and draw to the virtual screen."""
 
-    def close(self) -> None:
+    def close(self) -> None:  # ruff: ignore[no-self-use]
         """Release what the scene started (sounds); called when another scene replaces it."""
-        return None
+        return None  # ruff: ignore[unnecessary-return-none]
 
     @abstractmethod
     def handle_event(self, event: pygame.event.Event) -> None:

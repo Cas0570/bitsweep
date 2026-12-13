@@ -7,7 +7,7 @@ def test_domain_enum_members() -> None:
     assert list(PelletKind) == [PelletKind.DOT, PelletKind.ENERGIZER]
 
 
-# MECHANICS 3.2
+# Bonus items in the order the level table introduces them.
 def test_bonus_kinds_follow_tier_order() -> None:
     assert [(kind.name, kind.value) for kind in BonusKind] == [
         ("CHERRY", 1),

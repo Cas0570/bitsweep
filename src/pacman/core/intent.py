@@ -24,6 +24,3 @@ class Intent:
     debug_toggle: bool = False
     invincible_toggle: bool = False
     mute_toggle: bool = False
-
-
-NO_INTENT = Intent()

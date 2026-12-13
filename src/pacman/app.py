@@ -1,27 +1,38 @@
+"""Composition root: command line, window, main loop and scene wiring."""
+
 import argparse
 import contextlib
 import logging
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import fields, replace
 from datetime import datetime
-from enum import Enum
 from pathlib import Path
+from typing import Any
 
 import pygame
 
 from pacman.audio.sound_player import PygameSoundPlayer
-from pacman.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH
-from pacman.config.settings import DEFAULT_THEME_NAME, Settings, load_settings, save_settings
+from pacman.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH, TICKS_PER_SECOND
+from pacman.config.settings import (
+    DEFAULT_THEME_NAME,
+    MAX_SCALE,
+    MIN_SCALE,
+    TEST_PATTERN_SEED,
+    WINDOW_TITLE,
+    Settings,
+    load_settings,
+    save_settings,
+)
+from pacman.controls.keyboard import FULLSCREEN_KEY
 from pacman.core.fixed_step import FixedStepper
 from pacman.core.rng import GameRng
-from pacman.core.timer import TICKS_PER_SECOND
 from pacman.data.high_score_store import HighScoreStore
 from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
-from pacman.rendering.screen import MAX_SCALE, VirtualScreen
+from pacman.rendering.screen import VirtualScreen
 from pacman.resources.manifest import ThemeError
 from pacman.resources.theme import (
     NO_THEME_MESSAGE,
@@ -48,30 +59,21 @@ from pacman.scenes.settings_scene import SettingsScene
 from pacman.scenes.test_pattern_scene import TestPatternScene
 from pacman.scenes.title_scene import TitleScene
 
-_DEFAULT_SEED = 0
 _MILLISECONDS_PER_SECOND = 1000
 _MOUSE_EVENTS = (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
 
 _LOG = logging.getLogger(__name__)
 
 
-class MenuScreen(Enum):
-    """The screens behind menu buttons that other tasks supply (T714, T715)."""
-
-    SETTINGS = BUTTON_SETTINGS
-    REPLAY = BUTTON_REPLAY
-
-
 class App:
     """Run the active scene in a window or render a headless capture."""
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         scale: int | None = None,
         seed: int | None = None,
         theme: str | None = None,
         *,
-        settings: Settings | None = None,
         settings_path: Path | None = None,
         replay_store: ReplayStore | None = None,
         high_score_store: HighScoreStore | None = None,
@@ -80,27 +82,18 @@ class App:
         test_pattern: bool = False,
         audio: bool = False,
     ) -> None:
-        self._settings = load_settings(settings_path) if settings is None else settings
+        self._settings = load_settings(settings_path)
         self._settings_path = settings_path
         # The settings in effect: saved ones with this run's CLI overrides (not saved).
         self._run_settings = self._settings.with_overrides(
             scale=scale, theme=theme, fullscreen=fullscreen
         )
-        theme = self._run_settings.theme
         self._fullscreen = self._run_settings.fullscreen
         self._window: pygame.Surface | None = None
         if audio:
-            # Without an audio device the theme loads no sounds and the game stays silent.
-            with contextlib.suppress(pygame.error):
-                pygame.mixer.init()
-        self._theme: Theme | None = None
-        try:
-            self._theme = self._first_theme(theme)
-        except NoThemeError:
-            # The test pattern needs no theme; everything else reports how to create one.
-            if not test_pattern:
-                raise
-        # The saved high score seeds the session (T717); it is written back only when beaten.
+            _start_mixer()
+        self._theme = self._startup_theme(explicit=theme is not None, test_pattern=test_pattern)
+        # The saved high score seeds the session; it is written back only when beaten.
         self._high_scores = HighScoreStore() if high_score_store is None else high_score_store
         self._stored_high_score = self._high_scores.load()
         self._scores = ScoreKeeper(high_score=self._stored_high_score)
@@ -109,38 +102,52 @@ class App:
         self._replays = ReplayStore() if replay_store is None else replay_store
         self._scale = min(self._run_settings.scale, MAX_SCALE)
         self._screen = VirtualScreen()
-        scene: Scene
-        if test_pattern or self._theme is None:
-            scene = TestPatternScene(GameRng(_DEFAULT_SEED if seed is None else seed))
-        elif maze_preview:
-            scene = MazePreviewScene(self._theme)
-        else:
-            scene = self._menu_scene(self._theme)
-        self._scenes = SceneManager(scene)
+        self._scenes = SceneManager(
+            self._initial_scene(seed, maze_preview=maze_preview, test_pattern=test_pattern)
+        )
         self._quit_requested = False
         self._settings_scene: SettingsScene | None = None
-        self._screen_factories: dict[MenuScreen, Callable[[Theme], Scene]] = {
-            MenuScreen.SETTINGS: self._open_settings,
-            MenuScreen.REPLAY: self._replay_list,
-        }
 
-    def set_screen_factory(self, kind: MenuScreen, factory: Callable[[Theme], Scene]) -> None:
-        """Use ``factory`` to build the scene the menu button of ``kind`` opens."""
-        self._screen_factories[kind] = factory
+    def _startup_theme(self, *, explicit: bool, test_pattern: bool) -> Theme | None:
+        """Return the theme to start with, or ``None`` for a test pattern without any theme.
+
+        Raises:
+            ThemeError: The theme named on the command line (``explicit``) is broken, or
+                every theme present is.
+            NoThemeError: No theme folder exists and no test pattern was asked for.
+        """
+        try:
+            # A theme named on the command line must load; a saved one may fall back.
+            return self._first_theme(self._run_settings.theme, explicit=explicit)
+        except NoThemeError:
+            # The test pattern needs no theme; everything else reports how to create one.
+            if not test_pattern:
+                raise
+            return None
+
+    def _initial_scene(self, seed: int | None, *, maze_preview: bool, test_pattern: bool) -> Scene:
+        if test_pattern or self._theme is None:
+            return TestPatternScene(GameRng(TEST_PATTERN_SEED if seed is None else seed))
+        if maze_preview:
+            return MazePreviewScene(self._theme)
+        return self._menu_scene(self._theme)
 
     def _menu_scene(self, theme: Theme) -> MenuScene:
         return MenuScene(
             theme,
             (
                 Button(BUTTON_START, lambda: self._show_title(theme)),
-                Button(BUTTON_SETTINGS, lambda: self._open(MenuScreen.SETTINGS, theme)),
-                Button(BUTTON_REPLAY, lambda: self._open(MenuScreen.REPLAY, theme)),
+                Button(BUTTON_SETTINGS, lambda: self._show_settings(theme)),
+                Button(BUTTON_REPLAY, lambda: self._show_replay_list(theme)),
                 Button(BUTTON_LEAVE, self._request_quit),
             ),
         )
 
-    def _open(self, kind: MenuScreen, theme: Theme) -> None:
-        self._scenes.switch(self._screen_factories[kind](theme))
+    def _show_settings(self, theme: Theme) -> None:
+        self._scenes.switch(self._open_settings(theme))
+
+    def _show_replay_list(self, theme: Theme) -> None:
+        self._scenes.switch(self._replay_list(theme))
 
     def show_menu(self, theme: Theme) -> None:
         """Switch to the main menu drawn with ``theme`` (the Escape target of menu screens)."""
@@ -173,51 +180,76 @@ class App:
         fails to load is refused and the old one stays).
         """
         old = self._run_settings
-        if settings.theme != old.theme:
-            theme = self._load_theme(settings.theme)
-            if theme is None:
-                settings = replace(settings, theme=old.theme)
-                if self._settings_scene is not None:
-                    self._settings_scene.sync(settings)
-            else:
-                self._theme = theme
-        changed = {
-            item.name: getattr(settings, item.name)
-            for item in fields(Settings)
-            if getattr(settings, item.name) != getattr(old, item.name)
-        }
+        settings = self._accept_theme(settings, old)
+        changed = _changed_fields(settings, old)
         if not changed:
             return
         self._run_settings = settings
         # Only what changed is saved, so CLI overrides of other fields stay unsaved.
         self._settings = replace(self._settings, **changed)
         save_settings(self._settings, self._settings_path)
-        if settings.scale != old.scale or settings.fullscreen != old.fullscreen:
-            self._scale = min(settings.scale, MAX_SCALE)
-            self._fullscreen = settings.fullscreen
-            if self._window is not None:
-                self._window = self._open_window()
+        self._apply_window(settings, old)
         if "theme" in changed and self._theme is not None:
-            # Redraw the screen with the new theme's font and colours.
-            selected = 0 if self._settings_scene is None else self._settings_scene.selected
-            self._scenes.switch(self._open_settings(self._theme, selected))
+            self._redraw_settings(self._theme)
+
+    def _accept_theme(self, settings: Settings, old: Settings) -> Settings:
+        """Load a newly chosen theme; if it fails, return ``settings`` with the old theme."""
+        if settings.theme == old.theme:
+            return settings
+        theme = self._load_theme(settings.theme)
+        if theme is None:
+            settings = replace(settings, theme=old.theme)
+            if self._settings_scene is not None:
+                self._settings_scene.sync(settings)
+        else:
+            self._theme = theme
+        return settings
+
+    def _apply_window(self, settings: Settings, old: Settings) -> None:
+        """Reopen an open window when the scale or fullscreen setting changed."""
+        if settings.scale == old.scale and settings.fullscreen == old.fullscreen:
+            return
+        self._scale = min(settings.scale, MAX_SCALE)
+        self._fullscreen = settings.fullscreen
+        if self._window is not None:
+            self._window = self._open_window()
+
+    def _redraw_settings(self, theme: Theme) -> None:
+        """Rebuild the settings screen with ``theme``'s font and colours, keeping the cursor."""
+        selected = 0 if self._settings_scene is None else self._settings_scene.selected
+        self._scenes.switch(self._open_settings(theme, selected))
 
     @staticmethod
-    def _first_theme(name: str) -> Theme:
-        """Load ``name``, else the default theme, else the first local theme (D-050, T716).
+    def _first_theme(name: str, *, explicit: bool) -> Theme:
+        """Load ``name``, else the default theme, else the first theme folder present.
+
+        A missing theme always falls back to the next one. A broken one (an invalid name, a bad
+        manifest or a missing asset) is skipped with a warning too, except when ``explicit``
+        says ``name`` was asked for on the command line: then its error is raised.
 
         Raises:
+            ThemeError: The explicitly requested theme is broken, or every theme present is.
             NoThemeError: No theme folder exists (a fresh clone ships none).
         """
         candidates = [name, DEFAULT_THEME_NAME, *ThemeLoader.available()]
+        first_error: ThemeError | None = None
+        # dict.fromkeys removes duplicates and keeps the order of preference.
         for candidate in dict.fromkeys(candidates):
             try:
                 theme = ThemeLoader.load(candidate)
             except ThemeNotFoundError:
                 continue
+            except ThemeError as exc:
+                if explicit and candidate == name:
+                    raise
+                _LOG.warning("Theme %r cannot be used: %s", candidate, exc)
+                first_error = first_error or exc
+                continue
             if candidate != name:
-                _LOG.warning("Theme %r was not found; using %r", name, candidate)
+                _LOG.warning("Theme %r is not available; using %r", name, candidate)
             return theme
+        if first_error is not None:
+            raise first_error
         raise NoThemeError
 
     @staticmethod
@@ -313,7 +345,7 @@ class App:
         pygame.display.init()
         try:
             self._window = self._open_window()
-            pygame.display.set_caption("Pac-Man")
+            pygame.display.set_caption(WINDOW_TITLE)
             clock = pygame.time.Clock()
             stepper = FixedStepper()
             elapsed_ms = 0
@@ -321,7 +353,7 @@ class App:
                 for event in pygame.event.get():
                     if event.type == pygame.QUIT:
                         return
-                    if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
+                    if event.type == pygame.KEYDOWN and event.key == FULLSCREEN_KEY:
                         self._toggle_fullscreen()
                         continue
                     self._scenes.handle_event(self._to_logical(event, self._window))
@@ -332,16 +364,22 @@ class App:
                 self._scenes.draw(self._screen.surface)
                 self._screen.present(self._window)
                 pygame.display.flip()
+                # Caps rendering at the simulation rate; FixedStepper turns real time into
+                # whole ticks.
                 elapsed_ms = clock.tick(TICKS_PER_SECOND)
         finally:
-            # Window close, Leave game or an error: keep a beaten high score (T719, D-065).
+            # Window close, Leave game or an error: keep a beaten high score.
             # The shared keeper only changes in a real game; replays use their own.
             self._save_high_score()
             self._window = None
             pygame.display.quit()
 
     def _to_logical(self, event: pygame.event.Event, window: pygame.Surface) -> pygame.event.Event:
-        """Return mouse events with ``pos`` in logical screen pixels (others unchanged)."""
+        """Return mouse events with ``pos`` in logical screen pixels (others unchanged).
+
+        The window shows the canvas letterboxed at a whole-number scale, so ``pos``
+        becomes canvas pixels; it can be negative or past the edge in the black bars.
+        """
         if event.type not in _MOUSE_EVENTS:
             return event
         viewport = self._screen.viewport(window.get_size())
@@ -391,14 +429,31 @@ class App:
             pygame.image.save(self._screen.surface, output, "capture.png")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Parse CLI options and run the requested display mode."""
+def _start_mixer() -> None:
+    # Without an audio device the theme loads no sounds and the game stays silent.
+    with contextlib.suppress(pygame.error):
+        pygame.mixer.init()
+
+
+def _changed_fields(new: Settings, old: Settings) -> dict[str, Any]:
+    """Return the fields of ``new`` that differ from ``old``, by field name."""
+    return {
+        item.name: getattr(new, item.name)
+        for item in fields(Settings)
+        if getattr(new, item.name) != getattr(old, item.name)
+    }
+
+
+def _argument_parser() -> argparse.ArgumentParser:
+    """Return the parser for the command-line options."""
     parser = argparse.ArgumentParser(description="Run the game or capture a headless frame.")
     parser.add_argument(
         "--scale", type=int, help=f"initial window scale (max {MAX_SCALE}); default: saved setting"
     )
     parser.add_argument(
-        "--seed", type=int, help=f"random seed (default: {_DEFAULT_SEED} pattern, {RNG_SEED} game)"
+        "--seed",
+        type=int,
+        help=f"random seed (default: {TEST_PATTERN_SEED} pattern, {RNG_SEED} game)",
     )
     parser.add_argument("--theme", help="local presentation theme folder; default: saved setting")
     parser.add_argument(
@@ -416,16 +471,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--screenshot", type=Path, help="save a native-resolution PNG to this path")
     parser.add_argument("--ticks", type=int, help="simulation ticks before capturing")
+    return parser
+
+
+def _parse_args(parser: argparse.ArgumentParser, argv: Sequence[str] | None) -> argparse.Namespace:
+    """Parse ``argv`` and exit with a usage error on values argparse cannot check alone."""
     args = parser.parse_args(argv)
-    if args.scale is not None and args.scale < 1:
+    if args.scale is not None and args.scale < MIN_SCALE:
         parser.error("--scale must be a positive integer")
     if (args.screenshot is None) != (args.ticks is None):
         parser.error("--screenshot and --ticks must be supplied together")
     if args.ticks is not None and args.ticks < 0:
         parser.error("--ticks must be non-negative")
+    return args
 
+
+def _create_app(parser: argparse.ArgumentParser, args: argparse.Namespace) -> App:
+    """Build the app from the parsed options, exiting cleanly when no usable theme loads."""
     try:
-        app = App(
+        return App(
             scale=args.scale,
             seed=args.seed,
             theme=args.theme,
@@ -438,8 +502,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.exit(1, f"{NO_THEME_MESSAGE}\n")
     except ThemeError as exc:
         parser.error(str(exc))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Parse CLI options and run the requested display mode."""
+    parser = _argument_parser()
+    args = _parse_args(parser, argv)
+    app = _create_app(parser, args)
     if args.screenshot is None:
         app.run()
     else:
-        app.screenshot(args.screenshot, args.ticks)
+        try:
+            app.screenshot(args.screenshot, args.ticks)
+        except OSError as exc:
+            # A missing or read-only folder, or a directory as the target.
+            parser.error(f"cannot write screenshot {args.screenshot}: {exc.strerror or exc}")
     return 0

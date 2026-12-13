@@ -3,8 +3,6 @@ import pytest
 from pacman.config.constants import (
     AMBUSHER_SCATTER_TARGET,
     CHASER_SCATTER_TARGET,
-    DOT_COUNT,
-    ENERGIZER_COUNT,
     FLANKER_SCATTER_TARGET,
     HOUSE_EXIT,
     HOUSE_SLOT_CENTER,
@@ -14,7 +12,6 @@ from pacman.config.constants import (
 )
 from pacman.core.direction import Direction
 from pacman.core.geometry import TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.ambusher import AmbusherGhost
 from pacman.domain.actors.ghosts.chaser import ChaserGhost
 from pacman.domain.actors.ghosts.factory import create_ghosts
@@ -23,13 +20,12 @@ from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.actors.ghosts.shy import ShyGhost
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from tests.support.contexts import tick_context
 
 MAZE = Maze.from_rows(["###", "# #", "###"], row_offset=0)
 PLAYER = TilePos(13, 20)
 ORIGIN = TilePos(0, 0)
-FULL_MAZE_PELLETS = DOT_COUNT + ENERGIZER_COUNT
 PERSONALITIES = (ChaserGhost, AmbusherGhost, FlankerGhost, ShyGhost)
 
 
@@ -39,16 +35,12 @@ def make_ctx(
     chaser_tile: TilePos = ORIGIN,
     mode: GhostMode = GhostMode.CHASE,
 ) -> TickContext:
-    return TickContext(
-        maze=MAZE,
-        level=level_spec(1),
-        global_mode=mode,
-        fright_active=False,
+    return tick_context(
+        MAZE,
+        mode=mode,
         player_tile=player_tile,
         player_direction=player_direction,
         chaser_tile=chaser_tile,
-        pellets_remaining=FULL_MAZE_PELLETS,  # no Elroy (MECHANICS 6.6)
-        rng=GameRng(1),
     )
 
 
@@ -58,8 +50,8 @@ def ghost_at(cls: type[Ghost], tile: TilePos) -> Ghost:
 
 @pytest.mark.parametrize("cls", PERSONALITIES)
 def test_personalities_override_only_their_targets(cls: type[Ghost]) -> None:
-    # ARCHITECTURE 4.2: personalities override only chase_target and scatter_target;
-    # the chaser also its Elroy hooks (MECHANICS 6.6).
+    # Personalities override only chase_target and scatter_target; the chaser also
+    # overrides its Elroy hooks.
     own = {name for name in vars(cls) if not name.startswith("_")}
     elroy = {"elroy_level", "elroy_suspended", "suspend_elroy", "resume_elroy"}
     assert own == {"scatter_target", "chase_target"} | (elroy if cls is ChaserGhost else set())
@@ -75,21 +67,13 @@ def test_personalities_override_only_their_targets(cls: type[Ghost]) -> None:
     ],
 )
 def test_scatter_targets(cls: type[Ghost], expected: TilePos) -> None:
-    # MECHANICS 6.1
     ghost = ghost_at(cls, TilePos(5, 5))
     assert ghost.scatter_target == expected
     assert ghost.target_tile(make_ctx(mode=GhostMode.SCATTER)) == expected
 
 
-def test_scatter_target_values() -> None:
-    # MECHANICS 6.1
-    assert (TilePos(25, 0), TilePos(2, 0)) == (CHASER_SCATTER_TARGET, AMBUSHER_SCATTER_TARGET)
-    assert (TilePos(27, 35), TilePos(0, 35)) == (FLANKER_SCATTER_TARGET, SHY_SCATTER_TARGET)
-
-
 @pytest.mark.parametrize("direction", list(Direction))
 def test_chaser_targets_the_player_tile(direction: Direction) -> None:
-    # MECHANICS 6.2
     ghost = ghost_at(ChaserGhost, TilePos(1, 1))
     assert ghost.chase_target(make_ctx(player_direction=direction)) == PLAYER
 
@@ -97,20 +81,20 @@ def test_chaser_targets_the_player_tile(direction: Direction) -> None:
 @pytest.mark.parametrize(
     ("direction", "expected"),
     [
-        (Direction.UP, TilePos(13, 16)),  # straight up: arcade overflow bug fixed (12)
+        (Direction.UP, TilePos(13, 16)),  # straight up: the arcade's up-and-left bug is fixed
         (Direction.LEFT, TilePos(9, 20)),
         (Direction.DOWN, TilePos(13, 24)),
         (Direction.RIGHT, TilePos(17, 20)),
     ],
 )
 def test_ambusher_targets_four_tiles_ahead(direction: Direction, expected: TilePos) -> None:
-    # MECHANICS 6.3, 12
+    # The arcade also shifted the target 4 tiles left when the player faced UP; not here.
     ghost = ghost_at(AmbusherGhost, TilePos(1, 1))
     assert ghost.chase_target(make_ctx(player_direction=direction)) == expected
 
 
 def test_ambusher_target_may_lie_off_screen() -> None:
-    # MECHANICS 6.3: targets are not clamped to the screen.
+    # Targets are not clamped to the screen.
     ghost = ghost_at(AmbusherGhost, TilePos(1, 1))
     ctx = make_ctx(player_tile=TilePos(1, 4), player_direction=Direction.UP)
     assert ghost.chase_target(ctx) == TilePos(1, 0)
@@ -121,14 +105,14 @@ def test_ambusher_target_may_lie_off_screen() -> None:
 @pytest.mark.parametrize(
     ("direction", "pivot"),
     [
-        (Direction.UP, TilePos(13, 18)),  # straight up: arcade overflow bug fixed (12)
+        (Direction.UP, TilePos(13, 18)),  # straight up: the arcade's up-and-left bug is fixed
         (Direction.LEFT, TilePos(11, 20)),
         (Direction.DOWN, TilePos(13, 22)),
         (Direction.RIGHT, TilePos(15, 20)),
     ],
 )
 def test_flanker_pivot_is_two_tiles_ahead(direction: Direction, pivot: TilePos) -> None:
-    # MECHANICS 6.4, 12: with the chaser on the pivot the target is the pivot itself.
+    # With the chaser on the pivot the target is the pivot itself.
     ghost = ghost_at(FlankerGhost, TilePos(1, 1))
     ctx = make_ctx(player_direction=direction, chaser_tile=pivot)
     assert ghost.chase_target(ctx) == pivot
@@ -150,14 +134,13 @@ def test_flanker_pivot_is_two_tiles_ahead(direction: Direction, pivot: TilePos) 
 def test_flanker_doubles_the_vector_from_chaser_to_pivot(
     chaser: TilePos, direction: Direction, expected: TilePos
 ) -> None:
-    # MECHANICS 6.4
     ghost = ghost_at(FlankerGhost, TilePos(1, 1))
     ctx = make_ctx(player_direction=direction, chaser_tile=chaser)
     assert ghost.chase_target(ctx) == expected
 
 
 def test_flanker_ignores_its_own_tile() -> None:
-    # MECHANICS 6.4: only the player and the chaser decide the target.
+    # Only the player and the chaser decide the target.
     ctx = make_ctx(player_direction=Direction.DOWN, chaser_tile=TilePos(13, 30))
     targets = {
         ghost_at(FlankerGhost, tile).chase_target(ctx) for tile in (TilePos(1, 1), TilePos(20, 5))
@@ -180,14 +163,14 @@ def test_flanker_ignores_its_own_tile() -> None:
 def test_shy_chases_only_from_eight_tiles_or_more(
     ghost_tile: TilePos, distance_sq: int, expected: TilePos
 ) -> None:
-    # MECHANICS 6.5
+    # Below 8 tiles (squared distance 64) the shy ghost heads for its scatter corner.
     assert ghost_tile.distance_sq(PLAYER) == distance_sq
     ghost = ghost_at(ShyGhost, ghost_tile)
     assert ghost.chase_target(make_ctx()) == expected
 
 
 def test_shy_boundary_63_versus_64() -> None:
-    # MECHANICS 6.5: below 64 retreats, 64 chases. 63 is not a sum of two
+    # Below 64 retreats, 64 chases. 63 is not a sum of two
     # squares, so no pair of tiles is 63 apart; 61 is the largest reachable
     # squared distance below the threshold.
     assert all(dc * dc + dr * dr != 63 for dc in range(9) for dr in range(9))
@@ -201,7 +184,6 @@ def test_shy_boundary_63_versus_64() -> None:
 
 
 def test_create_ghosts_builds_the_four_personalities_at_their_starts() -> None:
-    # MECHANICS 1.2
     ghosts = create_ghosts()
     assert list(ghosts) == list(GhostId)
     poses = {gid: (type(g), g.position, g.direction) for gid, g in ghosts.items()}

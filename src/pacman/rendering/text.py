@@ -19,6 +19,8 @@ class BitmapFont:
         self._glyph_cells = {
             char: (index % columns, index // columns) for index, char in enumerate(manifest.charset)
         }
+        # A white copy of every glyph that keeps its alpha; multiplying it by a colour tints the
+        # glyphs exactly.
         self._mask = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
         self._mask.blit(surface, (0, 0))
         self._mask.fill((255, 255, 255), special_flags=pygame.BLEND_RGB_MAX)

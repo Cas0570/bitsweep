@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Final
 
 import pygame
 
@@ -10,22 +11,22 @@ from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
-CONFIRM_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
-MENU_TITLE = "PAC-MAN"
-MENU_CREDIT = "MADE BY CAS DOORN"  # the theme font has capitals only
-BUTTON_START = "START"
-BUTTON_SETTINGS = "SETTINGS"
-BUTTON_REPLAY = "REPLAY"
-BUTTON_LEAVE = "LEAVE GAME"
+CONFIRM_KEYS: Final = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
+BUTTON_START: Final = "START"
+BUTTON_SETTINGS: Final = "SETTINGS"
+BUTTON_REPLAY: Final = "REPLAY"
+BUTTON_LEAVE: Final = "LEAVE GAME"
+_MENU_TITLE: Final = "PAC-MAN"
+_MENU_CREDIT: Final = "MADE BY CAS DOORN"  # the theme font has capitals only
 # Layout in tiles of the 28 x 36 tile logical screen, so it scales with the window.
-MENU_TITLE_ROW = 6
-MENU_CREDIT_ROW = 9
-BUTTON_FIRST_ROW = 14  # top row of the first button box
-BUTTON_ROW_STEP = 4  # tiles from one box top to the next (three tall plus a gap)
-BUTTON_HEIGHT_TILES = 3
-BUTTON_WIDTH_TILES = 16
-BUTTON_COL = (SCREEN_COLS - BUTTON_WIDTH_TILES) // 2
-_BORDER = 1
+_MENU_TITLE_ROW: Final = 6
+_MENU_CREDIT_ROW: Final = 9
+_BUTTON_FIRST_ROW: Final = 14  # top row of the first button box
+_BUTTON_ROW_STEP: Final = 4  # tiles from one box top to the next (three tall plus a gap)
+_BUTTON_HEIGHT_TILES: Final = 3
+_BUTTON_WIDTH_TILES: Final = 16
+_BUTTON_COL: Final = (SCREEN_COLS - _BUTTON_WIDTH_TILES) // 2
+_BORDER: Final = 1
 
 
 @dataclass(frozen=True)
@@ -35,13 +36,13 @@ class Button:
     label: str
     on_press: Callable[[], None]
 
-    def rect(self, index: int) -> pygame.Rect:
+    def rect(self, index: int) -> pygame.Rect:  # ruff: ignore[no-self-use]
         """Return the pixel rectangle of the button at ``index`` on the logical screen."""
         return pygame.Rect(
-            BUTTON_COL * TILE_SIZE,
-            (BUTTON_FIRST_ROW + index * BUTTON_ROW_STEP) * TILE_SIZE,
-            BUTTON_WIDTH_TILES * TILE_SIZE,
-            BUTTON_HEIGHT_TILES * TILE_SIZE,
+            _BUTTON_COL * TILE_SIZE,
+            (_BUTTON_FIRST_ROW + index * _BUTTON_ROW_STEP) * TILE_SIZE,
+            _BUTTON_WIDTH_TILES * TILE_SIZE,
+            _BUTTON_HEIGHT_TILES * TILE_SIZE,
         )
 
 
@@ -59,7 +60,12 @@ class MenuScene(Scene):
         Args:
             theme: The loaded theme (font and colours only).
             buttons: The buttons from top to bottom; at least one.
+
+        Raises:
+            ValueError: If ``buttons`` is empty.
         """
+        if not buttons:
+            raise ValueError("a menu needs at least one button")
         self._buttons = tuple(buttons)
         self._selected = 0
         self._font = BitmapFont(theme.font, theme.manifest.font)
@@ -109,8 +115,8 @@ class MenuScene(Scene):
     def draw(self, surface: pygame.Surface) -> None:
         """Draw the title, the credit and the buttons."""
         surface.fill((0, 0, 0))
-        self._centered(surface, MENU_TITLE, MENU_TITLE_ROW, self._accent_color)
-        self._centered(surface, MENU_CREDIT, MENU_CREDIT_ROW, self._text_color)
+        self._centered(surface, _MENU_TITLE, _MENU_TITLE_ROW, self._accent_color)
+        self._centered(surface, _MENU_CREDIT, _MENU_CREDIT_ROW, self._text_color)
         for index, button in enumerate(self._buttons):
             chosen = index == self._selected
             box = button.rect(index)

@@ -3,7 +3,7 @@ import pytest
 from pacman.core.direction import CLOCKWISE_ORDER, TIE_BREAK_ORDER, Direction
 
 
-# MECHANICS 0
+# Screen y grows downwards, so UP is dy = -1.
 @pytest.mark.parametrize(
     ("direction", "dx", "dy", "opposite", "horizontal"),
     [

@@ -1,4 +1,4 @@
-"""Guards the layering rules from docs/spec/ARCHITECTURE.md.
+"""Guards the package layering rules.
 
 Each top-level subpackage of ``pacman`` may only import the subpackages listed
 for it below. The test parses source files with ``ast``; nothing is imported,

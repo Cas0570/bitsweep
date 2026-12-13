@@ -1,4 +1,4 @@
-"""Fright timer and flashing window (MECHANICS 8.1, 8.3)."""
+"""Fright timer and the flashing window at its end."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from pacman.config.constants import FRIGHT_FLASH_TICKS_PER_FLASH
 from pacman.domain.events import FrightEnded, FrightFlashing, FrightStarted
 from pacman.domain.levels import LevelSpec, level_spec
 
-# MECHANICS 8.3 (est.): each flash shows the alternate look first, then the normal look.
+# Estimated; not in the original arcade data: each flash shows the alternate look for its
+# first half, then the normal frightened look.
 _FLASH_ALTERNATE_TICKS: Final = FRIGHT_FLASH_TICKS_PER_FLASH // 2
 
 
@@ -52,7 +53,7 @@ class FrightController:
 
     @property
     def flash_ticks(self) -> int:
-        """Return the length of the flashing window at the end of a fright (8.3)."""
+        """Return the length in ticks of the flashing window at the end of a fright."""
         return self._spec.fright_flashes * FRIGHT_FLASH_TICKS_PER_FLASH
 
     @property
@@ -69,11 +70,12 @@ class FrightController:
         """
         if not self.is_flashing:
             return False
+        # Counted from the start of the flashing window, not from the start of the fright.
         elapsed = self.flash_ticks - self._remaining
         return elapsed % FRIGHT_FLASH_TICKS_PER_FLASH < _FLASH_ALTERNATE_TICKS
 
     def start(self) -> FrightStarted | None:
-        """Start or restart the fright with the level's full duration (MECHANICS 8.1).
+        """Start or restart the fright with the level's full duration.
 
         Returns:
             ``FrightStarted`` with the duration, or ``None`` on a level without
@@ -85,7 +87,7 @@ class FrightController:
         return FrightStarted(duration_ticks=self._remaining)
 
     def tick(self) -> FrightFlashing | FrightEnded | None:
-        """Count one tick of the running fright (MECHANICS 8.3).
+        """Count one tick of the running fright.
 
         Returns:
             ``FrightFlashing`` on the tick the flashing window begins,

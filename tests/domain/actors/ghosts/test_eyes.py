@@ -1,4 +1,4 @@
-"""Eaten ghosts: eyes return to the house and revive (MECHANICS 8.4, 9.1, 5.5)."""
+"""Eaten ghosts: eyes return to the house at eyes speed and revive in their slot."""
 
 import pytest
 
@@ -15,7 +15,6 @@ from pacman.config.constants import (
 )
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.factory import create_ghosts
 from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.actors.ghosts.states import (
@@ -29,11 +28,12 @@ from pacman.domain.actors.ghosts.states import (
 )
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from pacman.domain.tile import TileType
+from tests.support.contexts import tick_context
 
 MAZE = Maze.classic()
-ENTRY = PixelPos(HOUSE_ENTRY_X, HOUSE_EXIT.y)  # row 14 at x = 111 (MECHANICS 9.1)
+ENTRY = PixelPos(HOUSE_ENTRY_X, HOUSE_EXIT.y)  # eyes enter the house here: row 14 at x = 111
 
 # A bound on the trip home: the longest eyes route in the classic maze is well
 # under 100 tiles, plus 24 px down and 16 px sideways in the house.
@@ -61,16 +61,13 @@ FAR_STARTS = [
 
 
 def make_ctx(mode: GhostMode = GhostMode.CHASE) -> TickContext:
-    return TickContext(
-        maze=MAZE,
-        level=level_spec(1),
-        global_mode=mode,
+    return tick_context(
+        MAZE,
+        mode=mode,
         fright_active=True,
         player_tile=TilePos(13, 26),
-        player_direction=Direction.LEFT,
         chaser_tile=HOUSE_EXIT.tile,
         pellets_remaining=200,
-        rng=GameRng(1),
     )
 
 
@@ -97,7 +94,6 @@ def trip_home(ghost: Ghost, ctx: TickContext) -> list[tuple[PixelPos, type[Ghost
 
 
 def test_eating_a_frightened_ghost_turns_it_into_eyes() -> None:
-    # MECHANICS 8.4, 9.1
     ghost = eaten(GhostId.FLANKER, TilePos(6, 5).center, Direction.LEFT)
 
     assert isinstance(ghost.state, Eyes)
@@ -110,7 +106,7 @@ def test_eating_a_frightened_ghost_turns_it_into_eyes() -> None:
 
 @pytest.mark.parametrize("state", [Roaming(), WaitingInHouse(), Eyes(), EnteringHouse()])
 def test_only_a_frightened_ghost_can_be_eaten(state: GhostState) -> None:
-    # MECHANICS 8.4: touching a frightened ghost eats it; others are not edible.
+    # Touching a frightened ghost eats it; ghosts in other states are not edible.
     ghost = create_ghosts()[GhostId.FLANKER]
     ghost.reset(TilePos(6, 5).center, Direction.LEFT, state)
 
@@ -122,7 +118,7 @@ def test_only_a_frightened_ghost_can_be_eaten(state: GhostState) -> None:
 
 
 def test_factory_gives_every_ghost_its_own_slot() -> None:
-    # MECHANICS 9.1: chaser and ambusher center, flanker left, shy right.
+    # Chaser and ambusher use the center slot, flanker the left, shy the right.
     assert {gid: ghost.house_slot for gid, ghost in create_ghosts().items()} == SLOTS
 
 
@@ -131,7 +127,7 @@ def test_factory_gives_every_ghost_its_own_slot() -> None:
 def test_eyes_reach_their_slot_from_far_tiles_and_revive(
     ghost_id: GhostId, tile: TilePos, facing: Direction
 ) -> None:
-    # MECHANICS 9.1: navigate to (13, 14), enter at x = 111, down to y = 140,
+    # Navigate to tile (13, 14), enter at x = 111, down to y = 140,
     # sideways to the own slot, revive as a waiting ghost (the house decides
     # when it leaves; see the world tests).
     slot = SLOTS[ghost_id]
@@ -147,7 +143,7 @@ def test_eyes_reach_their_slot_from_far_tiles_and_revive(
     )
     assert abs(ghost.position.y - slot.y) <= HOUSE_BOUNCE_PX
     outside = [position.tile for position, state in trail if state is Eyes]
-    assert not any(MAZE.is_house(t) or MAZE.is_door(t) for t in outside)
+    assert not any(MAZE.tile_type(t) in (TileType.HOUSE, TileType.DOOR) for t in outside)
     inside = [position for position, state in trail if state is EnteringHouse]
     descent = [p for p in inside if p.y != slot.y]
     assert all(p.x == HOUSE_ENTRY_X for p in descent)
@@ -157,7 +153,7 @@ def test_eyes_reach_their_slot_from_far_tiles_and_revive(
 
 
 def test_eyes_turn_down_exactly_at_the_entry_point() -> None:
-    # MECHANICS 9.1: on row 14 at x = 111 the eyes enter the house.
+    # On row 14 at x = 111 the eyes enter the house.
     ghost = eaten(GhostId.FLANKER, TilePos(9, 14).center, Direction.RIGHT)
     ctx = make_ctx()
     for _ in range(RETURN_TICK_LIMIT):
@@ -171,7 +167,7 @@ def test_eyes_turn_down_exactly_at_the_entry_point() -> None:
 
 @pytest.mark.parametrize("start", [ENTRY, PixelPos(HOUSE_ENTRY_X, HOUSE_EXIT.y + 2)])
 def test_eyes_eaten_on_the_entry_go_straight_down(start: PixelPos) -> None:
-    # MECHANICS 9.1: already on row 14 at x = 111 (e.g. eaten while leaving).
+    # Already on row 14 at x = 111 (e.g. eaten while leaving).
     ghost = eaten(GhostId.SHY, start, Direction.UP)
 
     ghost.tick(make_ctx())
@@ -181,8 +177,20 @@ def test_eyes_eaten_on_the_entry_go_straight_down(start: PixelPos) -> None:
     assert ghost.position.y > start.y
 
 
+def test_eyes_already_on_their_slot_revive_without_moving() -> None:
+    state = EnteringHouse()
+    ghost = create_ghosts()[GhostId.FLANKER]
+    ghost.reset(HOUSE_SLOT_LEFT, Direction.DOWN, state)
+
+    state.step_pixel(ghost, make_ctx())
+
+    assert ghost.position == HOUSE_SLOT_LEFT
+    assert isinstance(ghost.state, WaitingInHouse)
+    assert (ghost.is_waiting, ghost.is_frightened, ghost.is_eyes) == (True, False, False)
+
+
 def test_eyes_move_at_eyes_speed_all_the_way_into_the_house() -> None:
-    # MECHANICS 5.5 rule 1: eyes, also inside the house, before rule 2.
+    # Eyes speed beats house speed, also inside the house.
     ghost = eaten(GhostId.FLANKER, TilePos(1, 4).center, Direction.DOWN)
     ctx = make_ctx()
     speeds = set()
@@ -196,7 +204,7 @@ def test_eyes_move_at_eyes_speed_all_the_way_into_the_house() -> None:
 
 
 def test_ghost_shows_as_eyes_until_it_revives() -> None:
-    # MECHANICS 9.1: eyes all the way into the slot, a normal ghost after reviving.
+    # Eyes all the way into the slot, a normal ghost after reviving.
     ghost = eaten(GhostId.FLANKER, TilePos(1, 4).center, Direction.DOWN)
     ctx = make_ctx()
     seen: set[tuple[type[GhostState], bool]] = {(type(ghost.state), ghost.is_eyes)}
@@ -213,7 +221,7 @@ def test_ghost_shows_as_eyes_until_it_revives() -> None:
 
 
 def test_revived_ghost_is_not_frightened_even_after_an_energizer_on_the_way() -> None:
-    # MECHANICS 9.1, 8.1: eyes ignore energizers; the revived ghost is normal
+    # Eyes ignore energizers; the revived ghost is normal
     # and leaves roaming, not frightened.
     ghost = eaten(GhostId.FLANKER, TilePos(1, 4).center, Direction.DOWN)
     ctx = make_ctx()
@@ -233,7 +241,7 @@ def test_revived_ghost_is_not_frightened_even_after_an_energizer_on_the_way() ->
 
 
 def test_mode_change_while_entering_counts_as_inside() -> None:
-    # MECHANICS 9.6: a mode change while inside makes the ghost exit facing RIGHT.
+    # A scatter/chase change while inside makes the ghost exit facing RIGHT.
     ghost = eaten(GhostId.AMBUSHER, ENTRY, Direction.LEFT)
     ctx = make_ctx()
     ghost.tick(ctx)

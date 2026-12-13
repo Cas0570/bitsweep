@@ -1,4 +1,4 @@
-"""Score, lives, extra life and session high score (MECHANICS 11.1, 11.2, 8.4)."""
+"""Score, lives, extra life, the ghost-eating combo and the session high score."""
 
 import pytest
 
@@ -60,14 +60,14 @@ def _eat_ghosts(resolver: CollisionResolver, count: int) -> list[DomainEvent]:
 
 
 def test_a_new_game_starts_with_three_lives_and_no_score() -> None:
-    # MECHANICS 11.2: 3 lives (1 in play, 2 in reserve).
+    # 3 lives (1 in play, 2 in reserve).
     scores = ScoreKeeper()
 
     assert (scores.score, scores.lives, scores.high_score) == (0, STARTING_LIVES, 0)
 
 
 def test_points_for_dots_energizers_ghosts_and_bonus_items() -> None:
-    # MECHANICS 11.1: dot 10, energizer 50, ghosts per 8.4, bonus item per 3.2.
+    # Dot 10, energizer 50, ghosts 200/400/800/1600, bonus item per the level table.
     scores = ScoreKeeper()
     cherry_points = level_spec(1).bonus_points
     events: list[DomainEvent] = [
@@ -83,7 +83,7 @@ def test_points_for_dots_energizers_ghosts_and_bonus_items() -> None:
 
 
 def test_ghost_combo_across_two_energizers() -> None:
-    # MECHANICS 8.4: 200/400/800/1600 per energizer; the next energizer restarts at 200.
+    # 200/400/800/1600 per energizer; the next energizer restarts at 200.
     scores = ScoreKeeper()
     resolver = CollisionResolver()
 
@@ -99,7 +99,7 @@ def test_ghost_combo_across_two_energizers() -> None:
 
 
 def test_the_extra_life_is_awarded_once_when_the_score_reaches_10000() -> None:
-    # MECHANICS 11.2: one extra life, the first time the score reaches 10,000.
+    # One extra life, the first time the score reaches 10,000.
     scores = ScoreKeeper()
     scores.award([PelletEaten(PelletKind.DOT, EXTRA_LIFE_SCORE - DOT_POINTS, _POSITION)])
 
@@ -113,7 +113,7 @@ def test_the_extra_life_is_awarded_once_when_the_score_reaches_10000() -> None:
 
 
 def test_the_extra_life_is_not_awarded_again_after_losing_lives() -> None:
-    # MECHANICS 11.2: only the first time; losing lives does not re-arm it.
+    # Only the first time; losing lives does not re-arm it.
     scores = ScoreKeeper()
     scores.award([PelletEaten(PelletKind.DOT, EXTRA_LIFE_SCORE, _POSITION)])
 
@@ -125,7 +125,6 @@ def test_the_extra_life_is_not_awarded_again_after_losing_lives() -> None:
 
 
 def test_losing_lives_counts_down_to_zero() -> None:
-    # MECHANICS 11.2
     scores = ScoreKeeper()
 
     remaining = [scores.lose_life() for _ in range(STARTING_LIVES)]
@@ -136,7 +135,7 @@ def test_losing_lives_counts_down_to_zero() -> None:
 
 
 def test_the_high_score_follows_the_score_and_survives_a_new_game() -> None:
-    # MECHANICS 11.2: the high score is kept for the session.
+    # The high score is kept for the session.
     scores = ScoreKeeper()
     scores.award([PelletEaten(PelletKind.DOT, EXTRA_LIFE_SCORE, _POSITION)])
     high_after_first = scores.high_score
@@ -154,7 +153,7 @@ def test_the_high_score_follows_the_score_and_survives_a_new_game() -> None:
 
 
 def test_a_new_game_awards_the_extra_life_again() -> None:
-    # MECHANICS 11.2: "the first time" counts per game.
+    # "The first time" counts per game.
     scores = ScoreKeeper()
     scores.award([PelletEaten(PelletKind.DOT, EXTRA_LIFE_SCORE, _POSITION)])
 
@@ -177,7 +176,7 @@ def test_events_without_points_award_nothing() -> None:
 
 
 def test_starting_lives_is_injected_and_kept_for_new_games() -> None:
-    """T714: the settings screen picks the lives; MECHANICS 11.2 stays the default."""
+    """The settings screen can choose the starting lives; the arcade's 3 stays the default."""
     assert ScoreKeeper().starting_lives == STARTING_LIVES
     scores = ScoreKeeper(starting_lives=5)
     assert (scores.lives, scores.starting_lives) == (5, 5)

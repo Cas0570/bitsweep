@@ -1,4 +1,7 @@
-"""The phases of the game flow as states (MECHANICS 2.2, ARCHITECTURE 4.4)."""
+"""The phases of the game flow (READY, PLAYING, freezes, DYING, LEVEL_CLEAR, GAME_OVER).
+
+Each phase is one State object.
+"""
 
 from __future__ import annotations
 
@@ -41,7 +44,7 @@ class GamePhase(ABC):
     @property
     @abstractmethod
     def kind(self) -> GamePhaseKind:
-        """Return which phase of MECHANICS 2.2 this is."""
+        """Return which game-flow phase this is."""
 
     @property
     def elapsed_ticks(self) -> int:
@@ -103,11 +106,14 @@ class GamePhase(ABC):
         if next_phase is not None:
             return next_phase
         self._elapsed_ticks += 1
+        # A timed phase finishes on the tick its elapsed count reaches its duration. A ``None``
+        # duration never matches, so PLAYING ends only through an event. A phase whose
+        # ``_finish`` returns itself (GAME_OVER) keeps counting past its duration.
         if self._elapsed_ticks == self._duration_ticks:
             return self._finish(world, events)
         return self
 
-    def _run(
+    def _run(  # ruff: ignore[no-self-use]
         self,
         world: World,  # noqa: ARG002
         intent: Intent,  # noqa: ARG002
@@ -122,7 +128,7 @@ class GamePhase(ABC):
 
 
 class Ready(GamePhase):
-    """READY!: actors at their start positions, nothing moves (MECHANICS 2.2)."""
+    """READY!: actors at their start positions, nothing moves."""
 
     def __init__(self, duration_ticks: int, actors_hidden_first_half: bool) -> None:
         """Start a READY phase.
@@ -132,7 +138,7 @@ class Ready(GamePhase):
             actors_hidden_first_half: Whether the actors appear only for the second half.
         """
         super().__init__(duration_ticks)
-        # MECHANICS 2.2: on a new game the actors appear for the second half.
+        # On a new game the actors appear only for the second half of READY.
         self.__actors_appear_at = duration_ticks // 2 if actors_hidden_first_half else 0
 
     @classmethod
@@ -190,11 +196,11 @@ class Playing(GamePhase):
     def _run(self, world: World, intent: Intent, events: list[DomainEvent]) -> GamePhase | None:
         events.extend(world.step(intent))
         if world.pellets.is_cleared:
-            world.bonus.remove()  # MECHANICS 11.3: removed at level end.
+            world.bonus.remove()  # The bonus item is removed at level end.
             events.append(LevelCleared(world.level_number))
             return LevelClear()
         if world.is_player_caught:
-            world.bonus.remove()  # MECHANICS 2.2, 11.3: gone on death.
+            world.bonus.remove()  # The bonus item disappears when the player dies.
             return Dying()
         if world.eaten_ghosts:
             return GhostEatenFreeze(world.eaten_ghosts)
@@ -205,7 +211,7 @@ class GhostEatenFreeze(GamePhase):
     """GHOST_EATEN: everything freezes, eaten ghosts show their points, the player hides."""
 
     def __init__(self, eaten: tuple[GhostEaten, ...]) -> None:
-        """Freeze for ``GHOST_EATEN_FREEZE_TICKS`` (MECHANICS 2.2, 8.4).
+        """Freeze for ``GHOST_EATEN_FREEZE_TICKS``.
 
         Args:
             eaten: The ghosts eaten on the tick that started the freeze.
@@ -237,7 +243,7 @@ class Dying(GamePhase):
     """DYING: a freeze with the ghosts visible, then the ghosts hide and the player dies."""
 
     def __init__(self) -> None:
-        """Run the freeze and the death animation (MECHANICS 2.2)."""
+        """Run the freeze and the death animation."""
         super().__init__(DEATH_FREEZE_TICKS + DEATH_ANIMATION_TICKS)
 
     @property
@@ -258,7 +264,7 @@ class Dying(GamePhase):
     @override
     def _finish(self, world: World, events: list[DomainEvent]) -> GamePhase:
         if world.scores.lose_life() == 0:
-            events.append(GameOverEvent(world.score))
+            events.append(GameOverEvent(world.scores.score))
             return GameOver()
         world.restart_life()
         return Ready.new_round()
@@ -268,7 +274,7 @@ class LevelClear(GamePhase):
     """LEVEL_CLEAR: a freeze, then the maze flashes; the next level follows."""
 
     def __init__(self) -> None:
-        """Run the freeze and the maze flash (MECHANICS 2.2)."""
+        """Run the freeze and the maze flash."""
         super().__init__(LEVEL_CLEAR_FREEZE_TICKS + MAZE_FLASH_TICKS)
 
     @property
@@ -288,12 +294,12 @@ class LevelClear(GamePhase):
 
     @override
     def _finish(self, world: World, events: list[DomainEvent]) -> GamePhase:
-        world.start_level(world.level_number + 1)  # MECHANICS 2.3: unbounded.
+        world.start_level(world.level_number + 1)  # Unbounded: no level-256 overflow.
         return Ready.new_round()
 
 
 class GameOver(GamePhase):
-    """GAME_OVER: the text shows, then the game is finished (MECHANICS 2.2)."""
+    """GAME_OVER: the text shows, then the game is finished."""
 
     def __init__(self) -> None:
         """Show GAME OVER for ``GAME_OVER_TICKS``."""

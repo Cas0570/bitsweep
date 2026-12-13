@@ -1,7 +1,13 @@
-"""Optional access to the user's local, gitignored themes (D-050) from tests."""
+"""Optional access to the user's local, gitignored themes from tests."""
+
+from collections.abc import Callable
+from importlib.resources.abc import Traversable
 
 from pacman.resources.manifest import ThemeError
 from pacman.resources.theme import Theme, ThemeLoader
+
+# The type of the ``themes_root`` fixture: points ``ThemeLoader`` at another themes folder.
+type UseRoot = Callable[[Traversable | None], None]
 
 
 def load_local_theme(name: str) -> Theme | None:

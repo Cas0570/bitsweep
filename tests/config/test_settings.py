@@ -6,20 +6,15 @@ import pygame
 import pytest
 
 from pacman.app import App, main
-from pacman.config.constants import STARTING_LIVES
+from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, STARTING_LIVES
 from pacman.config.settings import (
-    DEFAULT_THEME_NAME,
     Settings,
     load_settings,
     save_settings,
 )
 from pacman.controls.keyboard import KeyboardController
 from pacman.core.direction import Direction
-from pacman.resources.theme import DEFAULT_THEME
-
-
-def test_default_theme_name_matches_resources() -> None:
-    assert DEFAULT_THEME_NAME == DEFAULT_THEME
+from tests.support.files import fail_writes_halfway
 
 
 def test_round_trip(tmp_path: Path) -> None:
@@ -70,6 +65,31 @@ def test_invalid_file_gives_defaults_and_warns(
     assert caplog.records
 
 
+@pytest.mark.parametrize(
+    "content",
+    [b"\xff\xfe{\x00", b'{"theme": "\xe9t\xe9"}', b"[" * 100_000],
+    ids=["utf16-bom", "latin1", "deeply-nested"],
+)
+def test_undecodable_or_too_deep_file_gives_defaults_and_warns_once(
+    content: bytes, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "settings.json"
+    path.write_bytes(content)
+    with caplog.at_level(logging.WARNING):
+        assert load_settings(path) == Settings()
+    assert len(caplog.records) == 1
+
+
+def test_directory_at_settings_path_gives_defaults_and_warns_once(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "settings.json"
+    path.mkdir()
+    with caplog.at_level(logging.WARNING):
+        assert load_settings(path) == Settings()
+    assert len(caplog.records) == 1
+
+
 def test_invalid_fields_fall_back_individually(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -82,6 +102,36 @@ def test_invalid_fields_fall_back_individually(
     with caplog.at_level(logging.WARNING):
         assert load_settings(path) == Settings()
     assert len(caplog.records) == 5
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("scale", True),
+        ("scale", 0),
+        ("scale", 2.0),
+        ("fullscreen", 1),
+        ("volume", True),
+        ("volume", -0.1),
+        ("volume", "1"),
+        ("theme", ""),
+        ("theme", None),
+        ("starting_lives", 6),
+    ],
+)
+def test_each_invalid_field_logs_its_name_and_value(
+    field: str, value: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        loaded = Settings.from_json({field: value})
+    assert loaded == Settings()
+    assert caplog.messages == [f"Ignoring invalid setting {field}={value!r}"]
+
+
+def test_an_integer_volume_is_read_as_a_float() -> None:
+    loaded = Settings.from_json({"volume": 0, "scale": 5, "fullscreen": True, "theme": "x"})
+    assert (loaded.volume, loaded.scale, loaded.fullscreen, loaded.theme) == (0.0, 5, True, "x")
+    assert type(loaded.volume) is float
 
 
 def test_valid_fields_survive_invalid_ones(tmp_path: Path) -> None:
@@ -98,6 +148,23 @@ def test_unwritable_path_does_not_crash(tmp_path: Path, caplog: pytest.LogCaptur
     with caplog.at_level(logging.WARNING):
         save_settings(Settings(), blocker / "settings.json")
     assert caplog.records
+
+
+def test_failed_write_keeps_the_previous_file_and_leaves_no_temp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A crash or full disk mid-write must not cut the saved settings short."""
+    path = tmp_path / "settings.json"
+    save_settings(Settings(scale=4), path)
+    before = path.read_bytes()
+    fail_writes_halfway(monkeypatch)
+    with caplog.at_level(logging.WARNING):
+        save_settings(Settings(scale=2), path)
+    monkeypatch.undo()
+    assert "Cannot save settings" in caplog.text
+    assert path.read_bytes() == before
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["settings.json"]
+    assert load_settings(path).scale == 4
 
 
 def test_custom_bindings_move_keys() -> None:
@@ -118,9 +185,7 @@ def test_unknown_key_name_uses_default() -> None:
     assert controller.intent().direction is Direction.UP
 
 
-def test_saved_scale_applies_and_cli_overrides(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_saved_scale_applies_and_cli_overrides(tmp_path: Path) -> None:
     path = tmp_path / "settings.json"
     save_settings(Settings(scale=2), path)
     assert App(settings_path=path)._scale == 2
@@ -145,7 +210,10 @@ def test_f11_toggles_fullscreen_and_saves(tmp_path: Path, monkeypatch: pytest.Mo
 
     def record_set_mode(size: tuple[int, int], flags: int = 0) -> pygame.Surface:
         modes.append(flags & pygame.FULLSCREEN)
-        return set_mode(size, flags & ~pygame.FULLSCREEN)
+        # The dummy driver has no desktop: open a native-size window instead of the (0, 0)
+        # "desktop size" request that fullscreen uses.
+        windowed_size = (SCREEN_WIDTH, SCREEN_HEIGHT) if flags & pygame.FULLSCREEN else size
+        return set_mode(windowed_size, flags & ~pygame.FULLSCREEN)
 
     monkeypatch.setattr(pygame.event, "get", get_events)
     monkeypatch.setattr(pygame.display, "set_mode", record_set_mode)

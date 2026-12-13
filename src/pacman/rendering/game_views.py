@@ -1,4 +1,4 @@
-"""The views of a running game, shared by play and replay (T715)."""
+"""The views of a running game, shared by play and replay."""
 
 from __future__ import annotations
 
@@ -46,7 +46,9 @@ class GameViews:
             self._player_view.update()
             for _, ghost_view in self._ghost_views:
                 ghost_view.update()
-        self._player_view.update_ready(phase.kind == GamePhaseKind.READY)
+        # These run outside moves_actors: they must also see the frozen phases (READY, DYING,
+        # LEVEL_CLEAR) in which the actors do not move.
+        self._player_view.update_ready(phase.kind is GamePhaseKind.READY)
         self._player_view.update_death(phase.is_player_dying)
         self._maze_view.set_flashing(phase.is_maze_flashing)
         self._maze_view.update()
@@ -61,7 +63,7 @@ class GameViews:
         if phase.player_visible:
             self._player_view.draw(surface)
         if phase.ghosts_visible:
-            # MECHANICS 2.2: during GHOST_EATEN the eaten ghosts show their points instead.
+            # While the game freezes for an eaten ghost, its points are drawn in its place.
             eaten = {event.ghost for event in phase.eaten_ghosts}
             for ghost_id, ghost_view in self._ghost_views:
                 if ghost_id not in eaten:

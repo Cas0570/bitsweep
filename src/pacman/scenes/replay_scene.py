@@ -1,15 +1,17 @@
-"""Play back a saved game with the normal views and sounds (T715)."""
+"""Play back a saved game with the normal views and sounds."""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from typing import Final
 
 import pygame
 
-from pacman.audio.sound_manager import DEFAULT_VOLUME, SoundManager
+from pacman.audio.sound_manager import SoundManager
 from pacman.audio.sound_player import PygameSoundPlayer, SoundPlayer
-from pacman.config.constants import SCREEN_COLS
+from pacman.config.constants import MESSAGE_ROW, SCREEN_COLS
+from pacman.config.settings import DEFAULT_VOLUME
 from pacman.core.events import EventBus
 from pacman.data.replay_store import SavedReplay
 from pacman.domain.game_flow import GameFlow
@@ -21,12 +23,11 @@ from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
-_LOG = logging.getLogger(__name__)
+_LOG: Final = logging.getLogger(__name__)
 
-REPLAY_FINISHED_TEXT = "REPLAY FINISHED"
-REPLAY_MISMATCH_TEXT = "REPLAY DIFFERS"  # the final state hash does not match the saved one
-_TEXT_ROW = 20  # the READY! row (MECHANICS 2.2), as PAUSED uses
-_BACK_KEYS = (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
+_REPLAY_FINISHED_TEXT: Final = "REPLAY FINISHED"
+_REPLAY_MISMATCH_TEXT: Final = "REPLAY DIFFERS"  # the final state hash does not match the saved one
+_BACK_KEYS: Final = (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
 class ReplayScene(Scene):
@@ -38,7 +39,7 @@ class ReplayScene(Scene):
     ``REPLAY FINISHED`` (or ``REPLAY DIFFERS``) until Escape or Enter.
     """
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         theme: Theme,
         replay: SavedReplay,
@@ -103,13 +104,14 @@ class ReplayScene(Scene):
         if self.is_finished:
             return
         intents = self._replay.recording.intents
+        # One recorded intent per update, so playback runs at the game's real tick rate.
         if self._index < len(intents):
             for event in self._replayer.step(self._flow, intents[self._index]):
                 self._bus.publish(event)
             self._index += 1
             self._sounds.update()
             self._views.update()
-        if self._index >= len(intents):
+        if self._index >= len(intents):  # right after the last tick: check the state hash
             self._finish()
 
     def _finish(self) -> None:
@@ -123,6 +125,6 @@ class ReplayScene(Scene):
         self._views.draw(surface)
         if self._matches is None:
             return
-        text = REPLAY_FINISHED_TEXT if self._matches else REPLAY_MISMATCH_TEXT
+        text = _REPLAY_FINISHED_TEXT if self._matches else _REPLAY_MISMATCH_TEXT
         col = (SCREEN_COLS - len(text)) // 2
-        self._font.draw(surface, text, col, _TEXT_ROW, self._accent_color)
+        self._font.draw(surface, text, col, MESSAGE_ROW, self._accent_color)

@@ -1,3 +1,5 @@
+"""Base class for actors that move in whole-pixel steps on fixed ticks."""
+
 from abc import ABC, abstractmethod
 
 from pacman.config.constants import BASE_SPEED_PX_PER_TICK, TUNNEL_ROW
@@ -5,6 +7,25 @@ from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
 from pacman.domain.context import TickContext
 from pacman.domain.maze import Maze
+
+
+def neighbor(tile: TilePos, direction: Direction) -> TilePos:
+    """Return the adjacent tile, wrapping horizontally through the tunnel.
+
+    Args:
+        tile: The tile to step from.
+        direction: The direction of the step.
+
+    Returns:
+        The neighbouring tile, with the column wrapped on the tunnel row.
+    """
+    target = tile.step(direction)
+    # The tunnel row is a 32-tile virtual ring (cols -2..29); wrap through the pixel centre so
+    # the column lands back in that range.
+    if direction.is_horizontal and target.row == TUNNEL_ROW:
+        center = target.center
+        target = PixelPos(Maze.wrap_x(center.x), center.y).tile
+    return target
 
 
 class Actor(ABC):
@@ -32,6 +53,8 @@ class Actor(ABC):
 
     def tick(self, ctx: TickContext) -> None:
         """Accumulate the tick's movement and dispatch each whole pixel."""
+        # speed_pct is a percentage of the base speed; the accumulator is in pixels. Each whole
+        # pixel runs the turn logic separately, so a tile centre is never skipped.
         self.__subpixel += self.speed_pct(ctx) / 100 * BASE_SPEED_PX_PER_TICK
         while self.__subpixel >= 1:
             self.__subpixel -= 1

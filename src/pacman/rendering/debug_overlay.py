@@ -12,7 +12,7 @@ from pacman.domain.world import World
 from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
 
-# Debug-only colours, chosen for this overlay (presentation is original, D-015).
+# Debug-only colours chosen for this overlay; not taken from the arcade.
 _GRID_COLOR = pygame.Color(255, 255, 255, 40)
 _TARGET_COLORS = MappingProxyType(
     {

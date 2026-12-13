@@ -1,4 +1,4 @@
-"""The bonus item: spawn, lifetime, pickup and points display (MECHANICS 11.3, 3.2)."""
+"""The bonus item: spawn, lifetime, pickup and points display."""
 
 from __future__ import annotations
 
@@ -24,10 +24,11 @@ if TYPE_CHECKING:
 class BonusItem:
     """Show the level's bonus item twice per level and report when it is eaten or expires.
 
-    ``on_pellets_eaten`` spawns the item when the level's pellet count reaches
-    70 and again at 170, with a lifetime of ``540 + rng.randrange(60)`` ticks.
-    Each ``tick`` either lets the player on tile (13, 20) eat it or counts its
-    lifetime down. After a pickup the points stay visible for
+    ``on_pellets_eaten`` spawns the item when the level's eaten-pellet count
+    reaches each value of ``BONUS_SPAWN_PELLETS``, with a lifetime of
+    ``BONUS_MIN_LIFETIME_TICKS`` plus a random ``0 .. BONUS_LIFETIME_RANDOM_TICKS - 1``
+    ticks. Each ``tick`` either lets the player on ``BONUS_TILE`` eat it or counts
+    its lifetime down. After a pickup the points stay visible for
     ``BONUS_POINTS_DISPLAY_TICKS``. ``remove`` clears it silently (player death,
     level end).
     """
@@ -48,17 +49,21 @@ class BonusItem:
 
     @property
     def kind(self) -> BonusKind:
-        """Return the level's item kind (MECHANICS 3.2)."""
+        """Return the level's item kind."""
         return self.__spec.bonus_kind
 
     @property
     def points(self) -> int:
-        """Return the points the level's item awards (MECHANICS 3.2)."""
+        """Return the points the level's item awards."""
         return self.__spec.bonus_points
 
     @property
     def position(self) -> PixelPos:
-        """Return the item's center point in the maze."""
+        """Return the item's center point in pixels, for drawing.
+
+        Pickup does not use this point: the player eats the item by standing on
+        ``BONUS_TILE``.
+        """
         return BONUS_POSITION
 
     @property
@@ -77,15 +82,15 @@ class BonusItem:
         return self.points if self.__display_remaining > 0 else None
 
     def on_pellets_eaten(self, eaten: int, rng: GameRng) -> BonusSpawned | None:
-        """Spawn the item when the level's eaten pellets reach a spawn count (MECHANICS 11.3).
+        """Spawn the item when the level's eaten pellets reach a spawn count.
 
         Args:
             eaten: Pellets (dots and energizers) eaten this level so far.
             rng: The game RNG that draws the lifetime.
 
         Returns:
-            ``BonusSpawned`` the first time ``eaten`` reaches 70 or 170 this
-            level, otherwise ``None``.
+            ``BonusSpawned`` the first time ``eaten`` reaches a value of
+            ``BONUS_SPAWN_PELLETS`` this level, otherwise ``None``.
         """
         if eaten not in BONUS_SPAWN_PELLETS or eaten in self.__spawned:
             return None
@@ -95,7 +100,7 @@ class BonusItem:
         return BonusSpawned(self.kind, self.position)
 
     def tick(self, player_tile: TilePos) -> BonusEaten | BonusExpired | None:
-        """Run one tick of the pickup check and the lifetime (MECHANICS 2.1 step 7).
+        """Run one tick of the pickup check and the lifetime.
 
         Args:
             player_tile: The player's tile this tick.
@@ -108,6 +113,7 @@ class BonusItem:
             self.__display_remaining -= 1
         if not self.is_active:
             return None
+        # Pickup is by tile, not by pixel overlap with ``position``.
         if player_tile == BONUS_TILE:
             self.__remaining = 0
             self.__display_remaining = BONUS_POINTS_DISPLAY_TICKS

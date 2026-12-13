@@ -4,12 +4,11 @@ import pytest
 
 from pacman.core.direction import Direction
 from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.ghost import Ghost
 from pacman.domain.context import TickContext
 from pacman.domain.enums import GhostMode
-from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
+from tests.support.contexts import tick_context
 
 MAX_TICKS = 2000
 
@@ -30,17 +29,7 @@ class TargetGhost(Ghost):
 
 
 def make_ctx(maze: Maze, mode: GhostMode = GhostMode.CHASE) -> TickContext:
-    return TickContext(
-        maze=maze,
-        level=level_spec(1),
-        global_mode=mode,
-        fright_active=False,
-        player_tile=TilePos(0, 0),
-        player_direction=Direction.RIGHT,
-        chaser_tile=TilePos(0, 0),
-        pellets_remaining=0,
-        rng=GameRng(1),
-    )
+    return tick_context(maze, mode=mode, player_direction=Direction.RIGHT, pellets_remaining=0)
 
 
 def tick_until(ghost: Ghost, ctx: TickContext, done: Callable[[], bool]) -> None:
@@ -59,14 +48,14 @@ JUNCTION = TilePos(4, 2)
 
 
 def test_target_tile_uses_scatter_target_in_scatter_and_chase_target_in_chase() -> None:
-    # ARCHITECTURE 4.2
     ghost = TargetGhost(TilePos(1, 2).center, Direction.RIGHT, TilePos(9, 9))
     assert ghost.target_tile(make_ctx(JUNCTION_MAZE, GhostMode.SCATTER)) == TilePos(-5, -5)
     assert ghost.target_tile(make_ctx(JUNCTION_MAZE, GhostMode.CHASE)) == TilePos(9, 9)
 
 
 def test_plans_on_entering_the_previous_tile_and_turns_at_the_center() -> None:
-    # MECHANICS 5.1
+    # A ghost plans its turn one tile ahead: on entering a tile it decides what to do
+    # at the center of the next one.
     ctx = make_ctx(JUNCTION_MAZE)
     ghost = TargetGhost(TilePos(1, 2).center, Direction.RIGHT, TilePos(4, -9))
 
@@ -82,7 +71,6 @@ def test_plans_on_entering_the_previous_tile_and_turns_at_the_center() -> None:
 
 
 def test_uses_the_new_target_for_the_next_plan() -> None:
-    # MECHANICS 5.1
     ctx = make_ctx(JUNCTION_MAZE)
     ghost = TargetGhost(TilePos(1, 2).center, Direction.RIGHT, TilePos(4, -9))
 
@@ -94,7 +82,7 @@ def test_uses_the_new_target_for_the_next_plan() -> None:
 
 
 def test_never_reverses_on_its_own() -> None:
-    # MECHANICS 5.3: the target sits behind the ghost on a ring corridor.
+    # The target sits behind the ghost on a ring corridor.
     maze = Maze.from_rows(["#####", "#   #", "# # #", "#   #", "#####"], row_offset=0)
     ctx = make_ctx(maze)
     ghost = TargetGhost(TilePos(1, 1).center, Direction.RIGHT, TilePos(0, 1))
@@ -108,7 +96,7 @@ def test_never_reverses_on_its_own() -> None:
 
 
 def test_no_up_tile_blocks_the_upward_turn() -> None:
-    # MECHANICS 1.3, 5.2 (c): (12, 14) is a no-up tile.
+    # (12, 14) is a no-up tile: a ghost in scatter/chase may not choose UP there.
     rows = ["#" * 12 + " " + "#" * 4, "#" + " " * 15 + "#", "#" * 17]
     ctx = make_ctx(Maze.from_rows(rows, row_offset=13))
     ghost = TargetGhost(TilePos(9, 14).center, Direction.RIGHT, TilePos(12, 0))
@@ -119,7 +107,7 @@ def test_no_up_tile_blocks_the_upward_turn() -> None:
 
 
 def test_same_junction_without_no_up_turns_up() -> None:
-    # MECHANICS 5.2: control case for the no-up test, one row lower.
+    # Control case for the no-up test, one row lower.
     rows = ["#" * 12 + " " + "#" * 4, "#" + " " * 15 + "#", "#" * 17]
     ctx = make_ctx(Maze.from_rows(rows, row_offset=12))
     ghost = TargetGhost(TilePos(9, 13).center, Direction.RIGHT, TilePos(12, 0))
@@ -130,7 +118,7 @@ def test_same_junction_without_no_up_turns_up() -> None:
 
 
 def test_reversal_waits_for_the_next_tile() -> None:
-    # MECHANICS 5.4
+    # A forced reversal takes effect when the ghost enters its next tile.
     maze = Maze.from_rows(["#########", "#       #", "#########"], row_offset=0)
     ctx = make_ctx(maze)
     ghost = TargetGhost(TilePos(2, 1).center, Direction.RIGHT, TilePos(20, 1))
@@ -154,7 +142,7 @@ def test_reversal_waits_for_the_next_tile() -> None:
 
 
 def test_after_a_reversal_the_ghost_replans_with_the_reversed_direction() -> None:
-    # MECHANICS 5.4: back at the junction it turns toward the target, not onward.
+    # Back at the junction it turns toward the target, not onward.
     ctx = make_ctx(JUNCTION_MAZE)
     ghost = TargetGhost(TilePos(4, 2).center, Direction.RIGHT, TilePos(4, 30))
     ghost.tick(ctx)
@@ -168,7 +156,6 @@ def test_after_a_reversal_the_ghost_replans_with_the_reversed_direction() -> Non
 
 
 def test_reset_clears_a_pending_reversal() -> None:
-    # MECHANICS 5.4
     ghost = TargetGhost(TilePos(2, 2).center, Direction.RIGHT, TilePos(0, 0))
     ghost.request_reversal()
     ghost.reset(TilePos(2, 2).center, Direction.LEFT)
@@ -177,7 +164,7 @@ def test_reset_clears_a_pending_reversal() -> None:
 
 
 def test_moves_at_the_level_ghost_speed() -> None:
-    # MECHANICS 5.5 rule 6: a roaming ghost off the tunnel
+    # A roaming ghost off the tunnel, not in Elroy, moves at the level's normal ghost speed.
     ctx = make_ctx(JUNCTION_MAZE)
     ghost = TargetGhost(TilePos(1, 2).center, Direction.RIGHT, TilePos(0, 0))
     assert ghost.speed_pct(ctx) == ctx.level.ghost_speed_pct

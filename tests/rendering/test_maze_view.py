@@ -8,19 +8,19 @@ from pacman.config.constants import (
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.geometry import TilePos
 from pacman.domain.maze import Maze
 from pacman.domain.pellets import PelletField
 from pacman.rendering.maze_view import MazeView, PelletView
 from pacman.rendering.screen import VirtualScreen
 from pacman.resources.manifest import PelletSprite, PelletSprites, PelletStyle
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 
 
 def test_maze_view_draws_wall_edges_and_door_with_four_flashes() -> None:
-    # ASSETS 3.2 and MECHANICS 2.2
     maze = Maze.from_rows(("#####", "#. .#", "##-##", "##H##"), row_offset=0)
-    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME), maze_image=None)
+    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME_NAME), maze_image=None)
     view = MazeView(maze, theme)
     surface = VirtualScreen().surface
     edge = (12, 6)
@@ -47,10 +47,9 @@ def test_maze_view_draws_wall_edges_and_door_with_four_flashes() -> None:
 
 
 def test_pellet_view_blinks_and_draws_the_live_field() -> None:
-    # ASSETS 3.2
     maze = Maze.from_rows((".o",), row_offset=1)
     pellets = PelletField.from_maze(maze)
-    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME), maze_image=None)
+    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME_NAME), maze_image=None)
     view = PelletView(pellets, theme)
     surface = VirtualScreen().surface
     pellet = theme.colors["pellet"]
@@ -77,9 +76,9 @@ def test_pellet_view_blinks_and_draws_the_live_field() -> None:
 
 
 def test_dots_are_centered_in_the_drawn_corridor() -> None:
-    # ASSETS 3.2: measure rendered pixels, free space between wall lines.
+    # Measure rendered pixels, free space between wall lines.
     maze = Maze.from_rows(("###", "#.#", "###"), row_offset=0)
-    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME), maze_image=None)
+    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME_NAME), maze_image=None)
     surface = VirtualScreen().surface
     MazeView(maze, theme).draw(surface)
     wall, y = theme.colors["wall"], 12
@@ -93,10 +92,10 @@ def test_dots_are_centered_in_the_drawn_corridor() -> None:
 
 
 def test_wall_outline_is_inset_and_corners_are_bevelled() -> None:
-    # ASSETS 3.2: lines sit _WALL_INSET (1) px inside the wall tile, so the 8 px tile shows a
+    # Lines sit _WALL_INSET (1) px inside the wall tile, so the 8 px tile shows a
     # 10 px corridor; right-angle turns lose their corner pixel.
     maze = Maze.from_rows(("###", "#.#", "###"), row_offset=0)
-    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME), maze_image=None)
+    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME_NAME), maze_image=None)
     surface = VirtualScreen().surface
     MazeView(maze, theme).draw(surface)
     wall = theme.colors["wall"]
@@ -111,9 +110,9 @@ def test_wall_outline_is_inset_and_corners_are_bevelled() -> None:
 
 
 def test_theme_maze_image_replaces_generated_walls_and_flashes() -> None:
-    # T707 / D-050: optional wall artwork; flash recolours it.
+    # Optional wall artwork; flash recolours it.
     maze = Maze.from_rows(("#####", "#. .#", "##-##", "##H##"), row_offset=0)
-    base = ThemeLoader.load(DEFAULT_THEME)
+    base = ThemeLoader.load(DEFAULT_THEME_NAME)
     image = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
     image.set_at((3, 3), (1, 2, 3, 255))
     theme = dataclasses.replace(base, maze_image=image)
@@ -128,9 +127,9 @@ def test_theme_maze_image_replaces_generated_walls_and_flashes() -> None:
 
 
 def test_maze_png_of_generated_walls_renders_like_the_code_fallback() -> None:
-    # D-051: maze.png and the code fallback draw identical classic-maze walls.
+    # maze.png and the code fallback draw identical classic-maze walls.
     maze = Maze.classic()
-    packaged = ThemeLoader.load(DEFAULT_THEME)
+    packaged = ThemeLoader.load(DEFAULT_THEME_NAME)
     generated = dataclasses.replace(packaged, maze_image=None)
     from_png, from_code = VirtualScreen().surface, VirtualScreen().surface
     MazeView(maze, packaged).draw(from_png)
@@ -140,7 +139,7 @@ def test_maze_png_of_generated_walls_renders_like_the_code_fallback() -> None:
 
 def test_manifest_door_offset_moves_the_door_bar_down() -> None:
     maze = Maze.from_rows(("#####", "#. .#", "##-##", "##H##"), row_offset=0)
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     shifted = dataclasses.replace(
         theme, manifest=dataclasses.replace(theme.manifest, door_offset_y=2), maze_image=None
     )
@@ -157,7 +156,7 @@ def test_manifest_door_offset_moves_the_door_bar_down() -> None:
 
 def _open_run(surface: pygame.Surface, start: tuple[int, int], step: tuple[int, int]) -> int:
     """Count non-wall pixels from start (exclusive) along step until a wall pixel."""
-    wall = ThemeLoader.load(DEFAULT_THEME).colors["wall"]
+    wall = ThemeLoader.load(DEFAULT_THEME_NAME).colors["wall"]
     count = 0
     x, y = start
     while surface.get_at((x + step[0] * (count + 1), y + step[1] * (count + 1)))[:3] != wall:
@@ -166,12 +165,12 @@ def _open_run(surface: pygame.Surface, start: tuple[int, int], step: tuple[int, 
 
 
 def test_default_pellets_are_centred_between_the_generated_wall_lines() -> None:
-    # D-054: measured against the wall pixels, not the tile edges; one-tile-wide corridors.
+    # Measured against the wall pixels, not the tile edges; one-tile-wide corridors.
     maze = Maze.from_rows(
         ("#########", "#.o.....#", "#######.#", "#######.#", "#######.#", "#########"),
         row_offset=0,
     )
-    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME), maze_image=None)
+    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME_NAME), maze_image=None)
     surface = VirtualScreen().surface
     MazeView(maze, theme).draw(surface)
     PelletView(PelletField.from_maze(maze), theme).draw(surface, 0)
@@ -199,9 +198,9 @@ def test_default_pellets_are_centred_between_the_generated_wall_lines() -> None:
 
 
 def test_pellet_view_applies_the_manifest_pellet_style() -> None:
-    # D-054: optional manifest `pellets`: dot size and offset, energizer row widths.
+    # Optional manifest `pellets`: dot size and offset, energizer row widths.
     maze = Maze.from_rows((".o",), row_offset=1)
-    base = ThemeLoader.load(DEFAULT_THEME)
+    base = ThemeLoader.load(DEFAULT_THEME_NAME)
     style = PelletStyle(dot_size=1, dot_offset=(2, 5), energizer_rows=(2, 4, 4, 2))
     theme = dataclasses.replace(
         base,
@@ -230,9 +229,9 @@ def test_pellet_view_applies_the_manifest_pellet_style() -> None:
 
 
 def test_pellet_sprites_draw_the_same_pixels_as_the_numeric_fallback() -> None:
-    # D-054: the synthetic theme's sheet pictures equal what the code defaults draw.
+    # The synthetic theme's sheet pictures equal what the code defaults draw.
     maze = Maze.from_rows((".o.",), row_offset=1)
-    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME), maze_image=None)
+    theme = dataclasses.replace(ThemeLoader.load(DEFAULT_THEME_NAME), maze_image=None)
     assert theme.manifest.pellet_sprites.dot is not None
     fallback_manifest = dataclasses.replace(theme.manifest, pellet_sprites=PelletSprites())
     fallback = dataclasses.replace(theme, manifest=fallback_manifest)
@@ -246,7 +245,7 @@ def test_pellet_sprites_draw_the_same_pixels_as_the_numeric_fallback() -> None:
 
 def test_pellet_sprites_use_their_rect_and_offset() -> None:
     maze = Maze.from_rows((".o",), row_offset=1)
-    base = ThemeLoader.load(DEFAULT_THEME)
+    base = ThemeLoader.load(DEFAULT_THEME_NAME)
     sheet = pygame.Surface((16, 16), pygame.SRCALPHA)
     sheet.fill((255, 0, 0), (0, 0, 1, 1))
     sheet.fill((0, 255, 0), (4, 4, 2, 2))

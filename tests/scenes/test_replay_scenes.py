@@ -1,22 +1,24 @@
-"""Recording games in play and the replay list and playback screens (T715)."""
+"""Recording games in play and the replay list and playback screens."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pygame
 
-from pacman.app import App, MenuScreen
+from pacman.app import App
 from pacman.config.constants import READY_NEW_GAME_TICKS, RNG_SEED
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
-from pacman.domain.replay import InputReplayer, Recording, world_state_hash
+from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
 from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import DEFAULT_THEME, ThemeLoader
+from pacman.resources.theme import ThemeLoader
 from pacman.scenes.menu_scene import MenuScene
 from pacman.scenes.play_scene import PlayScene
 from pacman.scenes.replay_list_scene import (
@@ -26,15 +28,14 @@ from pacman.scenes.replay_list_scene import (
     entry_columns,
 )
 from pacman.scenes.replay_scene import ReplayScene
-from pacman.scenes.scene import Scene
 from pacman.scenes.title_scene import TitleScene
 from tests.audio.test_sound_manager import FakePlayer
+from tests.support.app_state import active_scene
+from tests.support.intents import NO_INTENT
+from tests.support.pygame_events import key_down
+from tests.support.replay import replay_recording
 
 _START = datetime(2026, 12, 8, 9, 5)
-
-
-def _key(key: int) -> pygame.event.Event:
-    return pygame.event.Event(pygame.KEYDOWN, key=key)
 
 
 def _blank() -> bytes:
@@ -56,8 +57,16 @@ def _saved(count: int) -> tuple[SavedReplay, ...]:
     )
 
 
-def _played(ticks: int, seed: int = RNG_SEED, lives: int = 3) -> SavedReplay:
-    """Play a scripted game through ``PlayScene`` and return what it would save."""
+def _played(
+    ticks: int,
+    seed: int = RNG_SEED,
+    lives: int = 3,
+    extra_keys: Mapping[int, int] | None = None,
+) -> SavedReplay:
+    """Play a scripted game through ``PlayScene`` and return what it would save.
+
+    ``extra_keys`` maps a tick to a key pressed just before that tick's update.
+    """
     ended: list[SavedReplay] = []
     scores = ScoreKeeper(high_score=777, starting_lives=lives)
 
@@ -75,7 +84,7 @@ def _played(ticks: int, seed: int = RNG_SEED, lives: int = 3) -> SavedReplay:
         )
 
     scene = PlayScene(
-        ThemeLoader.load(DEFAULT_THEME),
+        ThemeLoader.load(DEFAULT_THEME_NAME),
         player=FakePlayer(),
         scores=scores,
         on_exit=lambda: None,
@@ -85,9 +94,11 @@ def _played(ticks: int, seed: int = RNG_SEED, lives: int = 3) -> SavedReplay:
     keys = (pygame.K_a, pygame.K_w, pygame.K_d, pygame.K_s)
     for tick in range(ticks):
         if tick % 40 == 0:
-            scene.handle_event(_key(keys[(tick // 40) % 4]))
+            scene.handle_event(key_down(keys[(tick // 40) % 4]))
+        if extra_keys is not None and tick in extra_keys:
+            scene.handle_event(key_down(extra_keys[tick]))
         scene.update()
-    scene.handle_event(_key(pygame.K_ESCAPE))
+    scene.handle_event(key_down(pygame.K_ESCAPE))
     scene.update()
     (saved,) = ended
     return saved
@@ -101,21 +112,45 @@ def test_escape_hands_over_a_recording_that_replays_to_the_same_hash() -> None:
     assert saved.recording.seed == 5
     assert saved.recording.starting_lives == 2
     assert saved.score > 0
-    flow = InputReplayer(saved.recording).replay(Maze.classic(), ScoreKeeper(high_score=777))
+    flow = replay_recording(saved.recording, Maze.classic(), ScoreKeeper(high_score=777))
     assert world_state_hash(flow) == saved.state_hash
+
+
+def test_invincibility_toggle_is_recorded_and_replays_to_the_same_hash() -> None:
+    toggle_tick = READY_NEW_GAME_TICKS + 5
+    saved = _played(
+        READY_NEW_GAME_TICKS + 3000,
+        extra_keys={
+            toggle_tick: pygame.K_F2,
+            toggle_tick + 1: pygame.K_F1,
+            toggle_tick + 2: pygame.K_m,
+        },
+    )
+    intents = saved.recording.intents
+    assert intents[toggle_tick].invincible_toggle
+    # Presentation-only fields never reach the recording.
+    assert not any(i.debug_toggle or i.mute_toggle or i.pause or i.quit for i in intents)
+    flow = replay_recording(saved.recording, Maze.classic(), ScoreKeeper(high_score=777))
+    assert world_state_hash(flow) == saved.state_hash
+    # The toggle changed the game: without it the same directions end elsewhere.
+    without_toggle = replace(
+        saved.recording, intents=tuple(replace(i, invincible_toggle=False) for i in intents)
+    )
+    other = replay_recording(without_toggle, Maze.classic(), ScoreKeeper(high_score=777))
+    assert world_state_hash(other) != saved.state_hash
 
 
 def test_untouched_game_is_not_handed_over() -> None:
     ended: list[Recording] = []
     scene = PlayScene(
-        ThemeLoader.load(DEFAULT_THEME),
+        ThemeLoader.load(DEFAULT_THEME_NAME),
         player=FakePlayer(),
         on_exit=lambda: None,
         on_game_end=lambda recording, _flow: ended.append(recording),
     )
     for _ in range(100):
         scene.update()
-    scene.handle_event(_key(pygame.K_ESCAPE))
+    scene.handle_event(key_down(pygame.K_ESCAPE))
     scene.update()
     assert not ended
 
@@ -124,13 +159,13 @@ def test_game_over_hands_over_the_recording() -> None:
     ended: list[Recording] = []
     exits: list[bool] = []
     scene = PlayScene(
-        ThemeLoader.load(DEFAULT_THEME),
+        ThemeLoader.load(DEFAULT_THEME_NAME),
         player=FakePlayer(),
         scores=ScoreKeeper(starting_lives=1),
         on_exit=lambda: exits.append(True),
         on_game_end=lambda recording, _flow: ended.append(recording),
     )
-    scene.handle_event(_key(pygame.K_a))
+    scene.handle_event(key_down(pygame.K_a))
     for _ in range(30000):  # the player stops at a wall and is caught
         scene.update()
         if exits:
@@ -141,10 +176,12 @@ def test_game_over_hands_over_the_recording() -> None:
 
 
 def test_paused_ticks_are_not_recorded() -> None:
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME), player=FakePlayer())
+    scene = PlayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME), player=FakePlayer(), on_exit=lambda: None
+    )
     for _ in range(READY_NEW_GAME_TICKS + 5):
         scene.update()
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     before = len(scene.recording.intents)
     for _ in range(20):
         scene.update()
@@ -158,7 +195,7 @@ def test_replay_scene_plays_to_the_end_and_verifies_the_hash() -> None:
     saved = _played(READY_NEW_GAME_TICKS + 300)
     backs: list[bool] = []
     scene = ReplayScene(
-        ThemeLoader.load(DEFAULT_THEME), saved, lambda: backs.append(True), player=FakePlayer()
+        ThemeLoader.load(DEFAULT_THEME_NAME), saved, lambda: backs.append(True), player=FakePlayer()
     )
     scene.update()
     assert scene.flow.world.scores.high_score == 777
@@ -167,13 +204,15 @@ def test_replay_scene_plays_to_the_end_and_verifies_the_hash() -> None:
     assert scene.hash_matches is True
     assert scene.flow.world.scores.score == saved.score
     assert _drawn(scene) != _blank()
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert backs == [True]
 
 
 def test_replay_scene_flags_a_hash_mismatch() -> None:
     saved = replace(_played(READY_NEW_GAME_TICKS + 50), state_hash="0" * 64)
-    scene = ReplayScene(ThemeLoader.load(DEFAULT_THEME), saved, lambda: None, player=FakePlayer())
+    scene = ReplayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME), saved, lambda: None, player=FakePlayer()
+    )
     for _ in range(len(saved.recording.intents)):
         scene.update()
     assert scene.hash_matches is False
@@ -184,12 +223,12 @@ def test_replay_uses_the_recorded_lives_and_escape_stops_it() -> None:
     saved = SavedReplay(recording, _START, 0, 1, "x")
     backs: list[bool] = []
     scene = ReplayScene(
-        ThemeLoader.load(DEFAULT_THEME), saved, lambda: backs.append(True), player=FakePlayer()
+        ThemeLoader.load(DEFAULT_THEME_NAME), saved, lambda: backs.append(True), player=FakePlayer()
     )
     assert scene.flow.world.scores.lives == 5
-    scene.handle_event(_key(pygame.K_RETURN))  # only after the end
+    scene.handle_event(key_down(pygame.K_RETURN))  # only after the end
     assert not backs
-    scene.handle_event(_key(pygame.K_ESCAPE))
+    scene.handle_event(key_down(pygame.K_ESCAPE))
     assert backs == [True]
 
 
@@ -198,7 +237,10 @@ def test_replay_uses_the_recorded_lives_and_escape_stops_it() -> None:
 
 def _list(count: int, chosen: list[SavedReplay], backs: list[bool]) -> ReplayListScene:
     return ReplayListScene(
-        ThemeLoader.load(DEFAULT_THEME), _saved(count), chosen.append, lambda: backs.append(True)
+        ThemeLoader.load(DEFAULT_THEME_NAME),
+        _saved(count),
+        chosen.append,
+        lambda: backs.append(True),
     )
 
 
@@ -208,25 +250,25 @@ def test_empty_list_shows_text_and_escape_goes_back() -> None:
     scene = _list(0, chosen, backs)
     assert _drawn(scene) != _blank()
     assert EMPTY_TEXT == "NO REPLAYS YET"
-    scene.handle_event(_key(pygame.K_RETURN))
-    scene.handle_event(_key(pygame.K_DOWN))
+    scene.handle_event(key_down(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_DOWN))
     assert not chosen
-    scene.handle_event(_key(pygame.K_ESCAPE))
+    scene.handle_event(key_down(pygame.K_ESCAPE))
     assert backs == [True]
 
 
 def test_keyboard_moves_scrolls_and_chooses() -> None:
     chosen: list[SavedReplay] = []
     scene = _list(VISIBLE_ENTRIES + 5, chosen, [])
-    scene.handle_event(_key(pygame.K_UP))
+    scene.handle_event(key_down(pygame.K_UP))
     assert scene.selected == 0
     for _ in range(VISIBLE_ENTRIES):
-        scene.handle_event(_key(pygame.K_DOWN))
+        scene.handle_event(key_down(pygame.K_DOWN))
     assert (scene.selected, scene.top) == (VISIBLE_ENTRIES, 1)
-    scene.handle_event(_key(pygame.K_PAGEDOWN))
+    scene.handle_event(key_down(pygame.K_PAGEDOWN))
     assert (scene.selected, scene.top) == (VISIBLE_ENTRIES + 4, 5)
     assert _drawn(scene) != _blank()
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert chosen == [scene.replays[VISIBLE_ENTRIES + 4]]
 
 
@@ -252,11 +294,6 @@ def test_rows_show_date_time_score_and_level() -> None:
 # --- App wiring -------------------------------------------------------------------------
 
 
-def _active(app: App) -> Scene:
-    """Return the active scene (a call, so mypy keeps no narrowing between steps)."""
-    return app._scenes.active_scene
-
-
 def test_app_saves_games_and_plays_them_from_the_replay_screen(tmp_path: Path) -> None:
     store = ReplayStore(tmp_path)
     app = App(replay_store=store)
@@ -264,35 +301,35 @@ def test_app_saves_games_and_plays_them_from_the_replay_screen(tmp_path: Path) -
     theme = app.theme
     assert theme is not None
     app._start_game(theme)
-    play = _active(app)
+    play = active_scene(app)
     assert isinstance(play, PlayScene)
-    scenes.handle_event(_key(pygame.K_a))
+    scenes.handle_event(key_down(pygame.K_a))
     for _ in range(READY_NEW_GAME_TICKS + 200):
         scenes.update()
     high_before = app._scores.high_score
-    scenes.handle_event(_key(pygame.K_ESCAPE))
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
     scenes.update()
-    assert isinstance(_active(app), TitleScene)
+    assert isinstance(active_scene(app), TitleScene)
     (saved,) = store.list_all()
     assert saved.score == play.world.scores.score
 
     app.show_menu(theme)
     for _ in range(2):
-        scenes.handle_event(_key(pygame.K_DOWN))
-    scenes.handle_event(_key(pygame.K_RETURN))
-    assert isinstance(_active(app), ReplayListScene)
-    scenes.handle_event(_key(pygame.K_RETURN))
-    replay = _active(app)
+        scenes.handle_event(key_down(pygame.K_DOWN))
+    scenes.handle_event(key_down(pygame.K_RETURN))
+    assert isinstance(active_scene(app), ReplayListScene)
+    scenes.handle_event(key_down(pygame.K_RETURN))
+    replay = active_scene(app)
     assert isinstance(replay, ReplayScene)
     while not replay.is_finished:
         scenes.update()
     assert replay.hash_matches is True
     assert app._scores.high_score == high_before
     assert len(store.list_all()) == 1  # a replay is not recorded again
-    scenes.handle_event(_key(pygame.K_ESCAPE))
-    assert isinstance(_active(app), ReplayListScene)
-    scenes.handle_event(_key(pygame.K_ESCAPE))
-    assert isinstance(_active(app), MenuScene)
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
+    assert isinstance(active_scene(app), ReplayListScene)
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
+    assert isinstance(active_scene(app), MenuScene)
 
 
 def test_replay_ignores_the_current_starting_lives_setting(tmp_path: Path) -> None:
@@ -302,8 +339,8 @@ def test_replay_ignores_the_current_starting_lives_setting(tmp_path: Path) -> No
     app.apply_settings(replace(app.settings, starting_lives=5))
     theme = app.theme
     assert theme is not None
-    app._open(MenuScreen.REPLAY, theme)
-    app._scenes.handle_event(_key(pygame.K_RETURN))
+    app._show_replay_list(theme)
+    app._scenes.handle_event(key_down(pygame.K_RETURN))
     replay = app._scenes.active_scene
     assert isinstance(replay, ReplayScene)
     assert replay.flow.world.scores.lives == 3

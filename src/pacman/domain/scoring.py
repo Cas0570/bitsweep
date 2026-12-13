@@ -1,4 +1,4 @@
-"""Score, lives, the one-time extra life and the session high score (MECHANICS 11)."""
+"""Score, lives, the one-time extra life and the session high score."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ class ScoreKeeper:
     """Keep one game's score and lives, and the high score across games of a session.
 
     Points come from the events that award them (``event.awarded_points``): dots,
-    energizers, ghosts (the combo is set by the collision resolver, MECHANICS
-    8.4) and bonus items (MECHANICS 11.1).
+    energizers, ghosts (the combo is set by the collision resolver) and bonus
+    items.
     """
 
     def __init__(self, high_score: int = 0, starting_lives: int = STARTING_LIVES) -> None:
@@ -25,7 +25,7 @@ class ScoreKeeper:
         Args:
             high_score: The session's high score so far.
             starting_lives: Lives at the start of each game, counting the one in play
-                (MECHANICS 11.2 default; the settings screen may choose another, T714).
+                (``STARTING_LIVES`` by default; the settings screen may choose another).
 
         Raises:
             ValueError: If ``starting_lives`` is below 1.
@@ -53,7 +53,7 @@ class ScoreKeeper:
 
     @property
     def lives(self) -> int:
-        """Return the lives left, counting the one in play (MECHANICS 11.2)."""
+        """Return the lives left, counting the one in play."""
         return self.__lives
 
     @property
@@ -64,12 +64,15 @@ class ScoreKeeper:
     def award(self, events: Iterable[DomainEvent]) -> list[DomainEvent]:
         """Add the points of the given events to the score.
 
+        Call it once per tick with all of the tick's events: the extra-life check
+        then runs once, on the score after the whole tick.
+
         Args:
             events: The tick's events; events without points add nothing.
 
         Returns:
             An ``ExtraLifeAwarded`` the first time this game's score reaches
-            10,000 (MECHANICS 11.2), else nothing.
+            ``EXTRA_LIFE_SCORE``, else nothing.
         """
         self.__score += sum(event.awarded_points for event in events)
         self.__high_score = max(self.__high_score, self.__score)

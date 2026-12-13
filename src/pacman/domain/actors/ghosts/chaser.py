@@ -1,9 +1,11 @@
+"""The chaser: targets the player's tile and speeds up as Elroy when few pellets remain."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, override
 
 from pacman.config.constants import CHASER_SCATTER_TARGET, HOUSE_SLOT_CENTER
-from pacman.domain.actors.ghosts.ghost import Ghost
+from pacman.domain.actors.ghosts.ghost import ElroyStage, Ghost
 
 if TYPE_CHECKING:
     from pacman.core.direction import Direction
@@ -13,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class ChaserGhost(Ghost):
-    """The ghost that heads straight for the player and upgrades to Elroy (6.2, 6.6)."""
+    """The ghost that heads straight for the player and upgrades to Elroy."""
 
     def __init__(
         self,
@@ -28,35 +30,38 @@ class ChaserGhost(Ghost):
             start: The start position.
             facing: The start direction.
             state: The start state; ``Roaming`` when omitted.
-            house_slot: The slot where its eyes revive (MECHANICS 9.1).
+            house_slot: The slot where its eyes revive.
         """
         super().__init__(start, facing, state, house_slot)
         self.__elroy_suspended = False
 
     @property
+    @override
     def scatter_target(self) -> TilePos:
-        """Return the top-right scatter corner (MECHANICS 6.1)."""
+        """Return the top-right scatter corner."""
         return CHASER_SCATTER_TARGET
 
     @property
     def elroy_suspended(self) -> bool:
-        """Return whether Elroy is suspended after a life was lost (MECHANICS 6.6)."""
+        """Return whether Elroy is suspended after a life was lost."""
         return self.__elroy_suspended
 
+    @override
     def chase_target(self, ctx: TickContext) -> TilePos:
-        """Return the player's tile (MECHANICS 6.2)."""
+        """Return the player's tile."""
         return ctx.player_tile
 
     @override
-    def elroy_level(self, ctx: TickContext) -> int:
-        # MECHANICS 6.6, 3.1: from pellets remaining, unless suspended.
+    def elroy_level(self, ctx: TickContext) -> ElroyStage:
+        # Elroy stage from the level's pellets-remaining thresholds, unless suspended after a
+        # lost life (until the shy ghost starts leaving the house).
         if self.__elroy_suspended:
-            return 0
+            return ElroyStage.NONE
         if ctx.pellets_remaining <= ctx.level.elroy2_dots:
-            return 2
+            return ElroyStage.TWO
         if ctx.pellets_remaining <= ctx.level.elroy1_dots:
-            return 1
-        return 0
+            return ElroyStage.ONE
+        return ElroyStage.NONE
 
     @override
     def suspend_elroy(self) -> None:

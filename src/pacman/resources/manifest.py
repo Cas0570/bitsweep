@@ -1,3 +1,5 @@
+"""Validate a theme's manifest.json, collecting every problem before failing."""
+
 import re
 import struct
 from collections.abc import Mapping
@@ -5,15 +7,17 @@ from dataclasses import dataclass, field
 from importlib.resources.abc import Traversable
 from pathlib import PurePosixPath, PureWindowsPath
 from types import MappingProxyType
-from typing import cast
+from typing import Final, TypeGuard, cast
 
+from pacman.config.constants import GHOST_POINTS, SPRITE_SIZE, TILE_SIZE
 from pacman.core.direction import Direction
 
 _COORDINATE_LENGTH = 2
-_TILE = 8  # pixels per maze tile
-_DOOR_OFFSET_LIMIT = 7  # door bar is 2 px tall inside an 8 px tile
-_FRAME_SIZE = (16, 16)
-_GLYPH_SIZE = (8, 8)
+_TILE = TILE_SIZE  # pixels per maze tile
+# Exclusive upper bound: the door bar may move down 0 to 6 px from its default row.
+_DOOR_OFFSET_LIMIT = 7
+_FRAME_SIZE = (SPRITE_SIZE, SPRITE_SIZE)
+_GLYPH_SIZE = (TILE_SIZE, TILE_SIZE)
 _CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!-./:" '
 _DIRECTIONS = tuple(direction.name.lower() for direction in Direction)
 _GHOSTS = ("chaser", "ambusher", "flanker", "shy")
@@ -28,7 +32,8 @@ _ANIMATIONS = (
     *(f"bonus.{bonus}" for bonus in _BONUSES),
 )
 _COLORS = ("background", "wall", "door", "pellet", "text", "text_accent", "wall_flash")
-_SOUNDS = (
+# Every sound a theme must provide, by the key the game plays it under.
+SOUND_KEYS: Final = (
     "munch_a",
     "munch_b",
     "energizer",
@@ -45,11 +50,9 @@ _SOUNDS = (
     "death",
     "game_start",
 )
+# Score popups a theme may draw: the ghost points, then the bonus item points.
 _POINT_VALUES = (
-    "200",
-    "400",
-    "800",
-    "1600",
+    *(str(points) for points in GHOST_POINTS),
     "100",
     "300",
     "500",
@@ -60,6 +63,8 @@ _POINT_VALUES = (
     "5000",
 )
 _RECT_LENGTH = 4
+_SCHEMA_VERSION = 1  # the only manifest format this loader reads
+_HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 _PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
 
@@ -92,7 +97,7 @@ class AnimationManifest:
 class FontManifest:
     """Describe a font sheet with glyphs in row-major charset order.
 
-    ``blocks`` is optional (D-056): it maps a ``#RRGGBB`` text colour to the glyph
+    ``blocks`` is optional: it maps a ``#RRGGBB`` text colour to the glyph
     row where a pre-coloured copy of the charset starts. Drawing in exactly such
     a colour copies that block as it is; any other colour tints the first copy.
     Themes without blocks tint a single white-on-transparent set.
@@ -129,7 +134,7 @@ class PelletSprite:
 
 @dataclass(frozen=True, slots=True)
 class PelletSprites:
-    """Optional sprite-sheet pictures for dots and energizers (D-054).
+    """Optional sprite-sheet pictures for dots and energizers.
 
     A missing picture falls back to the numeric ``PelletStyle``.
     """
@@ -161,7 +166,7 @@ class AttractGhost:
 
 @dataclass(frozen=True, slots=True)
 class AttractManifest:
-    """Optional title introduction (T710, D-057): a header and one entry per ghost.
+    """Optional title introduction: a header and one entry per ghost.
 
     Every ghost has one line per language; the lines are shown in list order
     (the manifest decides which language comes first). All text uses charset
@@ -180,13 +185,13 @@ class ThemeManifest:
     from the default position (tile centre minus one pixel) to match wall art.
     ``points`` (optional) maps a score popup value (``"200"`` ... ``"5000"``) to
     its ``(x, y, width, height)`` pixel rect on the sprite sheet; a missing value
-    is drawn with the bitmap font instead (D-053). An optional ``player.round``
+    is drawn with the bitmap font instead. An optional ``player.round``
     animation is the full-circle frame shown while a round starts. ``pellets``
     (optional) is a ``PelletStyle`` read from ``dot_size``, ``dot_offset`` and
-    ``energizer_rows`` (D-054). ``pellet_sprites`` (optional) holds ``dot`` and
+    ``energizer_rows``. ``pellet_sprites`` (optional) holds ``dot`` and
     ``energizer`` entries, each ``{"rect": [x, y, w, h], "offset": [x, y]}``: the
     picture on the sheet and where it is drawn inside the 8 px tile; it wins over
-    ``pellets`` for the entries it has (D-054).
+    ``pellets`` for the entries it has.
     """
 
     name: str
@@ -205,16 +210,12 @@ class ThemeManifest:
     attract: AttractManifest | None = None
 
     @classmethod
-    def from_dict(cls, data: object, base_path: Traversable) -> "ThemeManifest":
+    def from_dict(cls, data: object, base_path: Traversable) -> "ThemeManifest":  # ruff: ignore[too-many-locals]
         """Validate a JSON-compatible manifest and collect problems across its sections."""
         validator = _Validator(base_path)
         root = validator.table(data, "manifest")
-        name = root.get("name")
-        version = root.get("version")
-        if not isinstance(name, str) or not name.strip():
-            validator.problems.append("name: expected a non-empty string")
-        if type(version) is not int or version != 1:
-            validator.problems.append("version: expected schema version 1")
+        name = validator.name(root.get("name"))
+        version = validator.version(root.get("version"))
 
         sheet = validator.table(root.get("sprite_sheet"), "sprite_sheet")
         sheet_file, sheet_size = validator.image(sheet.get("file"), "sprite_sheet.file")
@@ -222,22 +223,17 @@ class ThemeManifest:
         animations = validator.animations(root.get("animations"), sheet_size)
         font = validator.font(root.get("font"))
         colors = validator.colors(root.get("colors"))
-        door_offset_y = root.get("door_offset_y", 0)
-        if type(door_offset_y) is not int or not 0 <= door_offset_y < _DOOR_OFFSET_LIMIT:
-            validator.problems.append("door_offset_y: expected an integer from 0 to 6")
-            door_offset_y = 0
+        door_offset_y = validator.door_offset(root.get("door_offset_y", 0))
         points = validator.points(root.get("points"), sheet_size)
         pellets = validator.pellets(root.get("pellets"))
         pellet_sprites = validator.pellet_sprites(root.get("pellet_sprites"), sheet_size)
         attract = validator.attract(root.get("attract"), set(animations), font.charset)
         sounds = {
             key: validator.asset(value, f"sounds.{key}")
-            for key, value in validator.entries(root.get("sounds"), "sounds", _SOUNDS).items()
+            for key, value in validator.entries(root.get("sounds"), "sounds", SOUND_KEYS).items()
         }
         if validator.problems:
             raise ThemeError(validator.problems)
-
-        assert isinstance(name, str) and isinstance(version, int)
         return cls(
             name,
             version,
@@ -254,18 +250,46 @@ class ThemeManifest:
         )
 
 
-def _pair(value: object) -> tuple[int, int] | None:
-    if isinstance(value, list) and len(value) == _COORDINATE_LENGTH:
-        x, y = value
-        if type(x) is int and type(y) is int:
-            return x, y
+def _int_list(value: object, length: int) -> list[int] | None:
+    """Return ``value`` if it is a list of exactly ``length`` ints (``bool`` excluded)."""
+    if isinstance(value, list) and len(value) == length and all(type(v) is int for v in value):
+        return cast("list[int]", value)
     return None
+
+
+def _pair(value: object) -> tuple[int, int] | None:
+    pair = _int_list(value, _COORDINATE_LENGTH)
+    return None if pair is None else (pair[0], pair[1])
+
+
+def _is_hex_color(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and _HEX_COLOR.fullmatch(value) is not None
 
 
 class _Validator:
     def __init__(self, base_path: Traversable) -> None:
         self.base_path = base_path
         self.problems: list[str] = []
+
+    def name(self, value: object) -> str:
+        if isinstance(value, str) and value.strip():
+            return value
+        self.problems.append("name: expected a non-empty string")
+        return ""
+
+    def version(self, value: object) -> int:
+        if type(value) is int and value == _SCHEMA_VERSION:
+            return value
+        self.problems.append(f"version: expected schema version {_SCHEMA_VERSION}")
+        return _SCHEMA_VERSION
+
+    def door_offset(self, value: object) -> int:
+        if type(value) is int and 0 <= value < _DOOR_OFFSET_LIMIT:
+            return value
+        self.problems.append(
+            f"door_offset_y: expected an integer from 0 to {_DOOR_OFFSET_LIMIT - 1}"
+        )
+        return 0
 
     def table(self, value: object, label: str) -> dict[str, object]:
         if isinstance(value, dict):
@@ -282,7 +306,7 @@ class _Validator:
         if isinstance(value, str):
             path = PurePosixPath(value)
             if (
-                path.parts
+                path.parts  # ruff: ignore[too-many-boolean-expressions]
                 and not path.is_absolute()
                 and ".." not in path.parts
                 and not PureWindowsPath(value).drive
@@ -305,6 +329,8 @@ class _Validator:
         if not file:
             return "", None
         try:
+            # Reads only the PNG signature, the IHDR chunk header and the image width and
+            # height (two big-endian u32), without decoding the image.
             with self.base_path.joinpath(file).open("rb") as stream:
                 header = stream.read(len(_PNG_HEADER) + 8)
             if len(header) == len(_PNG_HEADER) + 8 and header.startswith(_PNG_HEADER):
@@ -367,11 +393,10 @@ class _Validator:
             label = f"points.{key}"
             if key not in _POINT_VALUES:
                 self.problems.append(f"{label}: unknown score value")
-            elif not _rect_fits(rect, sheet_size):
+            elif (fitted := _sheet_rect(rect, sheet_size)) is None:
                 self.problems.append(f"{label}: expected [x, y, width, height] inside the sheet")
             else:
-                x, y, width, height = cast("list[int]", rect)
-                rects[key] = (x, y, width, height)
+                rects[key] = fitted
         return rects
 
     def pellets(self, value: object) -> PelletStyle:
@@ -379,30 +404,38 @@ class _Validator:
         if value is None:
             return style
         table = self.table(value, "pellets")
-        size = table.get("dot_size", style.dot_size)
-        if type(size) is not int or not 1 <= size <= _TILE:
-            self.problems.append(f"pellets.dot_size: expected an integer from 1 to {_TILE}")
-            size = style.dot_size
-        offset = _pair(table["dot_offset"]) if "dot_offset" in table else style.dot_offset
-        if offset is None or not all(0 <= axis <= _TILE - size for axis in offset):
-            self.problems.append(
-                "pellets.dot_offset: expected [x, y] keeping the dot inside a tile"
-            )
-            offset = style.dot_offset
-        rows = table.get("energizer_rows")
-        energizer: tuple[int, ...] | None = None
-        if rows is not None:
-            if (
-                isinstance(rows, list)
-                and 1 <= len(rows) <= _TILE
-                and all(type(row) is int and 1 <= row <= _TILE for row in rows)
-            ):
-                energizer = tuple(cast("list[int]", rows))
-            else:
-                self.problems.append(
-                    f"pellets.energizer_rows: expected 1 to {_TILE} row widths from 1 to {_TILE}"
-                )
-        return PelletStyle(size, offset, energizer)
+        size = self._dot_size(table.get("dot_size", style.dot_size), style.dot_size)
+        offset = self._dot_offset(table, size, style.dot_offset)
+        return PelletStyle(size, offset, self._energizer_rows(table.get("energizer_rows")))
+
+    def _dot_size(self, value: object, default: int) -> int:
+        if type(value) is int and 1 <= value <= _TILE:
+            return value
+        self.problems.append(f"pellets.dot_size: expected an integer from 1 to {_TILE}")
+        return default
+
+    def _dot_offset(
+        self, table: dict[str, object], size: int, default: tuple[int, int]
+    ) -> tuple[int, int]:
+        offset = _pair(table["dot_offset"]) if "dot_offset" in table else default
+        if offset is not None and all(0 <= axis <= _TILE - size for axis in offset):
+            return offset
+        self.problems.append("pellets.dot_offset: expected [x, y] keeping the dot inside a tile")
+        return default
+
+    def _energizer_rows(self, rows: object) -> tuple[int, ...] | None:
+        if rows is None:
+            return None
+        if (
+            isinstance(rows, list)
+            and 1 <= len(rows) <= _TILE
+            and all(type(row) is int and 1 <= row <= _TILE for row in rows)
+        ):
+            return tuple(cast("list[int]", rows))
+        self.problems.append(
+            f"pellets.energizer_rows: expected 1 to {_TILE} row widths from 1 to {_TILE}"
+        )
+        return None
 
     def pellet_sprites(self, value: object, sheet_size: tuple[int, int] | None) -> PelletSprites:
         if value is None:
@@ -423,11 +456,11 @@ class _Validator:
             return None
         label = f"pellet_sprites.{key}"
         table = self.table(value, label)
-        rect = table.get("rect")
-        if not _rect_fits(rect, sheet_size):
+        rect = _sheet_rect(table.get("rect"), sheet_size)
+        if rect is None:
             self.problems.append(f"{label}.rect: expected [x, y, width, height] inside the sheet")
             return None
-        x, y, width, height = cast("list[int]", rect)
+        _, _, width, height = rect
         offset = _pair(table["offset"]) if "offset" in table else (0, 0)
         if (
             offset is None
@@ -441,7 +474,7 @@ class _Validator:
                 " keeping it inside a tile"
             )
             return None
-        return PelletSprite((x, y, width, height), offset)
+        return PelletSprite(rect, offset)
 
     def attract(
         self, value: object, animation_keys: set[str], charset: str
@@ -450,46 +483,55 @@ class _Validator:
             return None
         table = self.table(value, "attract")
         header = self.text(table.get("header"), "attract.header", charset)
+        # The title scene lines up each closing nickname quote under the header's last M.
         if "M" not in header:
             self.problems.append(
                 "attract.header: needs an M (the nickname quotes line up under it)"
             )
-        ghosts: list[AttractGhost] = []
         raw = table.get("ghosts")
         if not isinstance(raw, list) or not raw:
             self.problems.append("attract.ghosts: expected a non-empty list")
             raw = []
-        for index, item in enumerate(raw):
-            label = f"attract.ghosts[{index}]"
-            entry = self.table(item, label)
-            animation = entry.get("animation")
-            if not isinstance(animation, str) or animation not in animation_keys:
-                self.problems.append(f"{label}.animation: expected a known animation key")
-                animation = ""
-            color = entry.get("color")
-            if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-                self.problems.append(f"{label}.color: expected a #RRGGBB color")
-                color = "#FFFFFF"
-            lines: list[AttractLine] = []
-            raw_lines = entry.get("lines")
-            if not isinstance(raw_lines, list) or not raw_lines:
-                self.problems.append(f"{label}.lines: expected a non-empty list")
-                raw_lines = []
-            for number, pair in enumerate(raw_lines):
-                where = f"{label}.lines[{number}]"
-                if isinstance(pair, list) and len(pair) == _COORDINATE_LENGTH:
-                    lines.append(
-                        AttractLine(
-                            self.text(pair[0], f"{where}[0]", charset, plain=True),
-                            self.text(pair[1], f"{where}[1]", charset, plain=True),
-                        )
-                    )
-                else:
-                    self.problems.append(f"{where}: expected [name, nickname]")
-            ghosts.append(AttractGhost(animation, color.upper(), tuple(lines)))
+        ghosts = [
+            self._attract_ghost(item, f"attract.ghosts[{index}]", animation_keys, charset)
+            for index, item in enumerate(raw)
+        ]
         if len({len(ghost.lines) for ghost in ghosts}) > 1:
             self.problems.append("attract.ghosts: every ghost needs the same number of lines")
         return AttractManifest(header, tuple(ghosts))
+
+    def _attract_ghost(
+        self, item: object, label: str, animation_keys: set[str], charset: str
+    ) -> AttractGhost:
+        entry = self.table(item, label)
+        animation = entry.get("animation")
+        if not isinstance(animation, str) or animation not in animation_keys:
+            self.problems.append(f"{label}.animation: expected a known animation key")
+            animation = ""
+        color = entry.get("color")
+        if not _is_hex_color(color):
+            self.problems.append(f"{label}.color: expected a #RRGGBB color")
+            color = "#FFFFFF"
+        lines = self._attract_lines(entry.get("lines"), label, charset)
+        return AttractGhost(animation, color.upper(), lines)
+
+    def _attract_lines(self, raw: object, label: str, charset: str) -> tuple[AttractLine, ...]:
+        if not isinstance(raw, list) or not raw:
+            self.problems.append(f"{label}.lines: expected a non-empty list")
+            return ()
+        lines: list[AttractLine] = []
+        for number, pair in enumerate(raw):
+            where = f"{label}.lines[{number}]"
+            if isinstance(pair, list) and len(pair) == _COORDINATE_LENGTH:
+                lines.append(
+                    AttractLine(
+                        self.text(pair[0], f"{where}[0]", charset, plain=True),
+                        self.text(pair[1], f"{where}[1]", charset, plain=True),
+                    )
+                )
+            else:
+                self.problems.append(f"{where}: expected [name, nickname]")
+        return tuple(lines)
 
     def text(self, value: object, label: str, charset: str, plain: bool = False) -> str:
         if isinstance(value, str) and value and all(char in charset for char in value):
@@ -529,26 +571,20 @@ class _Validator:
         if not isinstance(value, dict):
             self.problems.append("font.blocks: expected an object of #RRGGBB to glyph row")
             return {}
-        columns = size[0] // _GLYPH_SIZE[0] if size is not None else 0
-        rows_needed = -(-len(charset) // columns) if columns else 0
-        sheet_rows = size[1] // _GLYPH_SIZE[1] if size is not None else None
+        rows_needed, sheet_rows = _block_rows(size, charset)
         blocks: dict[str, int] = {}
         for key, row in value.items():
-            label = f"font.blocks.{key}"
-            if not isinstance(key, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", key):
-                self.problems.append(f"{label}: expected a #RRGGBB key")
-            elif type(row) is not int or row < 0:
-                self.problems.append(f"{label}: expected a glyph row of 0 or more")
-            elif sheet_rows is not None and row + rows_needed > sheet_rows:
-                self.problems.append(f"{label}: block runs past the end of the sheet")
-            else:
+            problem = _font_block_problem(key, row, rows_needed, sheet_rows)
+            if problem is None:
                 blocks[key.upper()] = row
+            else:
+                self.problems.append(f"font.blocks.{key}: {problem}")
         return blocks
 
     def colors(self, value: object) -> dict[str, str]:
         colors: dict[str, str] = {}
         for key, color in self.entries(value, "colors", _COLORS).items():
-            if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            if _is_hex_color(color):
                 colors[key] = color
             else:
                 self.problems.append(f"colors.{key}: expected a #RRGGBB color")
@@ -556,6 +592,7 @@ class _Validator:
 
 
 def _frame_fits(frame: tuple[int, int], sheet_size: tuple[int, int] | None) -> bool:
+    # Frame coordinates are grid cells (units of _FRAME_SIZE); sheet_size is in pixels.
     x, y = frame
     if x < 0 or y < 0:
         return False
@@ -564,12 +601,45 @@ def _frame_fits(frame: tuple[int, int], sheet_size: tuple[int, int] | None) -> b
     return (x + 1) * _FRAME_SIZE[0] <= sheet_size[0] and (y + 1) * _FRAME_SIZE[1] <= sheet_size[1]
 
 
-def _rect_fits(value: object, sheet_size: tuple[int, int] | None) -> bool:
-    if not isinstance(value, list) or len(value) != _RECT_LENGTH:
-        return False
-    if any(type(item) is not int for item in value):
-        return False
-    x, y, width, height = value
+def _sheet_rect(
+    value: object, sheet_size: tuple[int, int] | None
+) -> tuple[int, int, int, int] | None:
+    """Return ``value`` as an ``(x, y, width, height)`` rect inside the sheet, else ``None``.
+
+    The rect and ``sheet_size`` are both in sprite-sheet pixels; an unknown sheet size accepts
+    any rect with a non-negative corner and a positive size.
+    """
+    rect = _int_list(value, _RECT_LENGTH)
+    if rect is None:
+        return None
+    x, y, width, height = rect
     if x < 0 or y < 0 or width < 1 or height < 1:
-        return False
-    return sheet_size is None or (x + width <= sheet_size[0] and y + height <= sheet_size[1])
+        return None
+    if sheet_size is not None and (x + width > sheet_size[0] or y + height > sheet_size[1]):
+        return None
+    return x, y, width, height
+
+
+def _block_rows(size: tuple[int, int] | None, charset: str) -> tuple[int, int | None]:
+    """Return the glyph rows one copy of ``charset`` fills and the rows the sheet holds.
+
+    Both are ``0`` and ``None`` when the font sheet's size is unknown.
+    """
+    if size is None:
+        return 0, None
+    columns = size[0] // _GLYPH_SIZE[0]
+    # Ceiling division: the glyph rows one copy of the charset fills.
+    rows_needed = -(-len(charset) // columns) if columns else 0
+    return rows_needed, size[1] // _GLYPH_SIZE[1]
+
+
+def _font_block_problem(
+    key: object, row: object, rows_needed: int, sheet_rows: int | None
+) -> str | None:
+    if not _is_hex_color(key):
+        return "expected a #RRGGBB key"
+    if type(row) is not int or row < 0:
+        return "expected a glyph row of 0 or more"
+    if sheet_rows is not None and row + rows_needed > sheet_rows:
+        return "block runs past the end of the sheet"
+    return None

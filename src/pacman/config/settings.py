@@ -1,37 +1,54 @@
-"""User settings saved as JSON between runs (ARCHITECTURE 5)."""
+"""User settings (window, audio, theme, keys, starting lives) saved as JSON between runs."""
 
 from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Final
+from types import MappingProxyType
+from typing import Any, Final, TypeGuard
 
-from pacman.config.constants import STARTING_LIVES
+from pacman.config.constants import STARTING_LIVES, TICKS_PER_SECOND
+from pacman.core.files import atomic_write_text
 
 _LOG = logging.getLogger(__name__)
 
 DATA_DIR: Final = Path.home() / ".pacman-replica"  # the user data folder
 SETTINGS_PATH: Final = DATA_DIR / "settings.json"
-REPLAY_DIR: Final = DATA_DIR / "replays"  # T715: one JSON file per saved game
-HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # T717: obfuscated, integrity-checked
+REPLAY_DIR: Final = DATA_DIR / "replays"  # one JSON file per saved game
+MAX_REPLAYS: Final = 50  # saving more replays deletes the oldest files
+# Longest replay accepted when loading: 24 hours of ticks. A longer (corrupt or hand-made) file
+# is rejected instead of being expanded into memory.
+MAX_REPLAY_TICKS: Final = 24 * 60 * 60 * TICKS_PER_SECOND
+HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # obfuscated, integrity-checked high score
+# Window pixels per logical pixel (integer scaling of the 224 x 288 px screen).
 DEFAULT_SCALE: Final = 3
+MIN_SCALE: Final = 1
 MAX_SCALE: Final = 5
+WINDOW_TITLE: Final = "Pac-Man"  # the window caption
+TEST_PATTERN_SEED: Final = 0  # seed of the display test pattern when --seed is not given
 DEFAULT_THEME_NAME: Final = "original"
 MIN_STARTING_LIVES: Final = 1
-MAX_STARTING_LIVES: Final = 5  # user decision T714: 1 to 5 lives
+MAX_STARTING_LIVES: Final = 5  # starting lives can be set from 1 to 5
+# Sound volume: 0.0 (silent) to 1.0 (full).
+MIN_VOLUME: Final = 0.0
+MAX_VOLUME: Final = 1.0
+DEFAULT_VOLUME: Final = MAX_VOLUME
 
 # Action name -> pygame key names (``pygame.key.key_code`` spelling).
-DEFAULT_KEY_BINDINGS: Final[Mapping[str, tuple[str, ...]]] = {
-    "up": ("up", "w"),
-    "down": ("down", "s"),
-    "left": ("left", "a"),
-    "right": ("right", "d"),
-    "pause": ("p",),
-    "mute": ("m",),
-}
+# Read-only, so no caller can change the defaults; ``dict(...)`` gives an editable copy.
+DEFAULT_KEY_BINDINGS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+    {
+        "up": ("up", "w"),
+        "down": ("down", "s"),
+        "left": ("left", "a"),
+        "right": ("right", "d"),
+        "pause": ("p",),
+        "mute": ("m",),
+    }
+)
 
 
 def _default_bindings() -> dict[str, tuple[str, ...]]:
@@ -44,7 +61,7 @@ class Settings:
 
     scale: int = DEFAULT_SCALE
     fullscreen: bool = False
-    volume: float = 1.0
+    volume: float = DEFAULT_VOLUME  # MIN_VOLUME (silent) to MAX_VOLUME (full)
     theme: str = DEFAULT_THEME_NAME
     key_bindings: dict[str, tuple[str, ...]] = field(default_factory=_default_bindings)
     starting_lives: int = STARTING_LIVES
@@ -64,33 +81,15 @@ class Settings:
     def from_json(cls, data: Mapping[str, Any]) -> Settings:
         """Build settings from parsed JSON; invalid or missing fields use defaults (logged)."""
         defaults = cls()
-        scale = data.get("scale", defaults.scale)
-        if not _is_int(scale) or not 1 <= scale <= MAX_SCALE:
-            _LOG.warning("Ignoring invalid setting scale=%r", scale)
-            scale = defaults.scale
-        fullscreen = data.get("fullscreen", defaults.fullscreen)
-        if not isinstance(fullscreen, bool):
-            _LOG.warning("Ignoring invalid setting fullscreen=%r", fullscreen)
-            fullscreen = defaults.fullscreen
-        volume = data.get("volume", defaults.volume)
-        if isinstance(volume, bool) or not isinstance(volume, int | float) or not 0 <= volume <= 1:
-            _LOG.warning("Ignoring invalid setting volume=%r", volume)
-            volume = defaults.volume
-        theme = data.get("theme", defaults.theme)
-        if not isinstance(theme, str) or not theme:
-            _LOG.warning("Ignoring invalid setting theme=%r", theme)
-            theme = defaults.theme
-        lives = data.get("starting_lives", defaults.starting_lives)
-        if not _is_int(lives) or not MIN_STARTING_LIVES <= lives <= MAX_STARTING_LIVES:
-            _LOG.warning("Ignoring invalid setting starting_lives=%r", lives)
-            lives = defaults.starting_lives
         return cls(
-            scale=scale,
-            fullscreen=fullscreen,
-            volume=float(volume),
-            theme=theme,
+            scale=_setting(data, "scale", defaults.scale, _is_scale),
+            fullscreen=_setting(data, "fullscreen", defaults.fullscreen, _is_bool),
+            volume=float(_setting(data, "volume", defaults.volume, _is_volume)),
+            theme=_setting(data, "theme", defaults.theme, _is_theme_name),
             key_bindings=_parse_bindings(data.get("key_bindings", {})),
-            starting_lives=lives,
+            starting_lives=_setting(
+                data, "starting_lives", defaults.starting_lives, _is_starting_lives
+            ),
         )
 
     def with_overrides(
@@ -105,8 +104,44 @@ class Settings:
         )
 
 
-def _is_int(value: object) -> bool:
+def _setting[T](
+    data: Mapping[str, Any], name: str, default: T, is_valid: Callable[[object], TypeGuard[T]]
+) -> T:
+    """Return ``data[name]`` if present and valid, else ``default`` (an invalid value is logged)."""
+    value = data.get(name, default)
+    if is_valid(value):
+        return value
+    _LOG.warning("Ignoring invalid setting %s=%r", name, value)
+    return default
+
+
+def _is_int(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_scale(value: object) -> TypeGuard[int]:
+    return _is_int(value) and MIN_SCALE <= value <= MAX_SCALE
+
+
+def _is_bool(value: object) -> TypeGuard[bool]:
+    return isinstance(value, bool)
+
+
+def _is_volume(value: object) -> TypeGuard[float]:
+    # JSON may hold a whole number such as 0 or 1; it is read as a float.
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, int | float)
+        and MIN_VOLUME <= value <= MAX_VOLUME
+    )
+
+
+def _is_theme_name(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and bool(value)
+
+
+def _is_starting_lives(value: object) -> TypeGuard[int]:
+    return _is_int(value) and MIN_STARTING_LIVES <= value <= MAX_STARTING_LIVES
 
 
 def _parse_bindings(raw: object) -> dict[str, tuple[str, ...]]:
@@ -135,12 +170,15 @@ def load_settings(path: Path | None = None) -> Settings:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return Settings()
-    except OSError as exc:
+    except OSError as exc:  # also a directory at the path
         _LOG.warning("Cannot read settings %s: %s", path, exc)
+        return Settings()
+    except UnicodeDecodeError as exc:
+        _LOG.warning("Settings file %s is not UTF-8 text: %s", path, exc)
         return Settings()
     try:
         data = json.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:  # RecursionError: nested too deeply to parse
         _LOG.warning("Invalid settings file %s: %s", path, exc)
         return Settings()
     if not isinstance(data, dict):
@@ -150,10 +188,9 @@ def load_settings(path: Path | None = None) -> Settings:
 
 
 def save_settings(settings: Settings, path: Path | None = None) -> None:
-    """Write settings as JSON; a write failure is logged, not raised."""
+    """Write settings as JSON atomically; a write failure is logged, not raised."""
     path = SETTINGS_PATH if path is None else path
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(settings.to_json(), indent=2) + "\n", encoding="utf-8")
+        atomic_write_text(path, json.dumps(settings.to_json(), indent=2) + "\n", "utf-8")
     except OSError as exc:
         _LOG.warning("Cannot save settings %s: %s", path, exc)

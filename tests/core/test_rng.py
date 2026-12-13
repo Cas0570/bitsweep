@@ -1,7 +1,7 @@
 from pacman.core.rng import GameRng
 
 
-# MECHANICS 8.2
+# Re-seeding restarts the same sequence, so frightened ghosts' random turns are reproducible.
 def test_reseed_replays_sequence_without_sharing_state() -> None:
     rng = GameRng(19)
     other = GameRng(19)

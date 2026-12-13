@@ -11,6 +11,7 @@ from pacman.config.constants import (
     ONE_UP_BLINK_TICKS,
     READY_NEW_GAME_TICKS,
 )
+from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
@@ -29,7 +30,7 @@ from pacman.resources.manifest import (
     ThemeError,
     ThemeManifest,
 )
-from pacman.resources.theme import DEFAULT_THEME, Theme, ThemeLoader
+from pacman.resources.theme import Theme, ThemeLoader
 from pacman.scenes.menu_scene import MenuScene
 from pacman.scenes.play_scene import PlayScene
 from pacman.scenes.scene_manager import SceneManager
@@ -43,23 +44,23 @@ from pacman.scenes.title_scene import (
     attract_space_count,
 )
 from tests.audio.test_sound_manager import FakePlayer
-
-
-def _key(key: int) -> pygame.event.Event:
-    return pygame.event.Event(pygame.KEYDOWN, key=key)
+from tests.support.app_state import app_theme
+from tests.support.pygame_events import key_down
 
 
 def test_enter_starts_a_game_and_other_keys_do_not() -> None:
     started: list[bool] = []
-    scene = TitleScene(ThemeLoader.load(DEFAULT_THEME), ScoreKeeper(), lambda: started.append(True))
-    scene.handle_event(_key(pygame.K_SPACE))
+    scene = TitleScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME), ScoreKeeper(), lambda: started.append(True)
+    )
+    scene.handle_event(key_down(pygame.K_SPACE))
     assert not started
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert started
 
 
 def test_title_draws_text() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     surface = VirtualScreen().surface
     TitleScene(theme, ScoreKeeper(), lambda: None).draw(surface)  # the packaged theme has attract
 
@@ -71,40 +72,40 @@ def test_app_starts_on_menu_and_start_leads_to_title_then_game() -> None:
     app = App()
     scenes = app._scenes
     assert isinstance(scenes.active_scene, MenuScene)
-    scenes.handle_event(_key(pygame.K_RETURN))  # Start is selected first
+    scenes.handle_event(key_down(pygame.K_RETURN))  # Start is selected first
     assert isinstance(scenes.active_scene, TitleScene)
-    scenes.handle_event(_key(pygame.K_RETURN))
+    scenes.handle_event(key_down(pygame.K_RETURN))
     assert isinstance(scenes.active_scene, PlayScene)
 
 
 def test_app_title_enter_plays() -> None:
     app = App()
-    app._show_title(app._theme)  # type: ignore[arg-type]
+    app._show_title(app_theme(app))
     title = app._scenes.active_scene
     assert isinstance(title, TitleScene)
-    app._scenes.handle_event(_key(pygame.K_RETURN))
+    app._scenes.handle_event(key_down(pygame.K_RETURN))
     assert isinstance(app._scenes.active_scene, PlayScene)
 
 
 def test_escape_flow_game_to_title_to_menu_then_nothing() -> None:
     app = App()
     scenes = app._scenes
-    scenes.handle_event(_key(pygame.K_RETURN))  # menu -> title
-    scenes.handle_event(_key(pygame.K_RETURN))  # title -> game
+    scenes.handle_event(key_down(pygame.K_RETURN))  # menu -> title
+    scenes.handle_event(key_down(pygame.K_RETURN))  # title -> game
     assert isinstance(scenes.active_scene, PlayScene)
-    scenes.handle_event(_key(pygame.K_ESCAPE))
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
     scenes.update()
     assert isinstance(scenes.active_scene, TitleScene)
-    scenes.handle_event(_key(pygame.K_ESCAPE))
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
     assert isinstance(scenes.active_scene, MenuScene)
-    scenes.handle_event(_key(pygame.K_ESCAPE))
+    scenes.handle_event(key_down(pygame.K_ESCAPE))
     assert isinstance(scenes.active_scene, MenuScene)
     assert not app._quit_requested
 
 
 def test_game_over_calls_on_exit_and_title_shows_high_score() -> None:
     exits: list[bool] = []
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     scores = ScoreKeeper(high_score=1230)
     scene = PlayScene(theme, player=FakePlayer(), scores=scores, on_exit=lambda: exits.append(True))
     for _ in range(30000):  # an idle player is caught until the lives run out
@@ -122,10 +123,12 @@ def test_game_over_calls_on_exit_and_title_shows_high_score() -> None:
 
 
 def test_p_pauses_and_resumes_everything() -> None:
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME), player=FakePlayer())
+    scene = PlayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME), player=FakePlayer(), on_exit=lambda: None
+    )
     for _ in range(READY_NEW_GAME_TICKS + 5):
         scene.update()
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert scene.is_paused
     snapshot = (scene.world.player.position, scene.flow.phase)
@@ -135,26 +138,28 @@ def test_p_pauses_and_resumes_everything() -> None:
 
     surface = VirtualScreen().surface
     scene.draw(surface)
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert not scene.is_paused
 
 
 def test_p_is_ignored_during_ready() -> None:
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME), player=FakePlayer())
+    scene = PlayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME), player=FakePlayer(), on_exit=lambda: None
+    )
     scene.update()
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert not scene.is_paused
 
 
 def test_pause_stops_the_loop_sound() -> None:
     player = FakePlayer()
-    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME), player=player)
+    scene = PlayScene(ThemeLoader.load(DEFAULT_THEME_NAME), player=player, on_exit=lambda: None)
     for _ in range(READY_NEW_GAME_TICKS + 2):
         scene.update()
     player.calls.clear()
-    scene.handle_event(_key(pygame.K_p))
+    scene.handle_event(key_down(pygame.K_p))
     scene.update()
     assert ("stop", "") in player.calls
     assert not player.loops()
@@ -162,14 +167,14 @@ def test_pause_stops_the_loop_sound() -> None:
 
 def test_switching_away_from_play_stops_all_sounds() -> None:
     player = FakePlayer()
-    play = PlayScene(ThemeLoader.load(DEFAULT_THEME), player=player)
+    play = PlayScene(ThemeLoader.load(DEFAULT_THEME_NAME), player=player, on_exit=lambda: None)
     scenes = SceneManager(play)
-    scenes.switch(TitleScene(ThemeLoader.load(DEFAULT_THEME), ScoreKeeper(), lambda: None))
+    scenes.switch(TitleScene(ThemeLoader.load(DEFAULT_THEME_NAME), ScoreKeeper(), lambda: None))
     assert ("stop_all", "") in player.calls
 
 
 def _attract_theme() -> Theme:
-    base = ThemeLoader.load(DEFAULT_THEME)
+    base = ThemeLoader.load(DEFAULT_THEME_NAME)
     manifest = replace(
         base.manifest,
         attract=AttractManifest(
@@ -252,22 +257,22 @@ def test_enter_starts_the_game_at_every_stage_including_both_chases() -> None:
 
             scene = TitleScene(_attract_theme(), ScoreKeeper(), on_start)
             _to_stage(scene, stage)
-            scene.handle_event(_key(key))
+            scene.handle_event(key_down(key))
             assert calls[0] == 1, (stage, key)
 
 
 def test_enter_works_at_once_without_an_introduction() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     plain = replace(theme, manifest=replace(theme.manifest, attract=None))
     started: list[bool] = []
     TitleScene(plain, ScoreKeeper(), lambda: started.append(True)).handle_event(
-        _key(pygame.K_RETURN)
+        key_down(pygame.K_RETURN)
     )
     assert started
 
 
 def test_theme_without_attract_keeps_plain_title_and_prompt() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     plain = replace(theme, manifest=replace(theme.manifest, attract=None))
     scene = TitleScene(plain, ScoreKeeper(), lambda: None)
     assert scene.stage is TitleStage.PROMPT
@@ -276,7 +281,7 @@ def test_theme_without_attract_keeps_plain_title_and_prompt() -> None:
 
 
 def test_two_up_label_is_drawn_on_the_title_only() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     surface = _drawn(TitleScene(theme, ScoreKeeper(), lambda: None), 0)
     two_up = [
         surface.get_at((x, y))[:3]
@@ -289,8 +294,8 @@ def test_two_up_label_is_drawn_on_the_title_only() -> None:
 
 
 def test_manifest_rejects_unknown_attract_animation_or_font_characters() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
-    folder = ThemeLoader.root().joinpath(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    folder = ThemeLoader.root().joinpath(DEFAULT_THEME_NAME)
     data = json.loads(folder.joinpath("manifest.json").read_text(encoding="utf-8"))
     data["attract"] = {
         "header": "h~",
@@ -303,10 +308,10 @@ def test_manifest_rejects_unknown_attract_animation_or_font_characters() -> None
 
 
 def _hud_row() -> list[tuple[int, ...]]:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     flow = GameFlow(Maze.classic())
     surface = VirtualScreen().surface
-    HudView(flow, theme, BitmapFont(theme.font, theme.manifest.font)).draw(surface)
+    HudView(flow, theme, BitmapFont(theme.font, theme.manifest.font)).draw(surface, 0)
     return [
         surface.get_at((x, y))[:3]
         for x in range(TWO_UP_COL * 8, (TWO_UP_COL + 3) * 8)
@@ -329,7 +334,7 @@ def test_header_a_is_under_the_p_of_2up_and_its_m_is_in_column_25() -> None:
     font = BitmapFont(theme.font, theme.manifest.font)
     text = theme.colors["text"]
 
-    def tile(char: str, col: int, row: int) -> list[tuple[int, ...]]:
+    def tile(col: int, row: int) -> list[tuple[int, ...]]:
         return [surface.get_at((col * 8 + x, row * 8 + y))[:3] for y in range(8) for x in range(8)]
 
     def expected(char: str) -> list[tuple[int, ...]]:
@@ -338,8 +343,8 @@ def test_header_a_is_under_the_p_of_2up_and_its_m_is_in_column_25() -> None:
         return [cell.get_at((x, y))[:3] for y in range(8) for x in range(8)]
 
     a_col = _HEADER_COL + _HEADER.rindex("A")
-    assert tile("A", a_col, 5) == expected("A")
-    assert tile("P", a_col, LABEL_ROW) == expected("P")  # 2UP's P, same column, HUD row
+    assert tile(a_col, 5) == expected("A")
+    assert tile(a_col, LABEL_ROW) == expected("P")  # 2UP's P, same column, HUD row
     surface = _drawn(TitleScene(_attract_theme(), ScoreKeeper(), lambda: None), 0)
     text = _attract_theme().colors["text"]
 
@@ -368,7 +373,7 @@ def test_a_line_too_long_keeps_one_dash() -> None:
 
 
 def test_closing_quotes_line_up_under_the_header_m() -> None:
-    base = ThemeLoader.load(DEFAULT_THEME)
+    base = ThemeLoader.load(DEFAULT_THEME_NAME)
     colors = ["#112233", "#223344", "#334455", "#445566"]
     names = [("AA", "BBBBBB"), ("CCCCCCC", "DD"), ("EEEEE", "FFFFF"), ("G", "HHHHHHHHH")]
     ghosts = tuple(
@@ -399,7 +404,7 @@ def test_closing_quotes_line_up_under_the_header_m() -> None:
 
 
 def _two_language_scene() -> tuple[TitleScene, Theme, list[tuple[str, str]], list[str]]:
-    base = ThemeLoader.load(DEFAULT_THEME)
+    base = ThemeLoader.load(DEFAULT_THEME_NAME)
     colors = ["#112233", "#223344", "#334455", "#445566"]
     names = [("AA", "BBBBBB"), ("CCCCCCC", "DD"), ("EEEEE", "FFFFF"), ("G", "HHHHHHHHH")]
     english = [("JJJJJJJ", "KLLL"), ("M", "NOO"), ("PPPPPP", "QRR"), ("S", "TUU")]
@@ -499,7 +504,7 @@ def test_title_shows_00_under_1up_and_nothing_under_the_zero_high_score() -> Non
 
 
 def test_title_1up_never_blinks() -> None:
-    """D-057 amendment 8: the title keeps 1UP visible on ticks the HUD hides it."""
+    """The title keeps 1UP visible even on the ticks where the in-game HUD blinks it off."""
     theme = _attract_theme()
     text = theme.colors["text"]
     scene = TitleScene(theme, ScoreKeeper(), lambda: None)
@@ -556,12 +561,12 @@ def test_enter_starts_at_the_prompt() -> None:
     started: list[bool] = []
     scene = TitleScene(_attract_theme(), ScoreKeeper(), lambda: started.append(True))
     _to_stage(scene, TitleStage.PROMPT)
-    scene.handle_event(_key(pygame.K_RETURN))
+    scene.handle_event(key_down(pygame.K_RETURN))
     assert started
 
 
 def test_plain_title_has_no_legend() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     plain = replace(theme, manifest=replace(theme.manifest, attract=None))
     surface = _drawn(TitleScene(plain, ScoreKeeper(), lambda: None), 500)
     assert not _has_rows(surface, 24, 27)
@@ -584,7 +589,7 @@ def test_title_header_rows_equal_the_hud_rows() -> None:
     theme = _attract_theme()
     flow = GameFlow(Maze.classic(), scores=ScoreKeeper(high_score=1230))
     hud = VirtualScreen().surface
-    HudView(flow, theme, BitmapFont(theme.font, theme.manifest.font)).draw(hud)
+    HudView(flow, theme, BitmapFont(theme.font, theme.manifest.font)).draw(hud, 0)
     title = _drawn(TitleScene(theme, ScoreKeeper(high_score=1230), lambda: None), 0)
     for col, width in ((3, 3), (9, 10), (5, 2), (13, 4)):
         for row in (LABEL_ROW, VALUE_ROW):
@@ -714,7 +719,7 @@ def test_nothing_animates_after_the_prompt_appears() -> None:
 
 
 def test_no_chase_without_attract() -> None:
-    theme = ThemeLoader.load(DEFAULT_THEME)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
     plain = replace(theme, manifest=replace(theme.manifest, attract=None))
     surface = _drawn(TitleScene(plain, ScoreKeeper(), lambda: None), 400)
     assert not _has_rows(surface, 19, 23)

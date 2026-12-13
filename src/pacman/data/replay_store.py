@@ -1,4 +1,4 @@
-"""Saved replays: one JSON file per finished or abandoned game (T715, D-063)."""
+"""Saved replays: one JSON file per finished or abandoned game."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Final
 
 from pacman.config import settings
+from pacman.core.files import atomic_write_text
 from pacman.domain.replay import Recording
 
 _LOG = logging.getLogger(__name__)
 
-MAX_REPLAYS: Final = 50  # saving more deletes the oldest files
 REPLAY_FORMAT_VERSION: Final = 1
 _SUFFIX: Final = ".json"
 _FILE_TIME_FORMAT: Final = "%Y%m%d-%H%M%S-%f"
@@ -26,7 +26,8 @@ class SavedReplay:
 
     Attributes:
         recording: Seed, starting lives and per-tick intents.
-        created: When the game was saved (local time).
+        created: When the game was saved (local time). It is stored with its UTC offset; a
+            naive time is saved with the local offset, and a file without one is rejected.
         score: The final score.
         level: The level the game ended on.
         state_hash: ``world_state_hash`` after the last recorded tick.
@@ -46,7 +47,7 @@ class SavedReplay:
         """Return the JSON form (the path is not stored)."""
         return {
             "version": REPLAY_FORMAT_VERSION,
-            "created": self.created.isoformat(),
+            "created": _with_offset(self.created).isoformat(),
             "score": self.score,
             "level": self.level,
             "state_hash": self.state_hash,
@@ -59,11 +60,13 @@ class SavedReplay:
         """Build a saved replay from ``to_json`` output.
 
         Raises:
-            ValueError: If the data is not a valid replay.
+            ValueError: If the data is not a valid replay of this format version, or a
+                score is negative or the level is below 1.
         """
         if not isinstance(data, dict):
             msg = "a replay file holds a JSON object"
             raise ValueError(msg)
+        _check_version(data.get("version"))
         created = data.get("created")
         state_hash = data.get("state_hash")
         numbers = (data.get("score"), data.get("level"), data.get("start_high_score", 0))
@@ -71,14 +74,22 @@ class SavedReplay:
             msg = "replay needs created and state_hash strings"
             raise ValueError(msg)
         score, level, high = (_checked_int(number) for number in numbers)
+        if score < 0 or high < 0 or level < 1:
+            msg = f"replay needs scores of at least 0 and a level of at least 1, got {numbers!r}"
+            raise ValueError(msg)
         recording = Recording.from_json(data)
-        return cls(recording, datetime.fromisoformat(created), score, level, state_hash, high, path)
+        created_at = datetime.fromisoformat(created)
+        if created_at.utcoffset() is None:
+            # Replays are sorted by this time, and Python cannot order naive and aware times.
+            msg = f"replay created time needs a UTC offset, got {created!r}"
+            raise ValueError(msg)
+        return cls(recording, created_at, score, level, state_hash, high, path)
 
 
 class ReplayStore:
     """Save, list, load and prune replay files in one folder."""
 
-    def __init__(self, directory: Path | None = None, cap: int = MAX_REPLAYS) -> None:
+    def __init__(self, directory: Path | None = None, cap: int = settings.MAX_REPLAYS) -> None:
         """Use ``directory`` (default: ``REPLAY_DIR`` in the user data folder).
 
         Args:
@@ -94,26 +105,25 @@ class ReplayStore:
         return self._directory
 
     def save(self, replay: SavedReplay) -> Path | None:
-        """Write ``replay`` as a new file and delete the oldest past the cap.
+        """Write ``replay`` atomically as a new file and delete the oldest past the cap.
 
         Returns:
             The new file, or ``None`` when writing failed (logged).
         """
         path = self._directory / (replay.created.strftime(_FILE_TIME_FORMAT) + _SUFFIX)
         try:
-            self._directory.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(replay.to_json(), separators=(",", ":")), encoding="utf-8")
+            atomic_write_text(path, json.dumps(replay.to_json(), separators=(",", ":")), "utf-8")
         except OSError as exc:
             _LOG.warning("Cannot save replay %s: %s", path, exc)
             return None
         self._prune()
         return path
 
-    def load(self, path: Path) -> SavedReplay | None:
+    def load(self, path: Path) -> SavedReplay | None:  # ruff: ignore[no-self-use]
         """Read one replay file; a missing or corrupt file is logged and gives ``None``."""
         try:
             return SavedReplay.from_json(json.loads(path.read_text(encoding="utf-8")), path)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:  # RecursionError: nested too deeply
             _LOG.warning("Skipping replay %s: %s", path, exc)
             return None
 
@@ -135,6 +145,13 @@ class ReplayStore:
                 _LOG.warning("Cannot delete old replay %s: %s", replay.path, exc)
 
 
+def _check_version(version: object) -> None:
+    # Exactly the integer version: not a bool, a float or a missing key.
+    if type(version) is not int or version != REPLAY_FORMAT_VERSION:
+        msg = f"unsupported replay format version {version!r}"
+        raise ValueError(msg)
+
+
 def _checked_int(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         msg = f"expected an integer, got {value!r}"
@@ -142,5 +159,11 @@ def _checked_int(value: object) -> int:
     return value
 
 
+def _with_offset(moment: datetime) -> datetime:
+    # A naive time is taken as local time, so every saved file carries an offset.
+    return moment if moment.utcoffset() is not None else moment.astimezone()
+
+
 def _sort_key(replay: SavedReplay) -> tuple[datetime, str]:
+    # The file name breaks ties between replays saved at the same time.
     return (replay.created, "" if replay.path is None else replay.path.name)

@@ -1,10 +1,9 @@
-"""Build a small synthetic theme folder for tests (T716).
+"""Build a small synthetic theme folder for tests.
 
-The art is our own geometric shapes, drawn in code (formerly the packaged
-placeholder theme): 16 x 16 sprite cells on an 8-column sheet, score popups and
-pellet pictures below the frames, an 8 x 8 bitmap font, the generated wall art
-as ``maze.png`` and short synthesized tones as sounds. Nothing here comes from a
-user's theme.
+The art is original geometric shapes drawn in code: 16 x 16 sprite cells on an
+8-column sheet, score popups and pellet pictures below the frames, an 8 x 8 bitmap
+font, the generated wall art as ``maze.png`` and short synthesized tones as sounds.
+Nothing here comes from a user's theme.
 """
 
 import json
@@ -21,26 +20,9 @@ from pacman.core.direction import Direction
 from pacman.domain.enums import BonusKind, GhostId
 from pacman.domain.maze import Maze
 from pacman.rendering.maze_view import render_wall_art
-from pacman.resources.manifest import AnimationManifest, ThemeManifest
+from pacman.resources.manifest import SOUND_KEYS, AnimationManifest, ThemeManifest
 
-SYNTHETIC_THEME_TITLE = "Synthetic"
-SOUND_KEYS = (
-    "munch_a",
-    "munch_b",
-    "energizer",
-    "fright_loop",
-    "eyes_loop",
-    "siren_1",
-    "siren_2",
-    "siren_3",
-    "siren_4",
-    "siren_5",
-    "ghost_eaten",
-    "bonus_eaten",
-    "extra_life",
-    "death",
-    "game_start",
-)
+_THEME_TITLE = "Synthetic"
 _SAMPLE_RATE = 22_050
 _PEAK = 12_000
 
@@ -56,7 +38,7 @@ _GHOST_POINTS_COLOR = "#84DBFF"
 _BONUS_POINTS_COLOR = "#F59CC7"
 _POINTS_HEIGHT = 7
 _POINTS_STRIDE = 6  # 5 px glyph plus a 1 px gap
-# Title introduction (T710): behaviour names, then descriptive nicknames in both "languages".
+# Title introduction: behaviour names, then descriptive nicknames in both "languages".
 _ATTRACT_LINES = {
     GhostId.CHASER: (("CHASER", "HUNTER"), ("CHASER", "STALKER")),
     GhostId.AMBUSHER: (("AMBUSHER", "TRAPPER"), ("AMBUSHER", "LURKER")),
@@ -70,7 +52,7 @@ _COLORS = {
     "pellet": "#FFE9AC",
     "text": _WHITE,
     "text_accent": _LIME,
-    "text_red": "#F0504B",  # GAME OVER (optional colour, T505)
+    "text_red": "#F0504B",  # GAME OVER (optional colour)
     "wall_flash": "#E1EEFF",
 }
 
@@ -254,7 +236,7 @@ def _gem(kind: BonusKind) -> pygame.Surface:
     return frame
 
 
-def clips() -> list[_Clip]:
+def _clips() -> list[_Clip]:
     return [
         *(
             _Clip(
@@ -310,7 +292,7 @@ def _draw_points(
     return rects
 
 
-def pellet_sprites(top: int) -> dict[str, dict[str, list[int]]]:
+def _pellet_sprites(top: int) -> dict[str, dict[str, list[int]]]:
     """Return the manifest ``pellet_sprites`` entries for pictures drawn at sheet row ``top``."""
     return {
         "dot": {"rect": [0, top, 8, 8], "offset": [0, 0]},
@@ -318,14 +300,14 @@ def pellet_sprites(top: int) -> dict[str, dict[str, list[int]]]:
     }
 
 
-def draw_pellets(sheet: pygame.Surface, top: int) -> None:
+def _draw_pellets(sheet: pygame.Surface, top: int) -> None:
     """Draw both pellets as 8 x 8 cells: the 2 x 2 dot in the middle, the radius 4 energizer."""
     color = _rgb(_COLORS["pellet"])
     sheet.fill(color, (3, top + 3, 2, 2))
     pygame.draw.circle(sheet, color, (8 + 4, top + 4), 4)
 
 
-def write_sprites(
+def _write_sprites(
     folder: Path, clips: Sequence[_Clip]
 ) -> tuple[dict[str, AnimationManifest], dict[str, tuple[int, int, int, int]], int]:
     frame_count = sum(len(clip.frames) for clip in clips)
@@ -333,7 +315,7 @@ def write_sprites(
     # Two extra frame rows under the frames hold the score popups (three 8 px lines).
     sheet = pygame.Surface((_SHEET_COLUMNS * _FRAME, (rows + 3) * _FRAME), pygame.SRCALPHA)
     pellet_top = (rows + 2) * _FRAME
-    draw_pellets(sheet, pellet_top)
+    _draw_pellets(sheet, pellet_top)
     points = _draw_points(sheet, rows * _FRAME, _GHOST_POINTS, _GHOST_POINTS_COLOR)
     for line, values in enumerate(_BONUS_POINTS, start=1):
         points |= _draw_points(sheet, rows * _FRAME + line * 8, values, _BONUS_POINTS_COLOR)
@@ -353,13 +335,13 @@ def write_sprites(
     return animations, points, pellet_top
 
 
-def write_wall_art(folder: Path) -> None:
-    """Write ``maze.png``: the generated wall outlines of the classic maze (D-051)."""
+def _write_wall_art(folder: Path) -> None:
+    """Write ``maze.png``: the generated wall outlines of the classic maze."""
     art = render_wall_art(Maze.classic(), _rgb(_COLORS["wall"]))
     pygame.image.save(art, folder / "maze.png")
 
 
-def write_sounds(folder: Path) -> None:
+def _write_sounds(folder: Path) -> None:
     """Write one short whole-cycle tone per sound key as 16-bit mono ``<key>.wav``."""
     for index, key in enumerate(SOUND_KEYS):
         frames = round(0.05 * _SAMPLE_RATE)
@@ -373,20 +355,20 @@ def write_sounds(folder: Path) -> None:
             sound.writeframes(samples.tobytes())
 
 
-def synthetic_manifest(
+def _synthetic_manifest(
     pellet_top: int,
     animations: dict[str, AnimationManifest],
     points: dict[str, tuple[int, int, int, int]],
 ) -> dict[str, object]:
     """Return the manifest dictionary of the synthetic theme."""
     return {
-        "name": SYNTHETIC_THEME_TITLE,
+        "name": _THEME_TITLE,
         "version": 1,
         "sprite_sheet": {"file": "sprites.png", "frame_size": [_FRAME, _FRAME]},
         "animations": {key: asdict(animation) for key, animation in animations.items()},
         "font": {"file": "font.png", "glyph_size": [_GLYPH, _GLYPH], "charset": "".join(_GLYPHS)},
         "points": {value: list(rect) for value, rect in points.items()},
-        "pellet_sprites": pellet_sprites(pellet_top),
+        "pellet_sprites": _pellet_sprites(pellet_top),
         "attract": {
             "header": "CHARACTER / NICKNAME",
             "ghosts": [
@@ -406,14 +388,14 @@ def synthetic_manifest(
 def build_synthetic_theme(folder: Path) -> Path:
     """Write a complete, valid theme into ``folder`` (created if needed) and return it."""
     folder.mkdir(parents=True, exist_ok=True)
-    animations, points, pellet_top = write_sprites(folder, clips())
+    animations, points, pellet_top = _write_sprites(folder, _clips())
     font = pygame.Surface((_GLYPH * len(_GLYPHS), _GLYPH), pygame.SRCALPHA)
     for index, char in enumerate(_GLYPHS):
         _draw_glyph(font, char, (index * _GLYPH + 1, 0), _WHITE)
     pygame.image.save(font, folder / "font.png")
-    write_sounds(folder)
-    write_wall_art(folder)
-    manifest = json.dumps(synthetic_manifest(pellet_top, animations, points), indent=2) + "\n"
+    _write_sounds(folder)
+    _write_wall_art(folder)
+    manifest = json.dumps(_synthetic_manifest(pellet_top, animations, points), indent=2) + "\n"
     ThemeManifest.from_dict(json.loads(manifest), folder)
     (folder / "manifest.json").write_text(manifest, encoding="utf-8", newline="\n")
     return folder

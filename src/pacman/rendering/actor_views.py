@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pygame
 
-from pacman.config.constants import SPRITE_ANCHOR_X, SPRITE_ANCHOR_Y
 from pacman.core.direction import Direction
 from pacman.domain.actors.actor import Actor
 from pacman.domain.actors.ghosts.ghost import Ghost
@@ -10,7 +9,7 @@ from pacman.domain.actors.player import Player
 from pacman.domain.enums import GhostId
 from pacman.domain.fright import FrightController
 from pacman.rendering.animation import Animation
-from pacman.rendering.sprite_sheet import SpriteSheet
+from pacman.rendering.sprite_sheet import SpriteSheet, blit_anchored
 from pacman.resources.theme import Theme
 
 
@@ -35,14 +34,14 @@ class _MovementClips:
             self._last_position = position
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Blit the current frame anchored on the actor's center point (ASSETS 3.2)."""
-        _blit_anchored(surface, self._clips[self._actor.direction], self._actor)
+        """Blit the current frame anchored on the actor's center point."""
+        _blit_actor(surface, self._clips[self._actor.direction], self._actor)
 
 
-def _blit_anchored(surface: pygame.Surface, clip: Animation, actor: Actor) -> None:
-    """Blit the clip's current frame anchored on the actor's center point (ASSETS 3.2)."""
+def _blit_actor(surface: pygame.Surface, clip: Animation, actor: Actor) -> None:
+    """Blit the clip's current frame anchored on the actor's center point."""
     position = actor.position
-    surface.blit(clip.current_frame, (position.x - SPRITE_ANCHOR_X, position.y - SPRITE_ANCHOR_Y))
+    blit_anchored(surface, clip.current_frame, position.x, position.y)
 
 
 class PlayerView:
@@ -82,6 +81,8 @@ class PlayerView:
             dying: Whether the game phase plays the death animation this tick.
         """
         if dying:
+            # The first dying tick shows frame 0, so every frame plays for its full
+            # ticks_per_frame.
             if self._dying:
                 self._death.tick()
         else:
@@ -93,22 +94,22 @@ class PlayerView:
         self._clips.update()
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Blit the current frame anchored on the player's center point (ASSETS 3.2)."""
+        """Blit the current frame anchored on the player's center point."""
         if self._dying:
-            _blit_anchored(surface, self._death, self._player)
+            _blit_actor(surface, self._death, self._player)
         elif self._waiting and self._round is not None:
-            _blit_anchored(surface, self._round, self._player)
+            _blit_actor(surface, self._round, self._player)
         else:
             self._clips.draw(surface)
 
 
 class GhostView:
-    """Draw a ghost's ``ghost.<id>.move.<dir>`` clip, or the shared fright clips (ASSETS 3.1).
+    """Draw a ghost's ``ghost.<id>.move.<dir>`` clip, or the shared fright and eyes clips.
 
-    A frightened ghost shows ``ghost.frightened``; during the flashing window
-    it alternates with ``ghost.flashing`` as the fright timer dictates
-    (MECHANICS 8.3). An eaten ghost shows ``ghost.eyes.<dir>`` until it
-    revives (MECHANICS 9.1).
+    A frightened ghost shows ``ghost.frightened``; near the end of the fright time it
+    alternates with ``ghost.flashing`` whenever the fright controller says to show the
+    alternate look. An eaten ghost shows ``ghost.eyes.<dir>`` until it is revived in the
+    ghost house.
     """
 
     def __init__(
@@ -131,7 +132,7 @@ class GhostView:
         self._flashing.tick()
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Blit the current frame anchored on the ghost's center point (ASSETS 3.2)."""
+        """Blit the current frame anchored on the ghost's center point."""
         if self._ghost.is_eyes:
             self._eyes.draw(surface)
             return
@@ -139,4 +140,4 @@ class GhostView:
             self._clips.draw(surface)
             return
         clip = self._flashing if self._fright.shows_alternate_look else self._frightened
-        _blit_anchored(surface, clip, self._ghost)
+        _blit_actor(surface, clip, self._ghost)

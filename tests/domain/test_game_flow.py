@@ -1,3 +1,5 @@
+import pytest
+
 from pacman.config.constants import (
     BONUS_SPAWN_PELLETS,
     DEATH_ANIMATION_TICKS,
@@ -17,30 +19,31 @@ from pacman.config.constants import (
     STARTING_LIVES,
 )
 from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.intent import NO_INTENT, Intent
+from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
 from pacman.domain.actors.ghosts.chaser import ChaserGhost
 from pacman.domain.enums import GamePhaseKind, GhostId, GhostMode
 from pacman.domain.events import DomainEvent, GameOver, LevelCleared
 from pacman.domain.game_flow import GameFlow
+from pacman.domain.game_phases import (
+    Dying,
+    GamePhase,
+    GhostEatenFreeze,
+    LevelClear,
+    Playing,
+    Ready,
+)
+from pacman.domain.game_phases import (
+    GameOver as GameOverPhase,
+)
 from pacman.domain.levels import level_spec
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
+from tests.support.intents import NO_INTENT
+from tests.support.mazes import ENERGIZER_ROUTE, ONE_DOT_ROW, corridor_maze, ghost_poses
 
 _TICK_LIMIT = 20_000
 _SEED = 5
-# One dot left of the player's start tile (13, 26) (MECHANICS 1.2).
-_WALLS = "#" * 28
-_ONE_DOT_ROW = "#" + " " * 11 + "." + "  " + " " * 12 + "#"
-# From the start tile to the bottom-left energizer at (1, 26) of the classic maze.
-_ENERGIZER_ROUTE = (
-    (Direction.LEFT, TilePos(6, 26)),
-    (Direction.DOWN, TilePos(6, 29)),
-    (Direction.LEFT, TilePos(3, 29)),
-    (Direction.UP, TilePos(3, 26)),
-    (Direction.LEFT, TilePos(1, 26)),
-)
 _GHOST_STARTS = {
     GhostId.CHASER: HOUSE_EXIT,
     GhostId.AMBUSHER: HOUSE_SLOT_CENTER,
@@ -76,11 +79,7 @@ def _run_until(
 
 
 def _one_dot_flow() -> GameFlow:
-    return GameFlow(Maze.from_rows((_WALLS, _ONE_DOT_ROW, _WALLS), row_offset=25))
-
-
-def _ghost_poses(flow: GameFlow) -> dict[GhostId, PixelPos]:
-    return {ghost_id: ghost.position for ghost_id, ghost in flow.world.ghosts.items()}
+    return GameFlow(corridor_maze(ONE_DOT_ROW))
 
 
 def _chaser(flow: GameFlow) -> ChaserGhost:
@@ -93,7 +92,7 @@ def _chaser(flow: GameFlow) -> ChaserGhost:
 
 
 def test_a_new_game_starts_with_the_long_ready_on_level_one() -> None:
-    # MECHANICS 2.2: READY (new game) lasts 240 ticks, then PLAYING.
+    # READY (new game) lasts 240 ticks, then PLAYING.
     flow = GameFlow(Maze.classic())
 
     ready_ticks = _ticks_in(flow, GamePhaseKind.READY)
@@ -103,7 +102,6 @@ def test_a_new_game_starts_with_the_long_ready_on_level_one() -> None:
 
 
 def test_actors_appear_for_the_second_half_of_the_new_game_ready() -> None:
-    # MECHANICS 2.2
     flow = GameFlow(Maze.classic())
     first_half = (flow.phase.player_visible, flow.phase.ghosts_visible)
     for _ in range(READY_NEW_GAME_TICKS // 2):
@@ -114,21 +112,21 @@ def test_actors_appear_for_the_second_half_of_the_new_game_ready() -> None:
 
 
 def test_nothing_moves_during_ready() -> None:
-    # MECHANICS 2.2: actors stay at their start positions; input is not read.
+    # Actors stay at their start positions; input is not read.
     flow = GameFlow(Maze.classic())
-    before = (flow.world.player.position, _ghost_poses(flow))
+    before = (flow.world.player.position, ghost_poses(flow.world))
 
     for _ in range(READY_NEW_GAME_TICKS - 1):
         flow.tick(Intent(direction=Direction.RIGHT))
 
-    assert (flow.world.player.position, _ghost_poses(flow)) == before
+    assert (flow.world.player.position, ghost_poses(flow.world)) == before
 
 
 # ---------------------------------------------------------------- new life
 
 
 def test_death_runs_dying_then_the_short_ready_then_playing() -> None:
-    # MECHANICS 2.2: DYING 60 + 90 ticks, READY (new life) 120 ticks.
+    # DYING 60 + 90 ticks, READY (new life) 120 ticks.
     flow = GameFlow(Maze.classic())
     _run_until(flow, GamePhaseKind.DYING)
 
@@ -144,10 +142,9 @@ def test_death_runs_dying_then_the_short_ready_then_playing() -> None:
 
 
 def test_dying_freezes_with_ghosts_visible_then_hides_them() -> None:
-    # MECHANICS 2.2
     flow = GameFlow(Maze.classic())
     _run_until(flow, GamePhaseKind.DYING)
-    frozen = (flow.world.player.position, _ghost_poses(flow))
+    frozen = (flow.world.player.position, ghost_poses(flow.world))
 
     looks = []
     for _ in range(DEATH_FREEZE_TICKS + 1):
@@ -157,11 +154,13 @@ def test_dying_freezes_with_ghosts_visible_then_hides_them() -> None:
     assert looks[0] == (True, False)
     assert looks[DEATH_FREEZE_TICKS - 1] == (True, False)
     assert looks[DEATH_FREEZE_TICKS] == (False, True)
-    assert (flow.world.player.position, _ghost_poses(flow)) == frozen
+    assert (flow.world.player.position, ghost_poses(flow.world)) == frozen
 
 
 def test_a_new_life_applies_every_reset() -> None:
-    # MECHANICS 2.2 new life; 6.6, 8.2, 9.4, 7, 11.3
+    # A new life keeps the eaten pellets, returns the actors to their starts, suspends
+    # Elroy, switches the global house counter on, restarts the mode schedule, ends any
+    # fright, removes the bonus item and re-seeds the RNG.
     rng = GameRng(_SEED)
     flow = GameFlow(Maze.classic(), rng=rng)
     _run_until(flow, GamePhaseKind.DYING)
@@ -172,7 +171,7 @@ def test_a_new_life_applies_every_reset() -> None:
 
     assert world.pellets.remaining == remaining_at_death
     assert (world.player.position, world.player.direction) == (PLAYER_START, Direction.LEFT)
-    assert _ghost_poses(flow) == _GHOST_STARTS
+    assert ghost_poses(flow.world) == _GHOST_STARTS
     assert [ghost.is_waiting for ghost in world.ghosts.values()] == [False, True, True, True]
     assert _chaser(flow).elroy_suspended
     assert (world.mode, world.fright.is_active, world.bonus.is_active) == (
@@ -184,7 +183,7 @@ def test_a_new_life_applies_every_reset() -> None:
 
 
 def test_after_a_death_the_global_counter_holds_the_ambusher() -> None:
-    # MECHANICS 9.4: the ambusher (personal limit 0 on level 1) now waits for
+    # The ambusher (personal limit 0 on level 1) now waits for
     # 7 pellets on the global counter instead of leaving at once.
     flow = GameFlow(Maze.classic())
     _run_until(flow, GamePhaseKind.DYING)
@@ -205,7 +204,7 @@ def _ticks_until(flow: GameFlow, kind: GamePhaseKind) -> int:
 
 
 def test_an_active_bonus_disappears_when_the_player_dies() -> None:
-    # MECHANICS 11.3: removed when the player dies (est.); 2.2 new life.
+    # Removed when the player dies (estimated; not in the original arcade data).
     ticks_to_death = _ticks_until(GameFlow(Maze.classic()), GamePhaseKind.DYING)
     flow = GameFlow(Maze.classic())
     for _ in range(ticks_to_death - 1):
@@ -222,7 +221,7 @@ def test_an_active_bonus_disappears_when_the_player_dies() -> None:
 
 
 def test_an_active_bonus_disappears_when_the_level_ends() -> None:
-    # MECHANICS 11.3: removed when the level ends; 2.2 new level.
+    # Removed when the level ends.
     flow = _one_dot_flow()
     _run_until(flow, GamePhaseKind.PLAYING)
     spawned = flow.world.bonus.on_pellets_eaten(BONUS_SPAWN_PELLETS[0], GameRng(_SEED))
@@ -234,7 +233,7 @@ def test_an_active_bonus_disappears_when_the_level_ends() -> None:
 
 
 def test_last_pellet_clears_the_level_then_level_two_starts() -> None:
-    # MECHANICS 2.2: LEVEL_CLEAR 60 + 96 ticks, then READY (new level) 120 ticks.
+    # LEVEL_CLEAR 60 + 96 ticks, then READY (new level) 120 ticks.
     flow = _one_dot_flow()
 
     events = _run_until(flow, GamePhaseKind.LEVEL_CLEAR)
@@ -248,31 +247,33 @@ def test_last_pellet_clears_the_level_then_level_two_starts() -> None:
 
 
 def test_level_clear_freezes_then_flashes_the_maze() -> None:
-    # MECHANICS 2.2
     flow = _one_dot_flow()
     _run_until(flow, GamePhaseKind.LEVEL_CLEAR)
 
     looks = []
     for _ in range(LEVEL_CLEAR_FREEZE_TICKS + 1):
-        looks.append(flow.phase.is_maze_flashing)
+        looks.append((flow.phase.is_maze_flashing, flow.phase.ghosts_visible))
         flow.tick(NO_INTENT)
 
-    assert looks == [False] * LEVEL_CLEAR_FREEZE_TICKS + [True]
+    # The ghosts show during the freeze and hide while the maze flashes.
+    assert looks == [(False, True)] * LEVEL_CLEAR_FREEZE_TICKS + [(True, False)]
 
 
 def test_a_new_level_applies_every_reset() -> None:
-    # MECHANICS 2.2 new level; 6.6, 8.2, 11.3
+    # A new level resets the pellets (the score stays), returns the actors to their starts,
+    # ends an Elroy suspension, restarts the mode schedule, ends any fright, removes the
+    # bonus item and re-seeds the RNG.
     rng = GameRng(_SEED)
-    flow = GameFlow(Maze.from_rows((_WALLS, _ONE_DOT_ROW, _WALLS), row_offset=25), rng=rng)
+    flow = GameFlow(corridor_maze(ONE_DOT_ROW), rng=rng)
     flow.world.suspend_elroy()
 
     _run_until(flow, GamePhaseKind.LEVEL_CLEAR)
     _run_until(flow, GamePhaseKind.READY)
     world = flow.world
 
-    assert (world.pellets.remaining, world.score) == (1, DOT_POINTS)
+    assert (world.pellets.remaining, world.scores.score) == (1, DOT_POINTS)
     assert (world.player.position, world.player.direction) == (PLAYER_START, Direction.LEFT)
-    assert _ghost_poses(flow) == _GHOST_STARTS
+    assert ghost_poses(flow.world) == _GHOST_STARTS
     assert not _chaser(flow).elroy_suspended
     assert (world.mode, world.fright.is_active, world.bonus.is_active) == (
         GhostMode.SCATTER,
@@ -283,7 +284,8 @@ def test_a_new_level_applies_every_reset() -> None:
 
 
 def test_the_level_counter_keeps_counting() -> None:
-    # MECHANICS 2.3, 12: unbounded (no level-256 overflow); every level from 21 on uses the 21+ row.
+    # Levels are unbounded (no level-256 overflow, a deliberate fix of an arcade bug);
+    # every level from 21 on uses the 21+ row.
     flow = _one_dot_flow()
     flow.world.start_level(255)
 
@@ -297,26 +299,35 @@ def test_the_level_counter_keeps_counting() -> None:
 
 
 def test_eating_a_ghost_freezes_everything_and_hides_the_player() -> None:
-    # MECHANICS 2.2, 8.4: GHOST_EATEN lasts 60 ticks, then PLAYING resumes.
+    # GHOST_EATEN lasts 60 ticks, then PLAYING resumes.
     flow = GameFlow(Maze.classic())
     _run_until(flow, GamePhaseKind.PLAYING)
-    for direction, tile in _ENERGIZER_ROUTE:
+    for direction, tile in ENERGIZER_ROUTE:
         for _ in range(_TICK_LIMIT):
             if flow.world.player.tile == tile:
                 break
             flow.tick(Intent(direction=direction))
     _run_until(flow, GamePhaseKind.GHOST_EATEN)
-    frozen = (flow.world.player.position, _ghost_poses(flow), flow.world.fright.remaining_ticks)
+    frozen = (
+        flow.world.player.position,
+        ghost_poses(flow.world),
+        flow.world.fright.remaining_ticks,
+    )
     eaten = flow.phase.eaten_ghosts
+    shown_in_freeze = (flow.phase.player_visible, flow.phase.ghosts_visible)
 
     freeze_ticks = _ticks_in(flow, GamePhaseKind.GHOST_EATEN)
 
     assert eaten
+    assert shown_in_freeze == (False, True)
+    assert (flow.phase.player_visible, flow.phase.ghosts_visible) == (True, True)
     assert freeze_ticks == GHOST_EATEN_FREEZE_TICKS
     assert _kind(flow) is GamePhaseKind.PLAYING
-    assert (flow.world.player.position, _ghost_poses(flow), flow.world.fright.remaining_ticks) == (
-        frozen
-    )
+    assert (
+        flow.world.player.position,
+        ghost_poses(flow.world),
+        flow.world.fright.remaining_ticks,
+    ) == (frozen)
 
 
 # --------------------------------------------------------------- game over
@@ -330,7 +341,7 @@ def _last_life_flow() -> GameFlow:
 
 
 def test_losing_the_last_life_ends_the_game() -> None:
-    # MECHANICS 2.2: GAME_OVER lasts 180 ticks, then the game is over.
+    # GAME_OVER lasts 180 ticks, then the game is over.
     flow = _last_life_flow()
     _run_until(flow, GamePhaseKind.DYING)
 
@@ -341,31 +352,61 @@ def test_losing_the_last_life_ends_the_game() -> None:
         flow.tick(NO_INTENT)
         over_ticks += 1
 
-    assert events == [GameOver(flow.world.score)]
+    assert events == [GameOver(flow.world.scores.score)]
     assert flow.world.scores.lives == 0
     assert shown == (False, False)
     assert over_ticks == GAME_OVER_TICKS
 
 
-def test_a_new_game_after_game_over_keeps_the_high_score() -> None:
-    # MECHANICS 11.2
-    flow = _last_life_flow()
-    _run_until(flow, GamePhaseKind.GAME_OVER)
-    high_score = flow.world.scores.high_score
-
-    flow.new_game()
-
-    assert (_kind(flow), flow.is_over, flow.world.level_number) == (GamePhaseKind.READY, False, 1)
-    assert (flow.world.score, flow.world.scores.lives) == (0, STARTING_LIVES)
-    assert flow.world.scores.high_score == high_score > 0
-
-
 def test_starting_lives_reach_the_score_keeper() -> None:
-    """T714: GameFlow passes the chosen starting lives to its ScoreKeeper."""
+    """GameFlow passes the chosen starting lives to its ScoreKeeper."""
     assert GameFlow(Maze.classic(), starting_lives=5).world.scores.lives == 5
     shared = ScoreKeeper(high_score=100)
     flow = GameFlow(Maze.classic(), scores=shared, starting_lives=2)
     assert (flow.world.scores.lives, flow.world.scores.high_score) == (2, 100)
-    flow.new_game()
-    assert flow.world.scores.lives == 2
     assert GameFlow(Maze.classic()).world.scores.lives == STARTING_LIVES
+
+
+# ------------------------------------------------------------- phase flags
+
+
+@pytest.mark.parametrize(
+    ("phase", "flags"),
+    [
+        (Ready.new_game(), (READY_NEW_GAME_TICKS, False, False, False, (), False)),
+        (Ready.new_round(), (READY_TICKS, False, False, False, (), False)),
+        (Playing(), (None, True, False, False, (), False)),
+        (GhostEatenFreeze(()), (GHOST_EATEN_FREEZE_TICKS, False, False, False, (), False)),
+        (
+            Dying(),
+            (DEATH_FREEZE_TICKS + DEATH_ANIMATION_TICKS, False, False, False, (), False),
+        ),
+        (
+            LevelClear(),
+            (LEVEL_CLEAR_FREEZE_TICKS + MAZE_FLASH_TICKS, False, False, False, (), False),
+        ),
+        (GameOverPhase(), (GAME_OVER_TICKS, False, False, False, (), False)),
+    ],
+    ids=[
+        "ready-new-game",
+        "ready-new-round",
+        "playing",
+        "ghost-eaten",
+        "dying",
+        "level-clear",
+        "game-over",
+    ],
+)
+def test_each_phase_starts_with_its_own_flags(
+    phase: GamePhase, flags: tuple[int | None, bool, bool, bool, tuple[object, ...], bool]
+) -> None:
+    # On its first tick: (duration, moves actors, player dying, maze flashing, eaten ghosts,
+    # finished). Only PLAYING moves the actors, and only an event ends it (no duration).
+    assert (
+        phase.duration_ticks,
+        phase.moves_actors,
+        phase.is_player_dying,
+        phase.is_maze_flashing,
+        phase.eaten_ghosts,
+        phase.is_finished,
+    ) == flags

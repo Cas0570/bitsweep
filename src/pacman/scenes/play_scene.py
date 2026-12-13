@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from typing import Final
 
 import pygame
 
-from pacman.audio.sound_manager import DEFAULT_VOLUME, SoundManager
+from pacman.audio.sound_manager import SoundManager
 from pacman.audio.sound_player import PygameSoundPlayer, SoundPlayer
-from pacman.config.constants import RNG_SEED, SCREEN_COLS
+from pacman.config.constants import MESSAGE_ROW, RNG_SEED, SCREEN_COLS
+from pacman.config.settings import DEFAULT_VOLUME
 from pacman.controls.keyboard import KeyboardController
 from pacman.core.events import EventBus
 from pacman.core.intent import Intent
@@ -14,7 +16,7 @@ from pacman.core.rng import GameRng
 from pacman.domain.enums import GamePhaseKind
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
-from pacman.domain.replay import InputRecorder, Recording
+from pacman.domain.replay import InputRecorder, InputReplayer, Recording
 from pacman.domain.scoring import ScoreKeeper
 from pacman.domain.world import World
 from pacman.rendering.debug_overlay import DebugOverlay
@@ -23,14 +25,13 @@ from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
-_PAUSED_TEXT = "PAUSED"
-_PAUSED_ROW = 20  # the READY! row (MECHANICS 2.2)
+_PAUSED_TEXT: Final = "PAUSED"
 
 
 class PlayScene(Scene):
     """Play games on the classic maze through the game flow phases and show the score."""
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         theme: Theme,
         bus: EventBus | None = None,
@@ -38,7 +39,7 @@ class PlayScene(Scene):
         volume: float = DEFAULT_VOLUME,
         *,
         scores: ScoreKeeper | None = None,
-        on_exit: Callable[[], None] | None = None,
+        on_exit: Callable[[], None],
         key_bindings: Mapping[str, Sequence[str]] | None = None,
         seed: int = RNG_SEED,
         on_game_end: Callable[[Recording, GameFlow], None] | None = None,
@@ -51,14 +52,12 @@ class PlayScene(Scene):
             player: The sound player; a pygame one when omitted.
             volume: Master volume from 0.0 to 1.0.
             scores: The session's score keeper (keeps the high score); a new one when omitted.
-            on_exit: Called when ESC is pressed or the game is over; without it a new game
-                starts after GAME_OVER and ESC does nothing.
+            on_exit: Called when ESC is pressed or the game is over.
             key_bindings: Action name to key names; the defaults when omitted.
             seed: The seed of the game RNG (recorded for the replay).
             on_game_end: Called with the recording and the flow when a game ends or ESC
-                leaves it, unless the player never pressed a direction (T715).
+                leaves it, unless the player never pressed a direction (such games are not saved).
         """
-        self._seed = seed
         self._flow = GameFlow(Maze.classic(), GameRng(seed), scores=scores)
         self._recorder = InputRecorder(seed, self._flow.world.scores.starting_lives)
         self._on_game_end = on_game_end
@@ -124,39 +123,51 @@ class PlayScene(Scene):
         GAME_OVER call ``on_exit`` (back to the title).
         """
         intent = self._controls.intent()
+        self._apply_presentation_toggles(intent)
+        if intent.quit:
+            self._leave()
+            return
+        if self._update_pause(intent):
+            return
+        self._step(intent)
+        if self._flow.is_over:
+            self._leave()
+            return
+        self._sounds.update()
+        self._views.update()
+
+    def _apply_presentation_toggles(self, intent: Intent) -> None:
         if intent.debug_toggle:
             self._debug_overlay.toggle()
         if intent.mute_toggle:
             self._sounds.toggle_mute()
-        if intent.quit and self._on_exit is not None:
-            self._end_game()
-            self._on_exit()
-            return
+
+    def _update_pause(self, intent: Intent) -> bool:
+        """Apply a pause press and return whether the game is paused this tick."""
+        # Pause cannot start during READY but can always end. Paused ticks are neither recorded
+        # nor ticked, so a replay needs no pause information.
         if intent.pause and (self._paused or self._flow.phase.kind is not GamePhaseKind.READY):
             self._paused = not self._paused
             if self._paused:
                 self._sounds.silence_loop()
-        if self._paused:
-            return
-        if intent.invincible_toggle:
-            self._flow.world.invincible = not self._flow.world.invincible
-        # Only the fields that change the game are recorded (T715).
-        self._recorder.record(
-            Intent(direction=intent.direction, invincible_toggle=intent.invincible_toggle)
-        )
-        for event in self._flow.tick(intent):
+        return self._paused
+
+    def _step(self, intent: Intent) -> None:
+        """Record the tick's gameplay input, run it the way a replay does and publish its events."""
+        # Only direction and the invincibility toggle change the game, so only they are recorded.
+        # The recorded intent then runs through the replayer's own step, so recording and
+        # playback share one code path and cannot drift apart.
+        recorded = Intent(direction=intent.direction, invincible_toggle=intent.invincible_toggle)
+        self._recorder.record(recorded)
+        for event in InputReplayer.step(self._flow, recorded):
             self._bus.publish(event)
-        if self._flow.is_over:
-            self._end_game()
-            if self._on_exit is not None:
-                self._on_exit()
-                return
-            self._flow.new_game()
-            self._recorder = InputRecorder(self._seed, self._flow.world.scores.starting_lives)
-        self._sounds.update()
-        self._views.update()
+
+    def _leave(self) -> None:
+        self._end_game()
+        self._on_exit()
 
     def _end_game(self) -> None:
+        # A game in which the player never pressed a direction is not passed on (not saved).
         recording = self._recorder.recording()
         if self._on_game_end is not None and recording.has_player_input:
             self._on_game_end(recording, self._flow)
@@ -166,5 +177,5 @@ class PlayScene(Scene):
         self._views.draw(surface)
         if self._paused:
             col = (SCREEN_COLS - len(_PAUSED_TEXT)) // 2
-            self._font.draw(surface, _PAUSED_TEXT, col, _PAUSED_ROW, self._accent_color)
+            self._font.draw(surface, _PAUSED_TEXT, col, MESSAGE_ROW, self._accent_color)
         self._debug_overlay.draw(surface)

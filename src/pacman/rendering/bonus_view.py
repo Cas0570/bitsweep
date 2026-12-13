@@ -1,14 +1,13 @@
-"""Draw the bonus item and the points shown after it is eaten (MECHANICS 11.3, ASSETS 3.1)."""
+"""Draw the bonus item and the points shown where it was eaten."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pacman.config.constants import SPRITE_ANCHOR_X, SPRITE_ANCHOR_Y
 from pacman.domain.enums import BonusKind
 from pacman.rendering.animation import Animation
 from pacman.rendering.points_popup import PointsPopup
-from pacman.rendering.sprite_sheet import SpriteSheet
+from pacman.rendering.sprite_sheet import SpriteSheet, blit_anchored
 
 if TYPE_CHECKING:
     import pygame
@@ -46,11 +45,11 @@ class BonusView:
             self._clips[self._bonus.kind].tick()
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Blit the item anchored on its center point (ASSETS 3.2), or the shown points."""
+        """Blit the item anchored on its center point, or the shown points."""
         position = self._bonus.position
         if self._bonus.is_active:
             frame = self._clips[self._bonus.kind].current_frame
-            surface.blit(frame, (position.x - SPRITE_ANCHOR_X, position.y - SPRITE_ANCHOR_Y))
+            blit_anchored(surface, frame, position.x, position.y)
             return
         points = self._bonus.shown_points
         if points is None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
+from typing import Final
 
 import pygame
 
@@ -11,7 +12,7 @@ from pacman.core.direction import Direction
 from pacman.core.intent import Intent
 
 _LOG = logging.getLogger(__name__)
-_DIRECTION_ACTIONS = MappingProxyType(
+_DIRECTION_ACTIONS: Final = MappingProxyType(
     {
         "up": Direction.UP,
         "left": Direction.LEFT,
@@ -19,18 +20,23 @@ _DIRECTION_ACTIONS = MappingProxyType(
         "right": Direction.RIGHT,
     }
 )
-QUIT_KEY = pygame.K_ESCAPE
-DEBUG_KEY = pygame.K_F1
-INVINCIBLE_KEY = pygame.K_F2
+# Fixed keys: they cannot be rebound, so the settings screen must refuse them for any action.
+QUIT_KEY: Final = pygame.K_ESCAPE
+DEBUG_KEY: Final = pygame.K_F1
+INVINCIBLE_KEY: Final = pygame.K_F2
+FULLSCREEN_KEY: Final = pygame.K_F11  # handled by the app window, not by this controller
+RESERVED_KEYS: Final = frozenset((QUIT_KEY, DEBUG_KEY, INVINCIBLE_KEY, FULLSCREEN_KEY))
 
 
 class KeyboardController:
     """Turn pygame keyboard events into one ``Intent`` per simulation tick.
 
     A direction key held down keeps requesting its direction, like an arcade
-    joystick; the most recently pressed held key wins. A key tapped and
-    released between two ticks still reaches the next intent. Pause, quit and
-    the debug, invincibility and mute toggles are reported once per key press.
+    joystick; the most recently pressed held key wins. A direction key tapped
+    and released between two ticks reaches the next intent only while no other
+    direction key is held; otherwise the held key's direction is reported and
+    the tap is lost. Pause, quit and the debug, invincibility and mute toggles
+    are reported once per key press.
     """
 
     def __init__(self, bindings: Mapping[str, Sequence[str]] | None = None) -> None:
@@ -46,6 +52,7 @@ class KeyboardController:
         for action, direction in _DIRECTION_ACTIONS.items():
             for key in self.__resolve(action, bindings):
                 self.__direction_keys[key] = direction
+        # Direction keys currently down, oldest first; the last one is the joystick position.
         self.__held: list[int] = []
         self.__tapped: Direction | None = None
         self.__pause = False
@@ -67,12 +74,12 @@ class KeyboardController:
         if self.__held:
             direction = self.__direction_keys[self.__held[-1]]
         intent = Intent(
-            direction,
-            self.__pause,
-            self.__quit,
-            self.__debug_toggle,
-            self.__invincible_toggle,
-            self.__mute_toggle,
+            direction=direction,
+            pause=self.__pause,
+            quit=self.__quit,
+            debug_toggle=self.__debug_toggle,
+            invincible_toggle=self.__invincible_toggle,
+            mute_toggle=self.__mute_toggle,
         )
         self.__tapped = None
         self.__pause = self.__quit = self.__debug_toggle = False

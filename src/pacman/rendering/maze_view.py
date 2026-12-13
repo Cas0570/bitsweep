@@ -1,7 +1,9 @@
 import pygame
 
 from pacman.config.constants import (
+    DOOR_HEIGHT_PX,
     ENERGIZER_BLINK_TICKS,
+    MAZE_FLASH_COUNT,
     MAZE_FLASH_TICKS,
     SCREEN_COLS,
     SCREEN_HEIGHT,
@@ -18,14 +20,12 @@ from pacman.domain.tile import TileType
 from pacman.resources.manifest import PelletSprite
 from pacman.resources.theme import Theme
 
-_DOOR_HEIGHT = 2
 # Presentation only: how many pixels deep inside the neighbouring wall tile the wall
 # outline is drawn. 0 gives an 8 px visible corridor, 1 gives 10 px, 2 gives 12 px.
 _WALL_INSET = 1
-_ENERGIZER_RADIUS = 4
-# MECHANICS 2.2: four full flashes, each with a bright and a normal phase.
-_FLASH_COUNT = 4
-_FLASH_PHASE_TICKS = MAZE_FLASH_TICKS // (_FLASH_COUNT * 2)
+_ENERGIZER_RADIUS = TILE_SIZE // 2  # px: the circle energizer fills its 8 x 8 tile
+# The level-clear flash: each flash is a bright and a normal phase of equal length (12 ticks).
+_FLASH_PHASE_TICKS = MAZE_FLASH_TICKS // (MAZE_FLASH_COUNT * 2)
 
 
 def _is_wall(maze: Maze, tile: TilePos) -> bool:
@@ -55,6 +55,8 @@ def _tile_outline(maze: Maze, tile: TilePos) -> set[tuple[int, int]]:
     """
     left, top = tile.col * TILE_SIZE, tile.row * TILE_SIZE
     last = TILE_SIZE - 1
+    # Pixel offsets from the open tile's top-left to the wall line just outside it on the
+    # near (top/left) and far (bottom/right) side; negative = in the tile above or left.
     near, far = -1 - _WALL_INSET, TILE_SIZE + _WALL_INSET
     pixels: set[tuple[int, int]] = set()
     # (side, direction towards the line start, towards the line end, fixed coord, horizontal?)
@@ -96,7 +98,7 @@ def render_wall_art(maze: Maze, color: tuple[int, int, int]) -> pygame.Surface:
 
     This is the single source of the original wall style: ``MazeView`` falls back
     to it when a theme has no ``maze.png``; the synthetic test theme saves its
-    result as its ``maze.png`` (D-051, D-064).
+    result as its ``maze.png``, so both draw identical walls.
     """
     art = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
     outline: set[tuple[int, int]] = set()
@@ -146,9 +148,9 @@ class MazeView:
                             colors["door"],
                             (
                                 col * TILE_SIZE,
-                                tile.center.y - _DOOR_HEIGHT // 2 + theme.manifest.door_offset_y,
+                                tile.center.y - DOOR_HEIGHT_PX // 2 + theme.manifest.door_offset_y,
                                 TILE_SIZE,
-                                _DOOR_HEIGHT,
+                                DOOR_HEIGHT_PX,
                             ),
                         )
 
@@ -172,8 +174,8 @@ class MazeView:
 class PelletView:
     """Draw the pellets currently present in a live field.
 
-    Dot size and offset and the energizer shape come from the theme's
-    ``PelletStyle`` (D-054); the default is a centred 2 px dot and a circle.
+    Dot size and offset and the energizer shape come from the theme's ``PelletStyle``; the
+    default is a centred 2 px dot and a circle. Themes may also supply pellet sprites.
     """
 
     def __init__(self, pellets: PelletField, theme: Theme) -> None:

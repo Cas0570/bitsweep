@@ -1,13 +1,14 @@
-"""Record and replay per-tick input, and hash the game state (ARCHITECTURE 7)."""
+"""Record and replay per-tick input, and hash the game state."""
 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, TypeGuard
 
 from pacman.config.constants import RNG_SEED, STARTING_LIVES
+from pacman.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
 from pacman.core.direction import Direction
 from pacman.core.intent import Intent
 from pacman.core.rng import GameRng
@@ -16,7 +17,7 @@ from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
 from pacman.domain.scoring import ScoreKeeper
 
-# Serialised tick codes (T715): a direction letter (or nothing) plus ``!`` for an
+# Serialised tick codes: a direction letter (or nothing) plus ``!`` for an
 # invincibility toggle. Only these two intent fields change the game.
 _DIRECTION_CODES: Final = {
     Direction.UP: "U",
@@ -33,10 +34,15 @@ _RUN_FIELDS: Final = 2  # [code, tick count]
 class Recording:
     """A replayable game: the RNG seed, the starting lives and one intent per tick.
 
+    The JSON form keeps only the gameplay fields of each intent (the direction and
+    the invincibility toggle), so ``from_json(to_json(r)) == r`` holds only when no
+    intent sets another field such as ``pause``, ``quit``, ``debug_toggle`` or
+    ``mute_toggle``. ``PlayScene`` clears those fields before recording.
+
     Attributes:
         seed: The ``GameRng`` seed the recorded game used.
         intents: The intent passed to ``GameFlow.tick`` on each tick, in order.
-        starting_lives: The lives the recorded game started with (T714); recordings
+        starting_lives: The lives the recorded game started with; recordings
             made before the setting existed use ``STARTING_LIVES``.
     """
 
@@ -71,25 +77,57 @@ class Recording:
         """Build a recording from ``to_json`` output.
 
         Raises:
-            ValueError: If a field is missing or malformed.
+            ValueError: If a field is missing or malformed, the starting lives are outside
+                the range the settings allow, or the recording is longer than
+                ``MAX_REPLAY_TICKS``.
         """
-        seed = data.get("seed")
-        lives = data.get("starting_lives", STARTING_LIVES)
-        runs = data.get("intents")
-        if not _is_int(seed) or not _is_int(lives) or not isinstance(runs, list):
-            msg = "recording needs an integer seed and starting_lives and an intents list"
+        seed, lives, runs = _header(data)
+        return cls(seed, _decode_runs(runs), lives)
+
+
+def _header(data: Mapping[str, object]) -> tuple[int, int, list[object]]:
+    """Return the seed, starting lives and raw intent runs of recording JSON.
+
+    Raises:
+        ValueError: If a field is missing or has the wrong type, or the lives are out of range.
+    """
+    seed = data.get("seed")
+    lives = data.get("starting_lives", STARTING_LIVES)
+    runs = data.get("intents")
+    if not _is_int(seed) or not _is_int(lives) or not isinstance(runs, list):
+        msg = "recording needs an integer seed and starting_lives and an intents list"
+        raise ValueError(msg)
+    if not MIN_STARTING_LIVES <= lives <= MAX_STARTING_LIVES:
+        msg = f"starting_lives must be {MIN_STARTING_LIVES} to {MAX_STARTING_LIVES}, got {lives}"
+        raise ValueError(msg)
+    return seed, lives, runs
+
+
+def _decode_runs(runs: list[object]) -> tuple[Intent, ...]:
+    """Expand ``[code, count]`` runs into one intent per tick.
+
+    Raises:
+        ValueError: If a run is malformed or the recording gets longer than ``MAX_REPLAY_TICKS``.
+    """
+    intents: list[Intent] = []
+    for run in runs:
+        code, count = _run_fields(run)
+        # Check the length before expanding, so a corrupt count cannot exhaust memory.
+        if len(intents) + count > MAX_REPLAY_TICKS:
+            msg = f"intent run {run!r} makes the recording longer than {MAX_REPLAY_TICKS} ticks"
             raise ValueError(msg)
-        intents: list[Intent] = []
-        for run in runs:
-            if not isinstance(run, list) or len(run) != _RUN_FIELDS:
-                msg = f"invalid intent run {run!r}"
-                raise ValueError(msg)
-            code, count = run
-            if not isinstance(code, str) or not _is_int(count) or count < 1:
-                msg = f"invalid intent run {run!r}"
-                raise ValueError(msg)
-            intents.extend([_decode(code)] * count)
-        return cls(seed, tuple(intents), lives)
+        intents.extend([_decode(code)] * count)
+    return tuple(intents)
+
+
+def _run_fields(run: object) -> tuple[str, int]:
+    """Return the code and positive tick count of one intent run, or raise ``ValueError``."""
+    if isinstance(run, list) and len(run) == _RUN_FIELDS:
+        code, count = run
+        if isinstance(code, str) and _is_int(count) and count >= 1:
+            return code, count
+    msg = f"invalid intent run {run!r}"
+    raise ValueError(msg)
 
 
 def _is_int(value: object) -> TypeGuard[int]:
@@ -154,11 +192,6 @@ class InputReplayer:
         """
         self.__recording = recording
 
-    @property
-    def recording(self) -> Recording:
-        """Return the recording being replayed."""
-        return self.__recording
-
     def new_game(self, maze: Maze, scores: ScoreKeeper | None = None) -> GameFlow:
         """Return a new game on ``maze`` with the recorded seed and starting lives.
 
@@ -173,25 +206,11 @@ class InputReplayer:
             starting_lives=self.__recording.starting_lives,
         )
 
-    def replay(self, maze: Maze, scores: ScoreKeeper | None = None) -> GameFlow:
-        """Run a new game on ``maze`` with the recorded seed, starting lives and intents.
-
-        Args:
-            maze: The maze the recorded game was played on.
-            scores: The score keeper to use (its high score is kept); a new one when omitted.
-
-        Returns:
-            The game flow after the last recorded tick.
-        """
-        flow = self.new_game(maze, scores)
-        self.feed(flow, self.__recording.intents)
-        return flow
-
     @staticmethod
     def step(flow: GameFlow, intent: Intent) -> list[DomainEvent]:
         """Run one recorded tick: apply its invincibility toggle, then tick ``flow``.
 
-        The order matches ``PlayScene``, which toggles before ticking (T706).
+        The order matches ``PlayScene``, which toggles before ticking.
 
         Args:
             flow: The game to advance.
@@ -204,24 +223,18 @@ class InputReplayer:
             flow.world.invincible = not flow.world.invincible
         return flow.tick(intent)
 
-    @classmethod
-    def feed(cls, flow: GameFlow, intents: Iterable[Intent]) -> None:
-        """Run ``step`` once per intent, in order.
-
-        Args:
-            flow: The game to advance.
-            intents: The intents to pass, one per tick.
-        """
-        for intent in intents:
-            cls.step(flow, intent)
-
 
 def world_state_hash(flow: GameFlow) -> str:
     """Return a SHA-256 hex digest of the gameplay state of ``flow``.
 
-    The digest covers the phase, level, score keeper, player, ghosts (in
-    processing order), scatter/chase mode, fright timer, bonus item and the
-    remaining pellets, so two games hash equal only if they play out alike.
+    The digest covers the visible state: the phase and its elapsed ticks, level,
+    scatter/chase mode, score keeper, player position and direction, ghosts (in
+    processing order: position, direction, state, planned direction, pending
+    reversal), fright timer, bonus item and the remaining pellets. It leaves out
+    hidden state that can still change how the game plays on, such as the player's
+    buffered direction, the ghost-house counters and idle timer, the mode timer's
+    progress, the RNG position and the ``invincible`` flag. Equal hashes therefore
+    do not prove that two games will keep playing out alike.
 
     Args:
         flow: The game to hash.
