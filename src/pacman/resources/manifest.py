@@ -210,7 +210,7 @@ class ThemeManifest:
     attract: AttractManifest | None = None
 
     @classmethod
-    def from_dict(cls, data: object, base_path: Traversable) -> "ThemeManifest":  # ruff: ignore[too-many-locals]
+    def from_dict(cls, data: object, base_path: Traversable) -> "ThemeManifest":
         """Validate a JSON-compatible manifest and collect problems across its sections."""
         validator = _Validator(base_path)
         root = validator.table(data, "manifest")
@@ -306,7 +306,7 @@ class _Validator:
         if isinstance(value, str):
             path = PurePosixPath(value)
             if (
-                path.parts  # ruff: ignore[too-many-boolean-expressions]
+                path.parts
                 and not path.is_absolute()
                 and ".." not in path.parts
                 and not PureWindowsPath(value).drive

@@ -68,7 +68,7 @@ _LOG = logging.getLogger(__name__)
 class App:
     """Run the active scene in a window or render a headless capture."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(
         self,
         scale: int | None = None,
         seed: int | None = None,

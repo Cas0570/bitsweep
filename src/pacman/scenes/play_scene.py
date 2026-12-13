@@ -31,7 +31,7 @@ _PAUSED_TEXT: Final = "PAUSED"
 class PlayScene(Scene):
     """Play games on the classic maze through the game flow phases and show the score."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(
         self,
         theme: Theme,
         bus: EventBus | None = None,
