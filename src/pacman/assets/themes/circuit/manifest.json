@@ -1,0 +1,730 @@
+{
+  "name": "Circuit",
+  "version": 1,
+  "sprite_sheet": {
+    "file": "sprites.png",
+    "frame_size": [
+      16,
+      16
+    ]
+  },
+  "animations": {
+    "player.move.up": {
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "player.move.left": {
+      "frames": [
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "player.move.down": {
+      "frames": [
+        [
+          6,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "player.move.right": {
+      "frames": [
+        [
+          9,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          11,
+          0
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "player.round": {
+      "frames": [
+        [
+          0,
+          1
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "player.death": {
+      "frames": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          10,
+          1
+        ],
+        [
+          11,
+          1
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": false
+    },
+    "ghost.chaser.move.up": {
+      "frames": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.chaser.move.left": {
+      "frames": [
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          2
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.chaser.move.down": {
+      "frames": [
+        [
+          4,
+          2
+        ],
+        [
+          5,
+          2
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.chaser.move.right": {
+      "frames": [
+        [
+          6,
+          2
+        ],
+        [
+          7,
+          2
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.ambusher.move.up": {
+      "frames": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.ambusher.move.left": {
+      "frames": [
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          3
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.ambusher.move.down": {
+      "frames": [
+        [
+          4,
+          3
+        ],
+        [
+          5,
+          3
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.ambusher.move.right": {
+      "frames": [
+        [
+          6,
+          3
+        ],
+        [
+          7,
+          3
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.flanker.move.up": {
+      "frames": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          4
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.flanker.move.left": {
+      "frames": [
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.flanker.move.down": {
+      "frames": [
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          4
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.flanker.move.right": {
+      "frames": [
+        [
+          6,
+          4
+        ],
+        [
+          7,
+          4
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.shy.move.up": {
+      "frames": [
+        [
+          0,
+          5
+        ],
+        [
+          1,
+          5
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.shy.move.left": {
+      "frames": [
+        [
+          2,
+          5
+        ],
+        [
+          3,
+          5
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.shy.move.down": {
+      "frames": [
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          5
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.shy.move.right": {
+      "frames": [
+        [
+          6,
+          5
+        ],
+        [
+          7,
+          5
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.frightened": {
+      "frames": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          6
+        ]
+      ],
+      "ticks_per_frame": 8,
+      "loop": true
+    },
+    "ghost.flashing": {
+      "frames": [
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          6
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "ghost.eyes.up": {
+      "frames": [
+        [
+          4,
+          6
+        ],
+        [
+          8,
+          6
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "ghost.eyes.left": {
+      "frames": [
+        [
+          5,
+          6
+        ],
+        [
+          9,
+          6
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "ghost.eyes.down": {
+      "frames": [
+        [
+          6,
+          6
+        ],
+        [
+          10,
+          6
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "ghost.eyes.right": {
+      "frames": [
+        [
+          7,
+          6
+        ],
+        [
+          11,
+          6
+        ]
+      ],
+      "ticks_per_frame": 4,
+      "loop": true
+    },
+    "bonus.cherry": {
+      "frames": [
+        [
+          0,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "bonus.strawberry": {
+      "frames": [
+        [
+          1,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "bonus.peach": {
+      "frames": [
+        [
+          2,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "bonus.apple": {
+      "frames": [
+        [
+          3,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "bonus.grapes": {
+      "frames": [
+        [
+          4,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "bonus.starship": {
+      "frames": [
+        [
+          5,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "bonus.bell": {
+      "frames": [
+        [
+          6,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    },
+    "bonus.key": {
+      "frames": [
+        [
+          7,
+          7
+        ]
+      ],
+      "ticks_per_frame": 1,
+      "loop": true
+    }
+  },
+  "font": {
+    "file": "font.png",
+    "glyph_size": [
+      8,
+      8
+    ],
+    "charset": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!-./:\" "
+  },
+  "colors": {
+    "background": "#06120F",
+    "wall": "#2FA36E",
+    "door": "#FF8A3D",
+    "pellet": "#9DF4E4",
+    "text": "#E8F2EE",
+    "text_accent": "#FF62D9",
+    "text_red": "#FF4F5E",
+    "wall_flash": "#E6FFF3"
+  },
+  "points": {
+    "200": [
+      0,
+      128,
+      14,
+      7
+    ],
+    "400": [
+      24,
+      128,
+      14,
+      7
+    ],
+    "800": [
+      48,
+      128,
+      14,
+      7
+    ],
+    "1600": [
+      72,
+      128,
+      16,
+      7
+    ],
+    "100": [
+      96,
+      128,
+      11,
+      7
+    ],
+    "300": [
+      120,
+      128,
+      14,
+      7
+    ],
+    "500": [
+      144,
+      128,
+      14,
+      7
+    ],
+    "700": [
+      168,
+      128,
+      14,
+      7
+    ],
+    "1000": [
+      0,
+      136,
+      16,
+      7
+    ],
+    "2000": [
+      24,
+      136,
+      19,
+      7
+    ],
+    "3000": [
+      48,
+      136,
+      19,
+      7
+    ],
+    "5000": [
+      72,
+      136,
+      19,
+      7
+    ]
+  },
+  "pellet_sprites": {
+    "dot": {
+      "rect": [
+        3,
+        147,
+        2,
+        2
+      ],
+      "offset": [
+        3,
+        3
+      ]
+    },
+    "energizer": {
+      "rect": [
+        8,
+        144,
+        8,
+        8
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    }
+  },
+  "door_offset_y": 1,
+  "attract": {
+    "header": "HAZARD / CODENAME",
+    "ghosts": [
+      {
+        "animation": "ghost.chaser.move.right",
+        "color": "#A86BFF",
+        "lines": [
+          [
+            "SPIDER",
+            "TRACER"
+          ],
+          [
+            "CHASER",
+            "HOMING"
+          ]
+        ]
+      },
+      {
+        "animation": "ghost.ambusher.move.right",
+        "color": "#F7C331",
+        "lines": [
+          [
+            "BEETLE",
+            "SNARE"
+          ],
+          [
+            "AMBUSH",
+            "AHEAD"
+          ]
+        ]
+      },
+      {
+        "animation": "ghost.flanker.move.right",
+        "color": "#4DA8FF",
+        "lines": [
+          [
+            "MOTH",
+            "PINCER"
+          ],
+          [
+            "FLANK",
+            "SIDEWAYS"
+          ]
+        ]
+      },
+      {
+        "animation": "ghost.shy.move.right",
+        "color": "#97E23A",
+        "lines": [
+          [
+            "CENTIPEDE",
+            "DART"
+          ],
+          [
+            "SHY",
+            "SKITTISH"
+          ]
+        ]
+      }
+    ]
+  },
+  "sounds": {
+    "munch_a": "munch_a.wav",
+    "munch_b": "munch_b.wav",
+    "energizer": "energizer.wav",
+    "fright_loop": "fright_loop.wav",
+    "eyes_loop": "eyes_loop.wav",
+    "siren_1": "siren_1.wav",
+    "siren_2": "siren_2.wav",
+    "siren_3": "siren_3.wav",
+    "siren_4": "siren_4.wav",
+    "siren_5": "siren_5.wav",
+    "ghost_eaten": "ghost_eaten.wav",
+    "bonus_eaten": "bonus_eaten.wav",
+    "extra_life": "extra_life.wav",
+    "death": "death.wav",
+    "game_start": "game_start.wav"
+  }
+}

@@ -28,6 +28,8 @@ Thumbs.db
 # Claude Code: per-project secrets (GITHUB_PAT lives here)
 .claude/settings.local.json
 
-# Themes are local (D-050, T716): every theme folder, including the user's `original`
-# built from their own source files, stays out of git and out of the wheel.
+# Theme folders stay local: every theme a player adds, such as an `original` theme built
+# from their own source files, stays out of git and out of the wheel. The one exception is
+# the default theme `circuit`, which tools/build_default_theme.py generates and the game ships.
 /src/pacman/assets/themes/*/
+!/src/pacman/assets/themes/circuit/

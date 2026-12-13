@@ -29,7 +29,7 @@ MIN_SCALE: Final = 1
 MAX_SCALE: Final = 5
 WINDOW_TITLE: Final = "Pac-Man"  # the window caption
 TEST_PATTERN_SEED: Final = 0  # seed of the display test pattern when --seed is not given
-DEFAULT_THEME_NAME: Final = "original"
+DEFAULT_THEME_NAME: Final = "circuit"
 MIN_STARTING_LIVES: Final = 1
 MAX_STARTING_LIVES: Final = 5  # starting lives can be set from 1 to 5
 # Sound volume: 0.0 (silent) to 1.0 (full).
