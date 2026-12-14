@@ -809,7 +809,7 @@ def test_main_builds_into_the_user_theme_folder_by_default(
     assert (folder / "manifest.json").is_file()
     out = capsys.readouterr().out
     assert f"created {folder}" in out
-    assert "play it with: pacman --theme mine" in out
+    assert "play it with: pacman-replica --theme mine" in out
     assert "mine" in ThemeLoader.available()
     assert ThemeLoader.load("mine").manifest.name
 

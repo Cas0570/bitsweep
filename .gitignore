@@ -27,9 +27,12 @@ Thumbs.db
 
 # Local assistant settings (they can hold tokens); never committed.
 /.claude/
+/.mcp.json
 
 # Theme folders stay local: every theme a player adds, such as an `original` theme built
 # from their own source files, stays out of git and out of the wheel. The one exception is
 # the default theme `circuit`, which tools/build_default_theme.py generates and the game ships.
-/src/pacman/assets/themes/*/
+# Loose files there (a zip, notes) stay local too.
+/src/pacman/assets/themes/*
+!/src/pacman/assets/themes/__init__.py
 !/src/pacman/assets/themes/circuit/

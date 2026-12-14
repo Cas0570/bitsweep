@@ -6,8 +6,8 @@ Layering (imports may only point downwards in this list):
     rendering / audio     presentation, reacts to domain state and events
     controls / resources  input mapping, asset loading
     data                  maze layout file, saved replays and high score
-    domain                pure game rules, deterministic, no pygame
-    config / core         constants, level tables, tiny engine-agnostic helpers
+    domain                pure game rules and the level table, deterministic, no pygame
+    config / core         constants, settings, tiny engine-agnostic helpers
 
 tests/test_architecture.py enforces these imports.
 """

@@ -31,7 +31,9 @@ DEFAULT_SCALE: Final = 3
 MIN_SCALE: Final = 1
 MAX_SCALE: Final = 5
 WINDOW_TITLE: Final = "pacman-replica"  # the window caption: the project's own name
-GAME_COMMAND: Final = "pacman"  # the installed command that starts the game
+# The installed command that starts the game; unlike the `pacman` alias it never clashes with
+# the package manager of the same name on Arch-based systems.
+GAME_COMMAND: Final = "pacman-replica"
 MAKE_THEME_COMMAND: Final = "pacman-make-theme"  # the installed command that builds a theme
 # The guide to building a theme, with the fill-in manifest template.
 THEME_GUIDE_URL: Final = "https://github.com/Cas0570/pacman-replica/tree/main/theme_template"

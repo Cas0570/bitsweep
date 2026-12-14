@@ -55,10 +55,12 @@ path = "src/pacman/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pacman"]
-# Of the theme folders only the shipped theme goes in; any other theme on disk stays local.
+# Of the themes folder only its package marker and the shipped theme go in; any other theme
+# or loose file on disk stays local.
 # `__pycache__` comes last so that no folder above can bring one back in.
 exclude = [
-    "/src/pacman/assets/themes/*/",
+    "/src/pacman/assets/themes/*",
+    "!/src/pacman/assets/themes/__init__.py",
     "!/src/pacman/assets/themes/circuit/",
     "__pycache__",
 ]
@@ -85,7 +87,8 @@ include = [
     "/.python-version",
 ]
 exclude = [
-    "/src/pacman/assets/themes/*/",
+    "/src/pacman/assets/themes/*",
+    "!/src/pacman/assets/themes/__init__.py",
     "!/src/pacman/assets/themes/circuit/",
     "__pycache__",
 ]

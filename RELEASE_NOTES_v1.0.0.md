@@ -14,8 +14,8 @@ written in Python with pygame-ce.
 - Your own themes: `pacman-make-theme` builds one from a zip of your own sprite sheet, font,
   maze picture and sounds into `~/.pacman-replica/themes/`.
 - Settings (volume, starting lives, window scale, fullscreen, theme and keys), a saved high
-  score, and a replay of every game you play, checked against a hash of the game state when
-  it is played back.
+  score, and a replay of every game in which you move, checked against a hash of the game
+  state when it is played back.
 - Two commands start the game: `pacman`, and `pacman-replica`, which never clashes with the
   package manager of Arch Linux, Manjaro and MSYS2.
 

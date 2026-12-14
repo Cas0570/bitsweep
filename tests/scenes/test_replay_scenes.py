@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pygame
+import pytest
 from pygame.typing import ColorLike
 
 from pacman.app import App
@@ -22,6 +23,7 @@ from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
 from pacman.core.intent import Intent
 from pacman.data.replay_store import ReplayStore, SavedReplay
+from pacman.domain.enums import GamePhaseKind
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.maze import Maze
 from pacman.domain.replay import Recording, world_state_hash
@@ -52,6 +54,7 @@ from tests.support.replay import replay_recording
 _START = datetime(2026, 12, 8, 9, 5)
 _FIRST_ENTRY_ROW = 9  # the list's first row; the rows are two tiles apart
 _MISMATCH_TEXT = "REPLAY DIFFERS"
+_FINISHED_TEXT = "REPLAY FINISHED"
 
 
 def _blank() -> bytes:
@@ -268,6 +271,63 @@ def test_replay_scene_flags_a_hash_mismatch() -> None:
     surface = VirtualScreen().surface
     scene.draw(surface)
     assert _shows_message(surface, _MISMATCH_TEXT, theme.colors["text_accent"])
+
+
+def _played_to_game_over() -> SavedReplay:
+    """Play with one life until GAME OVER and return what ``PlayScene`` saves then."""
+    ended: list[SavedReplay] = []
+    exits: list[bool] = []
+
+    def on_end(recording: Recording, flow: GameFlow) -> None:
+        world = flow.world
+        ended.append(
+            SavedReplay(
+                recording,
+                _START,
+                world.scores.score,
+                world.level_number,
+                world_state_hash(flow),
+                777,
+            )
+        )
+
+    scene = PlayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME),
+        player=FakePlayer(),
+        scores=ScoreKeeper(high_score=777, starting_lives=1),
+        on_exit=lambda: exits.append(True),
+        on_game_end=on_end,
+    )
+    scene.handle_event(key_down(pygame.K_a))
+    for _ in range(30000):  # the player stops at a wall and is caught
+        scene.update()
+        if exits:
+            break
+    (saved,) = ended
+    return saved
+
+
+@pytest.mark.parametrize(
+    ("ending", "phase"),
+    [("left during READY!", GamePhaseKind.READY), ("game over", GamePhaseKind.GAME_OVER)],
+)
+def test_the_end_message_replaces_the_game_message_on_its_row(
+    ending: str, phase: GamePhaseKind
+) -> None:
+    saved = _played(50) if phase is GamePhaseKind.READY else _played_to_game_over()
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    scene = ReplayScene(theme, saved, lambda: None, player=FakePlayer())
+    while not scene.is_finished:
+        scene.update()
+    assert scene.flow.phase.kind is phase, ending
+    surface = VirtualScreen().surface
+    scene.draw(surface)
+    x = (SCREEN_COLS - len(_FINISHED_TEXT)) // 2 * TILE_SIZE
+    expected = pygame.Surface((BitmapFont.width(_FINISHED_TEXT), TILE_SIZE))
+    expected.fill(theme.colors["background"])
+    _font().draw_at(expected, _FINISHED_TEXT, 0, 0, theme.colors["text_accent"])
+    drawn = surface.subsurface((x, MESSAGE_ROW * TILE_SIZE, expected.get_width(), TILE_SIZE))
+    assert pygame.image.tobytes(drawn, "RGB") == pygame.image.tobytes(expected, "RGB")
 
 
 def test_an_old_replay_plays_to_the_end_and_shows_it_cannot_be_verified() -> None:

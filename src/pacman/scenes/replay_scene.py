@@ -10,7 +10,7 @@ import pygame
 
 from pacman.audio.sound_manager import SoundManager
 from pacman.audio.sound_player import PygameSoundPlayer, SoundPlayer
-from pacman.config.constants import MESSAGE_ROW, SCREEN_COLS
+from pacman.config.constants import MESSAGE_ROW, SCREEN_COLS, TILE_SIZE
 from pacman.config.settings import DEFAULT_VOLUME
 from pacman.core.events import EventBus
 from pacman.data.replay_store import SavedReplay
@@ -76,6 +76,7 @@ class ReplayScene(Scene):
         self._font = BitmapFont(theme.font, theme.manifest.font)
         self._views = GameViews(self._flow, theme, self._font)
         self._accent_color = theme.colors["text_accent"]
+        self._background = theme.colors["background"]
 
     @property
     def flow(self) -> GameFlow:
@@ -132,12 +133,18 @@ class ReplayScene(Scene):
             _LOG.warning("Replay %s ended in a different state than recorded", self._replay.path)
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Draw the game, and the end message once the replay has finished."""
+        """Draw the game, and the end message once the replay has finished.
+
+        The end message takes the place of READY! or GAME OVER on the message row: its
+        cells are cleared to the background first, so the two texts never overlap.
+        """
         self._views.draw(surface)
         if not self._finished:
             return
         text = self._end_text()
         col = (SCREEN_COLS - len(text)) // 2
+        cells = (col * TILE_SIZE, MESSAGE_ROW * TILE_SIZE, BitmapFont.width(text), TILE_SIZE)
+        surface.fill(self._background, cells)
         self._font.draw(surface, text, col, MESSAGE_ROW, self._accent_color)
 
     def _end_text(self) -> str:

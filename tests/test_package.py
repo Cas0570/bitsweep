@@ -71,6 +71,7 @@ def _quiet_environment() -> dict[str, str]:
         [sys.executable, "-c", "import pacman.app"],
         [sys.executable, "-m", "pacman", "--help"],
         [sys.executable, "-m", "tools.make_theme", "--help"],
+        [sys.executable, "-m", "tools.build_default_theme", "--help"],
         *([str(Path(sys.executable).with_name(name)), "--help"] for name in _COMMANDS),
     ],
 )

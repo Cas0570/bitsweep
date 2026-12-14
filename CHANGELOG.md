@@ -39,9 +39,9 @@ builds that came before it.
 - Settings saved between runs: volume, starting lives (1 to 5), window scale (1 to 5),
   fullscreen (F11 toggles it anywhere), theme, and rebindable keys for moving, pause and mute.
 - A high score kept between runs in an obfuscated, integrity-checked file.
-- Replays: every game is recorded tick by tick and saved when it ends or is left with Esc
-  (the newest 50 are kept), listed under Replay, and played back with a check of the final
-  game state.
+- Replays: every game in which you move is recorded tick by tick and saved when it ends or
+  is left with Esc (the newest 50 are kept), listed under Replay, and played back with a
+  check of the final game state.
 - Themes: every picture and sound comes from a theme folder described by a validated
   manifest. A theme can bring its own maze artwork, pellet pictures, score pop-ups, font
   colour blocks and title introduction.
@@ -95,6 +95,8 @@ builds that came before it.
 
 - The window caption, the menu and the title screen showed the arcade game's title; they now
   show the project's name.
+- The message at the end of a replay was drawn over READY! or GAME OVER; it now takes their
+  place.
 
 [Unreleased]: https://github.com/Cas0570/pacman-replica/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Cas0570/pacman-replica/releases/tag/v1.0.0
