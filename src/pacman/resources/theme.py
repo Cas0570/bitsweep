@@ -1,32 +1,41 @@
-"""Find local theme folders and load them into ready-to-draw assets."""
+"""Find theme folders, shipped and the user's own, and load them into ready-to-draw assets."""
 
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib.resources import files
 from importlib.resources.abc import Traversable
-from pathlib import PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import MappingProxyType
 from typing import ClassVar
 
 import pygame
 
+from pacman.config import settings
 from pacman.resources.manifest import ThemeError, ThemeManifest
 
 _THEME_PACKAGE = "pacman.assets.themes"
+_MANIFEST = "manifest.json"
 _MAZE_IMAGE = "maze.png"
-NO_THEME_MESSAGE = "No theme found: create one with `uv run python -m tools.make_theme your.zip`"
+
+
+def no_theme_message() -> str:
+    """Return what to tell the user when no theme can be found at all."""
+    return (
+        f"No theme found: build one with `{settings.MAKE_THEME_COMMAND} your.zip`; "
+        f"it is saved in {settings.USER_THEMES_DIR}"
+    )
 
 
 class ThemeNotFoundError(ThemeError):
-    """Report that the requested packaged theme folder does not exist."""
+    """Report that no theme folder has the requested name."""
 
 
 class NoThemeError(ThemeNotFoundError):
-    """Report that no theme folder exists at all (the repository ships none)."""
+    """Report that no theme folder exists at all (neither shipped nor the user's)."""
 
     def __init__(self) -> None:
-        super().__init__([NO_THEME_MESSAGE])
+        super().__init__([no_theme_message()])
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,16 +52,17 @@ class Theme:
 
 
 class ThemeLoader:
-    """Load themes from resources in the installed package.
+    """Find themes in the package and in the user's theme folder, and load them.
 
-    Theme folders are local and gitignored; the repository ships none.
+    The package ships its themes; the user's theme folder holds the ones built with the
+    theme command. A user theme with the same name as a shipped one is used instead of it.
     """
 
     _root: ClassVar[Traversable | None] = None
 
     @classmethod
     def use_root(cls, root: Traversable | None) -> None:
-        """Read theme folders from ``root`` instead of the package (``None`` restores it).
+        """Read theme folders only from ``root`` (``None`` restores the usual two places).
 
         Tests point the loader at a synthetic theme folder with this.
         """
@@ -60,33 +70,39 @@ class ThemeLoader:
 
     @classmethod
     def root(cls) -> Traversable:
-        """Return the folder that holds the theme folders."""
+        """Return the folder set with ``use_root``, else the package's own theme folder."""
         return files(_THEME_PACKAGE) if cls._root is None else cls._root
 
     @classmethod
-    def available(cls) -> tuple[str, ...]:
-        """Return the names of the theme folders that hold a manifest, sorted.
+    def roots(cls) -> tuple[Traversable, ...]:
+        """Return the folders that hold theme folders, the one that wins a shared name first.
 
-        Themes are local folders, so the result may be empty.
+        The user theme folder is read when the call is made, so a changed setting applies.
         """
-        root = cls.root()
-        if not root.is_dir():
-            return ()
-        return tuple(
-            sorted(
-                entry.name
-                for entry in root.iterdir()
-                if entry.is_dir() and entry.joinpath("manifest.json").is_file()
-            )
-        )
+        if cls._root is not None:
+            return (cls._root,)
+        return (Path(settings.USER_THEMES_DIR), files(_THEME_PACKAGE))
+
+    @classmethod
+    def searches(cls, folder: Path) -> bool:
+        """Return whether the themes inside ``folder`` can be selected by name."""
+        target = folder.resolve()
+        return any(Path(str(root)).resolve() == target for root in cls.roots())
+
+    @classmethod
+    def available(cls) -> tuple[str, ...]:
+        """Return the names of the theme folders that hold a manifest, sorted, each once.
+
+        A folder that cannot be read counts as holding no themes.
+        """
+        return tuple(sorted({name for root in cls.roots() for name in _theme_names(root)}))
 
     @classmethod
     def load(cls, name: str) -> Theme:
         """Load a theme, decoding sounds only when the mixer is ready.
 
         A theme folder may hold an optional ``maze.png`` with transparent wall
-        artwork that replaces the generated maze walls. Local, gitignored themes
-        live in the same themes folder.
+        artwork that replaces the generated maze walls.
         """
         folder = cls._folder(name)
         manifest = ThemeManifest.from_dict(_read_manifest(folder, name), folder)
@@ -116,6 +132,9 @@ class ThemeLoader:
     def _folder(cls, name: str) -> Traversable:
         """Return the theme's folder; ``name`` must be one existing folder name.
 
+        The first folder of that name that holds a manifest wins. A folder without one does not
+        hide a complete theme of the same name; when it is the only one, loading reports it.
+
         Raises:
             ThemeError: ``name`` is empty, a path or holds a NUL (no path traversal).
             ThemeNotFoundError: No folder has that name.
@@ -128,15 +147,45 @@ class ThemeLoader:
             or "\0" in name
         ):
             raise ThemeError([f"theme name must be a single folder name: {name!r}"])
-        folder = cls.root().joinpath(name)
-        if not folder.is_dir():
-            raise ThemeNotFoundError([f"theme folder {name!r} was not found"])
-        return folder
+        folders = [root.joinpath(name) for root in cls.roots()]
+        for folder in folders:
+            if _holds_manifest(folder):
+                return folder
+        for folder in folders:
+            if _is_folder(folder):
+                return folder
+        raise ThemeNotFoundError([f"theme folder {name!r} was not found"])
+
+
+def _theme_names(root: Traversable) -> set[str]:
+    """Return the names of the folders in ``root`` that hold a manifest."""
+    try:
+        if not root.is_dir():
+            return set()
+        return {entry.name for entry in root.iterdir() if _holds_manifest(entry)}
+    except OSError:  # an unreadable folder holds no themes
+        return set()
+
+
+def _holds_manifest(folder: Traversable) -> bool:
+    """Return whether ``folder`` holds a theme manifest; an unreadable folder holds none."""
+    try:
+        return folder.joinpath(_MANIFEST).is_file()
+    except OSError:
+        return False
+
+
+def _is_folder(path: Traversable) -> bool:
+    """Return whether ``path`` is a folder; one that cannot be checked is not."""
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
 
 
 def _read_manifest(folder: Traversable, name: str) -> object:
     try:
-        return json.loads(folder.joinpath("manifest.json").read_text(encoding="utf-8"))
+        return json.loads(folder.joinpath(_MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError) as exc:  # RecursionError: nested too deeply
         raise ThemeError([f"{name}/manifest.json: {exc}"]) from exc
 

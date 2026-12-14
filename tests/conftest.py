@@ -3,9 +3,10 @@
 Forces SDL to use dummy video/audio drivers so tests that touch pygame run
 headless (CI, Claude Code sandbox) without opening a window or a sound device.
 
-The repository ships no theme, so the session builds a synthetic one in
-a temporary folder, under the default theme name, and points ``ThemeLoader`` at
-it. Tests never see the user's local themes unless they ask for them.
+Tests do not depend on the theme the package ships: the session builds a synthetic
+theme in a temporary folder, under the default theme name, and points ``ThemeLoader``
+at it. Tests never see the package's themes or the user's own unless they ask for
+them, and the user theme folder always points into the test's temporary folder.
 """
 
 import os
@@ -56,10 +57,11 @@ def themes_root() -> Iterator[Callable[[Traversable | None], None]]:
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep tests away from the real ~/.pacman-replica settings, replays and high score."""
+    """Keep tests away from the real ~/.pacman-replica settings, replays, high score and themes."""
     monkeypatch.setattr(settings, "SETTINGS_PATH", tmp_path / "default-settings.json")
     monkeypatch.setattr(settings, "REPLAY_DIR", tmp_path / "default-replays")
     monkeypatch.setattr(settings, "HIGH_SCORE_PATH", tmp_path / "default-high_score.dat")
+    monkeypatch.setattr(settings, "USER_THEMES_DIR", tmp_path / "default-themes")
 
 
 @pytest.fixture(autouse=True)

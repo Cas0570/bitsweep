@@ -1,15 +1,41 @@
 [project]
 name = "pacman-replica"
-version = "0.1.0"
+dynamic = ["version"]
 description = "A 1:1 gameplay replica of the 1980 arcade maze game, written in Python with pygame-ce."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Cas Doorn" }]
+keywords = ["arcade", "maze", "game", "retro", "replica", "pygame", "pygame-ce"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment",
+    "Topic :: Games/Entertainment :: Arcade",
+    "Topic :: Software Development :: Libraries :: pygame",
+]
 dependencies = [
     "pygame-ce>=2.5.2",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Cas0570/pacman-replica"
+Repository = "https://github.com/Cas0570/pacman-replica"
+Issues = "https://github.com/Cas0570/pacman-replica/issues"
+Changelog = "https://github.com/Cas0570/pacman-replica/blob/main/CHANGELOG.md"
+Releases = "https://github.com/Cas0570/pacman-replica/releases"
+
 [project.scripts]
 pacman = "pacman.app:main"
+# The same game under a name that never clashes with a system package manager called pacman.
+pacman-replica = "pacman.app:main"
+pacman-make-theme = "pacman.resources.theme_builder:main"
 
 [dependency-groups]
 dev = [
@@ -20,11 +46,49 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]  # 1.27 reads the SPDX `license` and `license-files` keys
 build-backend = "hatchling.build"
+
+# The single source of the version is `__version__` in the package.
+[tool.hatch.version]
+path = "src/pacman/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pacman"]
+# Of the theme folders only the shipped theme goes in; any other theme on disk stays local.
+# `__pycache__` comes last so that no folder above can bring one back in.
+exclude = [
+    "/src/pacman/assets/themes/*/",
+    "!/src/pacman/assets/themes/circuit/",
+    "__pycache__",
+]
+
+[tool.hatch.build.targets.wheel.force-include]
+# The theme command reads the fill-in manifest template at run time.
+"theme_template/manifest.template.json" = "pacman/resources/manifest.template.json"
+
+[tool.hatch.build.targets.sdist]
+# Only what building, testing and reading about the project needs: no assistant files, docs,
+# caches or local themes.
+include = [
+    "/src",
+    "/tests",
+    "/tools",
+    "/theme_template",
+    "/assets/readme",
+    "/pyproject.toml",
+    "/uv.lock",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/RELEASE_NOTES_v1.0.0.md",
+    "/.python-version",
+]
+exclude = [
+    "/src/pacman/assets/themes/*/",
+    "!/src/pacman/assets/themes/circuit/",
+    "__pycache__",
+]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]

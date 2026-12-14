@@ -18,6 +18,9 @@ _LOG = logging.getLogger(__name__)
 DATA_DIR: Final = Path.home() / ".pacman-replica"  # the user data folder
 SETTINGS_PATH: Final = DATA_DIR / "settings.json"
 REPLAY_DIR: Final = DATA_DIR / "replays"  # one JSON file per saved game
+# Themes the user builds, one folder each. The game also finds the themes it ships with; a user
+# theme with the same name as a shipped one is used instead of it.
+USER_THEMES_DIR: Final = DATA_DIR / "themes"
 MAX_REPLAYS: Final = 50  # saving more replays deletes the oldest files
 # Longest replay accepted when loading: 24 hours of ticks. A longer (corrupt or hand-made) file
 # is rejected instead of being expanded into memory.
@@ -27,7 +30,11 @@ HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # obfuscated, integrity-ch
 DEFAULT_SCALE: Final = 3
 MIN_SCALE: Final = 1
 MAX_SCALE: Final = 5
-WINDOW_TITLE: Final = "Pac-Man"  # the window caption
+WINDOW_TITLE: Final = "pacman-replica"  # the window caption: the project's own name
+GAME_COMMAND: Final = "pacman"  # the installed command that starts the game
+MAKE_THEME_COMMAND: Final = "pacman-make-theme"  # the installed command that builds a theme
+# The guide to building a theme, with the fill-in manifest template.
+THEME_GUIDE_URL: Final = "https://github.com/Cas0570/pacman-replica/tree/main/theme_template"
 TEST_PATTERN_SEED: Final = 0  # seed of the display test pattern when --seed is not given
 DEFAULT_THEME_NAME: Final = "circuit"
 MIN_STARTING_LIVES: Final = 1

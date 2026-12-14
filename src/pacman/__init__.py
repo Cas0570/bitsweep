@@ -12,4 +12,10 @@ Layering (imports may only point downwards in this list):
 tests/test_architecture.py enforces these imports.
 """
 
-__version__ = "0.1.0"
+import os
+
+# pygame prints a greeting when it is first imported; every entry point imports this package
+# first, so setting this here keeps the game and its tools quiet.
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+
+__version__ = "1.0.0"

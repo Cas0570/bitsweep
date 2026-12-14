@@ -16,6 +16,7 @@ from pacman.audio.sound_player import PygameSoundPlayer
 from pacman.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH, TICKS_PER_SECOND
 from pacman.config.settings import (
     DEFAULT_THEME_NAME,
+    MAKE_THEME_COMMAND,
     MAX_SCALE,
     MIN_SCALE,
     TEST_PATTERN_SEED,
@@ -35,11 +36,11 @@ from pacman.domain.scoring import ScoreKeeper
 from pacman.rendering.screen import VirtualScreen
 from pacman.resources.manifest import ThemeError
 from pacman.resources.theme import (
-    NO_THEME_MESSAGE,
     NoThemeError,
     Theme,
     ThemeLoader,
     ThemeNotFoundError,
+    no_theme_message,
 )
 from pacman.scenes.maze_preview_scene import MazePreviewScene
 from pacman.scenes.menu_scene import (
@@ -229,7 +230,7 @@ class App:
 
         Raises:
             ThemeError: The explicitly requested theme is broken, or every theme present is.
-            NoThemeError: No theme folder exists (a fresh clone ships none).
+            NoThemeError: No theme folder exists, neither shipped nor the user's.
         """
         candidates = [name, DEFAULT_THEME_NAME, *ThemeLoader.available()]
         first_error: ThemeError | None = None
@@ -455,7 +456,10 @@ def _argument_parser() -> argparse.ArgumentParser:
         type=int,
         help=f"random seed (default: {TEST_PATTERN_SEED} pattern, {RNG_SEED} game)",
     )
-    parser.add_argument("--theme", help="local presentation theme folder; default: saved setting")
+    parser.add_argument(
+        "--theme",
+        help=f"theme name (shipped, or built with {MAKE_THEME_COMMAND}); default: saved setting",
+    )
     parser.add_argument(
         "--fullscreen",
         action=argparse.BooleanOptionalAction,
@@ -499,7 +503,7 @@ def _create_app(parser: argparse.ArgumentParser, args: argparse.Namespace) -> Ap
             audio=args.screenshot is None,
         )
     except NoThemeError:
-        parser.exit(1, f"{NO_THEME_MESSAGE}\n")
+        parser.exit(1, f"{no_theme_message()}\n")
     except ThemeError as exc:
         parser.error(str(exc))
 

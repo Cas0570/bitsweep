@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import wave
 from pathlib import Path
@@ -9,11 +10,13 @@ import pygame
 import pytest
 
 from pacman.app import App, main
+from pacman.config import settings
 from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
 from pacman.domain.enums import BonusKind, GhostId
 from pacman.domain.maze import Maze
 from pacman.rendering.maze_view import render_wall_art
+from pacman.resources import theme as theme_module
 from pacman.resources.manifest import (
     PelletSprite,
     PelletSprites,
@@ -21,8 +24,9 @@ from pacman.resources.manifest import (
     ThemeError,
     ThemeManifest,
 )
-from pacman.resources.theme import NO_THEME_MESSAGE, ThemeLoader, ThemeNotFoundError
+from pacman.resources.theme import ThemeLoader, ThemeNotFoundError, no_theme_message
 from tests.conftest import SYNTHETIC_ROOT
+from tests.support.app_state import app_theme
 from tests.support.local_themes import UseRoot
 
 # Animation keys every theme manifest must provide.
@@ -196,7 +200,7 @@ def test_loader_handles_zipped_resources(theme_folder: Path, themes_root: UseRoo
 
 
 def test_loads_every_local_theme(themes_root: UseRoot) -> None:
-    # Every theme folder present in the package loads (none in a fresh clone).
+    # Every theme the game can find loads: the shipped one and any local or user theme.
     themes_root(None)
     for name in ThemeLoader.available():
         assert ThemeLoader.load(name).manifest.name
@@ -223,15 +227,16 @@ def test_cli_loads_selected_theme(theme_folder: Path, tmp_path: Path, themes_roo
 def test_cli_explains_how_to_create_a_theme_when_there_is_none(
     tmp_path: Path, themes_root: UseRoot, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # A fresh clone ships no theme.
+    # With no theme anywhere the game names the theme command and where its themes go.
     themes_root(tmp_path)
     shot = ["--screenshot", str(tmp_path / "x.png"), "--ticks", "0"]  # never opens a window
     for args in (["--theme", "missing", *shot], shot):
         with pytest.raises(SystemExit) as error:
             main(args)
         assert error.value.code == 1
-        assert NO_THEME_MESSAGE in capsys.readouterr().err
-    assert "tools.make_theme" in NO_THEME_MESSAGE
+        assert no_theme_message() in capsys.readouterr().err
+    assert "pacman-make-theme your.zip" in no_theme_message()
+    assert str(settings.USER_THEMES_DIR) in no_theme_message()
 
 
 def test_test_pattern_runs_without_any_theme(tmp_path: Path, themes_root: UseRoot) -> None:
@@ -549,3 +554,148 @@ def test_manifest_keeps_a_valid_pellet_size_with_its_default_offset(theme_folder
     assert pellets.dot_size == 3
     assert pellets.dot_offset == PelletStyle().dot_offset
     assert pellets.energizer_rows is None
+
+
+def _copy_theme(folder: Path, label: str) -> None:
+    """Copy the synthetic theme to ``folder``, shown under the name ``label``."""
+    shutil.copytree(SYNTHETIC_ROOT / DEFAULT_THEME_NAME, folder)
+    manifest = folder / "manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["name"] = label
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+
+
+@pytest.fixture
+def two_places(
+    tmp_path: Path, themes_root: UseRoot, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, Path]:
+    """Read themes from a stand-in for the package's folder and from the user theme folder."""
+    shipped, user = tmp_path / "shipped", tmp_path / "user"
+    shipped.mkdir()
+    user.mkdir()
+    monkeypatch.setattr(theme_module, "files", lambda package: shipped)
+    monkeypatch.setattr(settings, "USER_THEMES_DIR", user)
+    themes_root(None)
+    return shipped, user
+
+
+def test_user_themes_are_listed_with_the_shipped_ones(two_places: tuple[Path, Path]) -> None:
+    shipped, user = two_places
+    _copy_theme(shipped / "arcade", "Shipped arcade")
+    _copy_theme(shipped / "shared", "Shipped shared")
+    _copy_theme(user / "shared", "User shared")
+    _copy_theme(user / "mine", "User mine")
+    (user / "notes").mkdir()  # a folder without a manifest is no theme
+    # Sorted, and a name in both places is listed once.
+    assert ThemeLoader.available() == ("arcade", "mine", "shared")
+    assert ThemeLoader.load("arcade").manifest.name == "Shipped arcade"
+    assert ThemeLoader.load("mine").manifest.name == "User mine"
+
+
+def test_a_user_theme_is_used_instead_of_a_shipped_one_with_the_same_name(
+    two_places: tuple[Path, Path],
+) -> None:
+    shipped, user = two_places
+    _copy_theme(shipped / "shared", "Shipped shared")
+    _copy_theme(user / "shared", "User shared")
+    assert ThemeLoader.load("shared").manifest.name == "User shared"
+    shutil.rmtree(user / "shared")
+    assert ThemeLoader.load("shared").manifest.name == "Shipped shared"
+
+
+def test_a_user_folder_without_a_manifest_does_not_hide_a_shipped_theme(
+    two_places: tuple[Path, Path],
+) -> None:
+    shipped, user = two_places
+    _copy_theme(shipped / "shared", "Shipped shared")
+    (user / "shared").mkdir()
+    assert ThemeLoader.load("shared").manifest.name == "Shipped shared"
+    # When it is the only folder of that name, loading it says what is wrong.
+    (user / "half").mkdir()
+    with pytest.raises(ThemeError, match=r"manifest\.json") as error:
+        ThemeLoader.load("half")
+    assert not isinstance(error.value, ThemeNotFoundError)
+
+
+def test_the_user_theme_folder_setting_is_read_each_time(
+    two_places: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _copy_theme(tmp_path / "elsewhere" / "moved", "Moved")
+    assert ThemeLoader.available() == ()
+    monkeypatch.setattr(settings, "USER_THEMES_DIR", tmp_path / "elsewhere")
+    assert ThemeLoader.available() == ("moved",)
+    assert ThemeLoader.load("moved").manifest.name == "Moved"
+
+
+def test_a_missing_user_theme_folder_is_simply_empty(
+    two_places: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shipped, _ = two_places
+    _copy_theme(shipped / "arcade", "Shipped arcade")
+    monkeypatch.setattr(settings, "USER_THEMES_DIR", tmp_path / "never-made")
+    assert ThemeLoader.available() == ("arcade",)
+    with pytest.raises(ThemeNotFoundError):
+        ThemeLoader.load("mine")
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="needs POSIX permissions")
+def test_an_unreadable_user_theme_folder_holds_no_themes(
+    two_places: tuple[Path, Path],
+) -> None:
+    shipped, user = two_places
+    _copy_theme(shipped / "arcade", "Shipped arcade")
+    _copy_theme(user / "mine", "User mine")
+    user.chmod(0)
+    try:
+        assert ThemeLoader.available() == ("arcade",)
+        assert ThemeLoader.load("arcade").manifest.name == "Shipped arcade"
+        with pytest.raises(ThemeNotFoundError):
+            ThemeLoader.load("mine")
+    finally:
+        user.chmod(0o755)
+
+
+def test_a_chosen_root_is_the_only_folder_read(
+    two_places: tuple[Path, Path], tmp_path: Path, themes_root: UseRoot
+) -> None:
+    _, user = two_places
+    _copy_theme(user / "mine", "User mine")
+    _copy_theme(tmp_path / "only" / "solo", "Solo")
+    themes_root(tmp_path / "only")
+    assert ThemeLoader.available() == ("solo",)
+    with pytest.raises(ThemeNotFoundError):
+        ThemeLoader.load("mine")
+
+
+def test_searches_tells_where_the_game_finds_themes(
+    two_places: tuple[Path, Path], tmp_path: Path, themes_root: UseRoot
+) -> None:
+    shipped, user = two_places
+    assert ThemeLoader.searches(user)
+    assert ThemeLoader.searches(user / ".." / "user")
+    assert ThemeLoader.searches(shipped)
+    assert not ThemeLoader.searches(tmp_path / "elsewhere")
+    themes_root(tmp_path / "elsewhere")
+    assert ThemeLoader.searches(tmp_path / "elsewhere")
+    assert not ThemeLoader.searches(user)
+
+
+def test_the_game_plays_a_theme_from_the_user_theme_folder(
+    two_places: tuple[Path, Path], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _, user = two_places
+    _copy_theme(user / "mine", "User mine")
+    assert app_theme(App(theme="mine")).manifest.name == "User mine"
+    assert not caplog.records  # no fallback warning
+    shot = tmp_path / "mine.png"
+    assert main(["--theme", "mine", "--screenshot", str(shot), "--ticks", "0"]) == 0
+    assert shot.is_file()
+
+
+def test_no_theme_anywhere_names_the_theme_command(
+    two_places: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as error:
+        main(["--screenshot", str(tmp_path / "unused.png"), "--ticks", "0"])
+    assert error.value.code == 1
+    assert no_theme_message() in capsys.readouterr().err

@@ -178,3 +178,15 @@ def test_scale_change_without_a_window_opens_none(
     app.apply_settings(replace(app.settings, scale=4))
     assert app.settings.scale == 4
     assert not opened
+
+
+def test_the_window_title_is_the_project_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    titles: list[str] = []
+
+    def get_events() -> list[pygame.event.Event]:
+        titles.append(pygame.display.get_caption()[0])
+        return [pygame.event.Event(pygame.QUIT)]
+
+    monkeypatch.setattr(pygame.event, "get", get_events)
+    App().run()
+    assert titles == ["pacman-replica"]
