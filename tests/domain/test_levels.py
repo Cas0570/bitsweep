@@ -2,8 +2,8 @@
 
 import pytest
 
-from pacman.domain.enums import BonusKind, GhostId, GhostMode
-from pacman.domain.levels import (
+from bitsweep.domain.enums import BonusKind, GhostId, GhostMode
+from bitsweep.domain.levels import (
     GLOBAL_COUNTER_OFF_AT,
     GLOBAL_RELEASE_AT,
     RELEASE_ORDER,

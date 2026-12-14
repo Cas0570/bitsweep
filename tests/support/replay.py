@@ -2,11 +2,11 @@
 
 from collections.abc import Iterable
 
-from pacman.core.intent import Intent
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.maze import Maze
-from pacman.domain.replay import InputReplayer, Recording
-from pacman.domain.scoring import ScoreKeeper
+from bitsweep.core.intent import Intent
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.replay import InputReplayer, Recording
+from bitsweep.domain.scoring import ScoreKeeper
 
 
 def feed_intents(flow: GameFlow, intents: Iterable[Intent]) -> None:

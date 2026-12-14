@@ -10,8 +10,8 @@ import pygame
 import pytest
 from pygame.typing import ColorLike
 
-from pacman.app import App
-from pacman.config.constants import (
+from bitsweep.app import App
+from bitsweep.config.constants import (
     MESSAGE_ROW,
     READY_NEW_GAME_TICKS,
     REPLAY_FORMAT_VERSION,
@@ -19,21 +19,21 @@ from pacman.config.constants import (
     SCREEN_COLS,
     TILE_SIZE,
 )
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
-from pacman.data.replay_store import ReplayStore, SavedReplay
-from pacman.domain.enums import GamePhaseKind
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.maze import Maze
-from pacman.domain.replay import Recording, world_state_hash
-from pacman.domain.scoring import ScoreKeeper
-from pacman.rendering.screen import VirtualScreen
-from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import ThemeLoader
-from pacman.scenes.menu_scene import MenuScene
-from pacman.scenes.play_scene import PlayScene
-from pacman.scenes.replay_list_scene import (
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
+from bitsweep.data.replay_store import ReplayStore, SavedReplay
+from bitsweep.domain.enums import GamePhaseKind
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.replay import Recording, world_state_hash
+from bitsweep.domain.scoring import ScoreKeeper
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.rendering.text import BitmapFont
+from bitsweep.resources.theme import ThemeLoader
+from bitsweep.scenes.menu_scene import MenuScene
+from bitsweep.scenes.play_scene import PlayScene
+from bitsweep.scenes.replay_list_scene import (
     EMPTY_TEXT,
     LEGEND_ROW,
     MARK_COL,
@@ -43,8 +43,8 @@ from pacman.scenes.replay_list_scene import (
     ReplayListScene,
     entry_columns,
 )
-from pacman.scenes.replay_scene import REPLAY_UNVERIFIABLE_TEXT, ReplayScene
-from pacman.scenes.title_scene import TitleScene
+from bitsweep.scenes.replay_scene import REPLAY_UNVERIFIABLE_TEXT, ReplayScene
+from bitsweep.scenes.title_scene import TitleScene
 from tests.audio.test_sound_manager import FakePlayer
 from tests.support.app_state import active_scene
 from tests.support.intents import NO_INTENT

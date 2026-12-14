@@ -2,7 +2,7 @@
 
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BASE_SPEED_PX_PER_TICK,
     EYES_SPEED_PCT,
     HOUSE_BOUNCE_PX,
@@ -13,11 +13,11 @@ from pacman.config.constants import (
     HOUSE_SLOT_RIGHT,
     TUNNEL_ROW,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
-from pacman.domain.actors.ghosts.factory import create_ghosts
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.actors.ghosts.states import (
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import PixelPos, TilePos
+from bitsweep.domain.actors.ghosts.factory import create_ghosts
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.actors.ghosts.states import (
     EnteringHouse,
     Eyes,
     Frightened,
@@ -26,10 +26,10 @@ from pacman.domain.actors.ghosts.states import (
     Roaming,
     WaitingInHouse,
 )
-from pacman.domain.context import TickContext
-from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.maze import Maze
-from pacman.domain.tile import TileType
+from bitsweep.domain.context import TickContext
+from bitsweep.domain.enums import GhostId, GhostMode
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.tile import TileType
 from tests.support.contexts import tick_context
 
 MAZE = Maze.classic()

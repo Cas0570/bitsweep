@@ -4,7 +4,7 @@ from typing import cast
 
 import pygame
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     ONE_UP_BLINK_TICKS,
     READY_NEW_GAME_TICKS,
     SCREEN_HEIGHT,
@@ -12,20 +12,20 @@ from pacman.config.constants import (
     SPRITE_SIZE,
     TILE_SIZE,
 )
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.geometry import PixelPos
-from pacman.core.intent import Intent
-from pacman.domain.enums import GamePhaseKind, GhostId
-from pacman.domain.events import GhostEaten
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.game_phases import GameOver, GamePhase, GhostEatenFreeze
-from pacman.domain.maze import Maze
-from pacman.domain.scoring import ScoreKeeper
-from pacman.domain.world import World
-from pacman.rendering.hud_view import TWO_UP_COL, HudView
-from pacman.rendering.maze_view import MazeView
-from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import Theme, ThemeLoader
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.geometry import PixelPos
+from bitsweep.core.intent import Intent
+from bitsweep.domain.enums import GamePhaseKind, GhostId
+from bitsweep.domain.events import GhostEaten
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.game_phases import GameOver, GamePhase, GhostEatenFreeze
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.scoring import ScoreKeeper
+from bitsweep.domain.world import World
+from bitsweep.rendering.hud_view import TWO_UP_COL, HudView
+from bitsweep.rendering.maze_view import MazeView
+from bitsweep.rendering.text import BitmapFont
+from bitsweep.resources.theme import Theme, ThemeLoader
 from tests.support.local_themes import load_local_theme
 
 _THEME = ThemeLoader.load(DEFAULT_THEME_NAME)

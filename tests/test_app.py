@@ -9,12 +9,12 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App, main
-from pacman.config.constants import TICKS_PER_SECOND
-from pacman.config.settings import DEFAULT_THEME_NAME, load_settings
-from pacman.resources.theme import Theme
-from pacman.scenes.menu_scene import MenuScene
-from pacman.scenes.scene import Scene
+from bitsweep.app import App, main
+from bitsweep.config.constants import TICKS_PER_SECOND
+from bitsweep.config.settings import DEFAULT_THEME_NAME, load_settings
+from bitsweep.resources.theme import Theme
+from bitsweep.scenes.menu_scene import MenuScene
+from bitsweep.scenes.scene import Scene
 from tests.conftest import SYNTHETIC_ROOT
 from tests.support.app_state import active_scene, app_theme
 from tests.support.local_themes import UseRoot
@@ -88,9 +88,9 @@ def test_cli_caps_startup_scale_at_five(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_cli_captures_seeded_pattern_after_exact_ticks(tmp_path: Path) -> None:
     env = {**os.environ, "SDL_VIDEODRIVER": "dummy"}
-    console_script = Path(sys.executable).with_name("pacman")
+    console_script = Path(sys.executable).with_name("bitsweep")
     for command, ticks, marker_x in (
-        ([sys.executable, "-m", "pacman"], "0", 217),
+        ([sys.executable, "-m", "bitsweep"], "0", 217),
         ([str(console_script)], "2", 9),
     ):
         screenshot = tmp_path / f"pattern-{ticks}.png"
@@ -326,4 +326,4 @@ def test_the_window_title_is_the_project_name(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr(pygame.event, "get", get_events)
     App().run()
-    assert titles == ["pacman-replica"]
+    assert titles == ["bitsweep"]

@@ -33,6 +33,6 @@ Thumbs.db
 # from their own source files, stays out of git and out of the wheel. The one exception is
 # the default theme `circuit`, which tools/build_default_theme.py generates and the game ships.
 # Loose files there (a zip, notes) stay local too.
-/src/pacman/assets/themes/*
-!/src/pacman/assets/themes/__init__.py
-!/src/pacman/assets/themes/circuit/
+/src/bitsweep/assets/themes/*
+!/src/bitsweep/assets/themes/__init__.py
+!/src/bitsweep/assets/themes/circuit/

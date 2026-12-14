@@ -5,10 +5,10 @@ import warnings
 import pygame
 import pytest
 
-from pacman.config.constants import TICKS_PER_SECOND
-from pacman.config.settings import VSYNC_CHECK_FRAMES, VSYNC_SNAP_S
-from pacman.core.fixed_step import FixedStepper
-from pacman.rendering.screen import DisplayMode, FramePacer, VirtualScreen, open_window
+from bitsweep.config.constants import TICKS_PER_SECOND
+from bitsweep.config.settings import VSYNC_CHECK_FRAMES, VSYNC_SNAP_S
+from bitsweep.core.fixed_step import FixedStepper
+from bitsweep.rendering.screen import DisplayMode, FramePacer, VirtualScreen, open_window
 
 
 @pytest.mark.parametrize(

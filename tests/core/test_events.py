@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from pacman.core.events import EventBus
+from bitsweep.core.events import EventBus
 
 
 @dataclass(frozen=True)

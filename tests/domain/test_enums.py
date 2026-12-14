@@ -1,4 +1,4 @@
-from pacman.domain.enums import BonusKind, GhostId, GhostMode, PelletKind
+from bitsweep.domain.enums import BonusKind, GhostId, GhostMode, PelletKind
 
 
 def test_domain_enum_members() -> None:

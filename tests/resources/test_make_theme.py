@@ -15,11 +15,11 @@ from typing import Any
 import pygame
 import pytest
 
-from pacman.config import settings
-from pacman.resources import theme_builder
-from pacman.resources.manifest import SOUND_KEYS, ThemeManifest
-from pacman.resources.theme import ThemeLoader
-from pacman.resources.theme_builder import (
+from bitsweep.config import settings
+from bitsweep.resources import theme_builder
+from bitsweep.resources.manifest import SOUND_KEYS, ThemeManifest
+from bitsweep.resources.theme import ThemeLoader
+from bitsweep.resources.theme_builder import (
     SOURCE_TEMPLATE_DIR,
     TEMPLATE_NAME,
     BuildError,
@@ -41,7 +41,7 @@ _FONT_SIZE = (128, 24)
 @pytest.fixture(autouse=True)
 def _no_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
     """Decode the test WAV files in Python so results do not depend on ffmpeg."""
-    monkeypatch.setattr("pacman.resources.theme_builder.shutil.which", lambda name: None)
+    monkeypatch.setattr("bitsweep.resources.theme_builder.shutil.which", lambda name: None)
 
 
 def _png(surface: pygame.Surface) -> bytes:
@@ -205,7 +205,7 @@ def _assert_clean_failure(
     before = _snapshot(themes)
     assert main([str(source), "--name", "old", "--force", "--dest", str(themes)]) == 1
     err = capsys.readouterr().err
-    assert err.startswith("pacman-make-theme: ") and "No theme was changed." in err
+    assert err.startswith("bitsweep-make-theme: ") and "No theme was changed." in err
     assert "Traceback" not in err
     assert reason in err
     assert _snapshot(themes) == before
@@ -560,7 +560,7 @@ def _ffmpeg_reply(returncode: int, out: bytes, err: bytes) -> SimpleNamespace:
 def test_ffmpeg_failures_are_a_clean_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("pacman.resources.theme_builder.shutil.which", lambda name: "ffmpeg")
+    monkeypatch.setattr("bitsweep.resources.theme_builder.shutil.which", lambda name: "ffmpeg")
     reply = _ffmpeg_reply(1, b"", b"Invalid data found when processing input\n")
     monkeypatch.setattr(theme_builder, "subprocess", reply)
     themes = _themes_with_old(tmp_path)
@@ -572,7 +572,7 @@ def test_ffmpeg_failures_are_a_clean_error(
 def test_ffmpeg_output_is_read_as_16_bit_samples(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("pacman.resources.theme_builder.shutil.which", lambda name: "/opt/ffmpeg")
+    monkeypatch.setattr("bitsweep.resources.theme_builder.shutil.which", lambda name: "/opt/ffmpeg")
     # Decoded audio may stop in the middle of a sample; that last odd byte is dropped.
     decoded = array.array("h", _tone(100, 9000)).tobytes() + b"\x01"
     reply = _ffmpeg_reply(0, decoded, b"")
@@ -809,7 +809,7 @@ def test_main_builds_into_the_user_theme_folder_by_default(
     assert (folder / "manifest.json").is_file()
     out = capsys.readouterr().out
     assert f"created {folder}" in out
-    assert "play it with: pacman-replica --theme mine" in out
+    assert "play it with: bitsweep --theme mine" in out
     assert "mine" in ThemeLoader.available()
     assert ThemeLoader.load("mine").manifest.name
 
@@ -834,7 +834,7 @@ def test_help_names_the_command_the_guide_and_the_default_folder(
     assert done.value.code == 0
     # argparse wraps long lines, also inside paths; compare without any white space.
     out = "".join(capsys.readouterr().out.split())
-    assert out.startswith("usage:pacman-make-theme")
+    assert out.startswith("usage:bitsweep-make-theme")
     assert settings.THEME_GUIDE_URL in out
     assert "".join(str(settings.USER_THEMES_DIR).split()) in out
 

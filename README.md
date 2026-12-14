@@ -1,4 +1,4 @@
-# pacman-replica
+# bitsweep
 
 A faithful replica of the gameplay of the 1980 arcade maze game, written in Python with
 pygame-ce. The rules, timings, level table, maze and ghost behaviour follow the arcade; the
@@ -42,7 +42,7 @@ instead of up and to the left; the ghost house can no longer trap ghosts after a
 lost; and there is no broken level 256, the levels just go on. A few durations that the
 arcade's data does not give, such as how long READY! shows or how long the death animation
 lasts, are estimates; the code marks each one as estimated, most of them in
-`src/pacman/config/constants.py`.
+`src/bitsweep/config/constants.py`.
 
 The game advances in fixed ticks, 60 per second, and all its randomness comes from one seeded
 generator. The same input therefore always plays the same game: fixed routes (patterns) work,
@@ -50,8 +50,8 @@ and every saved replay is checked against the state it recorded.
 
 ## Install
 
-The game is not on PyPI. Each [GitHub release](https://github.com/Cas0570/pacman-replica/releases)
-carries a wheel (for this version `pacman_replica-1.0.0-py3-none-any.whl`) and a source
+The game is not on PyPI. Each [GitHub release](https://github.com/Cas0570/bitsweep/releases)
+carries a wheel (for this version `bitsweep-1.0.0-py3-none-any.whl`) and a source
 archive. You need Python 3.12 or newer; CI tests Python 3.13 on Linux. pygame-ce, the only
 dependency, is installed with the game.
 
@@ -60,53 +60,46 @@ Download the wheel from the release page, then pick one of these.
 **With [uv](https://docs.astral.sh/uv/)** (add `--python 3.13` to use the version CI tests):
 
 ```bash
-uv tool install ./pacman_replica-1.0.0-py3-none-any.whl
-pacman-replica
+uv tool install ./bitsweep-1.0.0-py3-none-any.whl
+bitsweep
 ```
 
 **With [pipx](https://pipx.pypa.io/):**
 
 ```bash
-pipx install ./pacman_replica-1.0.0-py3-none-any.whl
-pacman-replica
+pipx install ./bitsweep-1.0.0-py3-none-any.whl
+bitsweep
 ```
 
 **In a virtual environment with pip:**
 
 ```bash
-python3 -m venv ~/.venvs/pacman-replica
-~/.venvs/pacman-replica/bin/pip install ./pacman_replica-1.0.0-py3-none-any.whl
-~/.venvs/pacman-replica/bin/pacman-replica
+python3 -m venv ~/.venvs/bitsweep
+~/.venvs/bitsweep/bin/pip install ./bitsweep-1.0.0-py3-none-any.whl
+~/.venvs/bitsweep/bin/bitsweep
 ```
 
 On Windows the programs of a virtual environment are in `Scripts\` instead of `bin/`.
 
-Each way installs three commands: `pacman-replica` and `pacman` both start the game, and
-`pacman-make-theme` builds a theme (see [Themes](#themes)).
+Each way installs two commands: `bitsweep` starts the game and `bitsweep-make-theme` builds a
+theme (see [Themes](#themes)).
 
-> **Arch Linux, Manjaro and MSYS2** call their package manager `pacman`. `uv tool` and `pipx`
-> put the game's `pacman` command into `~/.local/bin`; if that folder comes before `/usr/bin`
-> on your `PATH`, typing `pacman` starts the game instead of the package manager
-> (`type -a pacman` shows which comes first). On these systems install into a virtual
-> environment as shown above, without activating it, and start the game with
-> `pacman-replica`.
-
-To uninstall, run `uv tool uninstall pacman-replica` or `pipx uninstall pacman-replica`, or
+To uninstall, run `uv tool uninstall bitsweep` or `pipx uninstall bitsweep`, or
 delete the virtual environment. Your settings, replays and high score stay in
-`~/.pacman-replica/` until you delete that folder.
+`~/.bitsweep/` until you delete that folder.
 
 **From source**, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-git clone https://github.com/Cas0570/pacman-replica.git
-cd pacman-replica
+git clone https://github.com/Cas0570/bitsweep.git
+cd bitsweep
 uv sync          # Python 3.13 and the locked dependencies in .venv
-uv run pacman    # inside uv run, `pacman` is always the game
+uv run bitsweep  # play from the checkout
 ```
 
 ## Play
 
-Start the game with `pacman-replica` (or `pacman`, or `python -m pacman`). It opens on the
+Start the game with `bitsweep` (or `python -m bitsweep`). It opens on the
 main menu:
 
 - **START** shows the title screen, which introduces the four bugs; press Enter to play.
@@ -140,13 +133,13 @@ reserved, and the menu keys are fixed.
 
 ### Command-line options
 
-`pacman-replica --help` lists them; both commands take the same options.
+`bitsweep --help` lists them.
 
 | Option | What it does |
 |---|---|
 | `--scale N` | Window scale from 1 to 5: the 224 × 288 pixel picture is shown N times as large. Larger values are capped at 5. |
 | `--fullscreen`, `--no-fullscreen` | Start fullscreen or in a window. |
-| `--theme NAME` | Use this theme: a shipped one or one built with `pacman-make-theme`. |
+| `--theme NAME` | Use this theme: a shipped one or one built with `bitsweep-make-theme`. |
 | `--seed N` | Seed of the random generator for games (default 1980) and the test pattern (default 0). Replays record the seed. |
 | `--maze-preview` | Show the maze drawn with the theme on a small sample layout; Space flashes the walls. |
 | `--test-pattern` | Show a display test pattern that needs no theme. |
@@ -155,7 +148,7 @@ reserved, and the menu keys are fixed.
 `--scale`, `--fullscreen` and `--theme` apply to this run only; without them the game uses
 your saved settings. The first screen is the main menu, unless `--maze-preview` or
 `--test-pattern` picks another, so for example
-`pacman-replica --theme circuit --ticks 1 --screenshot menu.png` saves the menu.
+`bitsweep --theme circuit --ticks 1 --screenshot menu.png` saves the menu.
 
 ## Settings, high score and replays
 
@@ -182,15 +175,15 @@ replay: the screen shows `REPLAY FINISHED` when they match and `REPLAY DIFFERS` 
 not. Replays saved by builds before 1.0.0 (format 1) still play back, but their hash cannot
 prove the game matched: the list marks them with `!` and they end with `CANNOT BE VERIFIED`.
 
-**Where your data lives.** Everything the game writes goes to `.pacman-replica` in your home
+**Where your data lives.** Everything the game writes goes to `.bitsweep` in your home
 folder:
 
 | Path | What |
 |---|---|
-| `~/.pacman-replica/settings.json` | Your settings. |
-| `~/.pacman-replica/high_score.dat` | The high score. |
-| `~/.pacman-replica/replays/` | One JSON file per saved game; the newest 50 are kept. |
-| `~/.pacman-replica/themes/` | Themes built with `pacman-make-theme`, one folder each. |
+| `~/.bitsweep/settings.json` | Your settings. |
+| `~/.bitsweep/high_score.dat` | The high score. |
+| `~/.bitsweep/replays/` | One JSON file per saved game; the newest 50 are kept. |
+| `~/.bitsweep/themes/` | Themes built with `bitsweep-make-theme`, one folder each. |
 
 ## Themes
 
@@ -208,26 +201,26 @@ comes from. Never edit those files by hand: change the generator and rebuild in 
 with
 
 ```bash
-uv run python -m tools.build_default_theme             # writes src/pacman/assets/themes/circuit/
+uv run python -m tools.build_default_theme             # writes src/bitsweep/assets/themes/circuit/
 uv run python -m tools.build_default_theme --out DIR   # writes a copy somewhere else
 ```
 
-**Your own themes.** `pacman-make-theme` builds a theme from one zip (or folder) of your own
+**Your own themes.** `bitsweep-make-theme` builds a theme from one zip (or folder) of your own
 sprite sheet, font, optional maze picture and sounds, and writes it to
-`~/.pacman-replica/themes/NAME/`:
+`~/.bitsweep/themes/NAME/`:
 
 ```bash
-pacman-make-theme my-theme.zip --name my-theme
-pacman-replica --theme my-theme     # or pick it in Settings
+bitsweep-make-theme my-theme.zip --name my-theme
+bitsweep --theme my-theme     # or pick it in Settings
 ```
 
-In a checkout, run it as `uv run pacman-make-theme`. The [theme guide](theme_template/README.md)
+In a checkout, run it as `uv run bitsweep-make-theme`. The [theme guide](theme_template/README.md)
 describes the files, the sprite and font layout, the manifest and the build options, and
 [`theme_template/manifest.template.json`](theme_template/manifest.template.json) is the
 manifest to fill in. Sounds other than 16-bit WAV at the output rate need `ffmpeg` on your
 `PATH`.
 
-**How the game finds themes.** It looks in `~/.pacman-replica/themes/` first and then at the
+**How the game finds themes.** It looks in `~/.bitsweep/themes/` first and then at the
 themes it ships with, so your theme wins when it has the same name as a shipped one. If the
 theme in your settings or on the command line is missing, or the one in your settings is
 broken, the game logs a warning and falls back to `circuit`. A theme named with `--theme` that
@@ -237,7 +230,7 @@ exists but is broken stops the game with a list of its problems.
 
 ```bash
 uv sync                                  # Python 3.13 (from .python-version) and the locked tools
-uv run pacman                            # play from the checkout
+uv run bitsweep                            # play from the checkout
 uv run python tools/check.py             # quality gate: ruff format check, ruff lint, mypy, pytest
 uv run python tools/check.py --fix       # format and fix lint first, then the whole gate
 uv build                                 # wheel and sdist into dist/
@@ -246,7 +239,7 @@ uv build                                 # wheel and sdist into dist/
 Keep the gate green at every commit: no format, lint or type errors (mypy runs in strict mode)
 and every test passing. The tests run headless (they switch SDL to its dummy video and
 audio drivers), draw with a synthetic theme built in a temporary folder, and keep away from
-your real `~/.pacman-replica` folder.
+your real `~/.bitsweep` folder.
 
 **Pre-commit.** `.pre-commit-config.yaml` runs ruff check, ruff format and mypy through
 `uv run --frozen`, so the hooks use the versions locked in `uv.lock`. Install the git hook
@@ -265,7 +258,7 @@ Publishing the draft is left to a person.
 **Layout.**
 
 ```
-src/pacman/
+src/bitsweep/
   app.py               command line, window, main loop and scene wiring
   core/                directions, positions, timers, the seeded GameRng, event bus, fixed-step clock
   config/              game constants (screen, speeds, timings, scoring) and user settings
@@ -273,12 +266,12 @@ src/pacman/
                        scoring, game phases, replay recording and the state hash
   data/                the maze layout file and the replay and high-score stores
   controls/            keyboard events to one input per tick
-  resources/           theme loading and checking, and the theme builder (pacman-make-theme)
+  resources/           theme loading and checking, and the theme builder (bitsweep-make-theme)
   rendering/           maze, actors, HUD, text, debug overlay, window scaling and frame pacing
   audio/               sounds for game events and the background loops
   scenes/              menu, title, play, settings, replay list, replay playback, previews
   assets/themes/circuit/   the shipped theme (generated, never edited by hand)
-tests/                 mirrors src/pacman, plus architecture and packaging tests
+tests/                 mirrors src/bitsweep, plus architecture and packaging tests
 tools/                 check.py (the gate), build_default_theme.py, make_theme.py
 theme_template/        the theme guide and the fill-in manifest
 ```
@@ -340,13 +333,11 @@ hashed less of this state, so the game plays them back but does not claim to ver
 ## Known limitations
 
 - The game is not on PyPI: install it from a GitHub release or from source.
-- On Arch-based systems the `pacman` command can shadow the package manager (see
-  [Install](#install)); `pacman-replica` never does.
 - Frame pacing with vsync has only been tested with a simulated display. If a display or
   driver refuses vsync, the game keeps its 60 frames per second cap.
 - CI tests Python 3.13 on Linux only: Python 3.12 is declared supported, but CI tests neither
   it nor Windows or macOS.
-- `pacman-make-theme` needs `ffmpeg` for sounds that are not 16-bit WAV at the output rate.
+- `bitsweep-make-theme` needs `ffmpeg` for sounds that are not 16-bit WAV at the output rate.
 - The shipped theme's sounds are uncompressed WAV, about 1.1 MB in all.
 
 ## Licence and disclaimer

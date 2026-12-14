@@ -1,8 +1,8 @@
 import pygame
 import pytest
 
-from pacman.config.constants import SPRITE_ANCHOR_X, SPRITE_ANCHOR_Y, SPRITE_SIZE
-from pacman.rendering.sprite_sheet import SpriteSheet, blit_anchored
+from bitsweep.config.constants import SPRITE_ANCHOR_X, SPRITE_ANCHOR_Y, SPRITE_SIZE
+from bitsweep.rendering.sprite_sheet import SpriteSheet, blit_anchored
 
 
 def test_frame_reuses_subsurface_at_the_requested_coordinates() -> None:

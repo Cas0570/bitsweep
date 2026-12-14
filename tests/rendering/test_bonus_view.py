@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pygame
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BONUS_POSITION,
     BONUS_SPAWN_PELLETS,
     BONUS_TILE,
@@ -12,12 +12,12 @@ from pacman.config.constants import (
     SPRITE_SIZE,
     TILE_SIZE,
 )
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.rng import GameRng
-from pacman.domain.bonus import BonusItem
-from pacman.rendering.bonus_view import BonusView
-from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import Theme, ThemeLoader
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.bonus import BonusItem
+from bitsweep.rendering.bonus_view import BonusView
+from bitsweep.rendering.text import BitmapFont
+from bitsweep.resources.theme import Theme, ThemeLoader
 from tests.support.drawing import drawn
 
 

@@ -6,16 +6,16 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App
-from pacman.config.constants import READY_NEW_GAME_TICKS
-from pacman.data.high_score_store import HighScoreStore
-from pacman.data.replay_store import ReplayStore
-from pacman.domain.scoring import ScoreKeeper
-from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import Theme
-from pacman.scenes.play_scene import PlayScene
-from pacman.scenes.replay_scene import ReplayScene
-from pacman.scenes.title_scene import TitleScene
+from bitsweep.app import App
+from bitsweep.config.constants import READY_NEW_GAME_TICKS
+from bitsweep.data.high_score_store import HighScoreStore
+from bitsweep.data.replay_store import ReplayStore
+from bitsweep.domain.scoring import ScoreKeeper
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.resources.theme import Theme
+from bitsweep.scenes.play_scene import PlayScene
+from bitsweep.scenes.replay_scene import ReplayScene
+from bitsweep.scenes.title_scene import TitleScene
 from tests.support.app_state import active_scene, app_theme
 from tests.support.pygame_events import key_down
 

@@ -10,7 +10,7 @@ sound is synthesised with integer arithmetic only: phase accumulators, piecewise
 integer envelopes and a shift-register noise source. Two runs therefore write identical
 files on every machine, and the theme's originality can be checked by reading this file.
 
-Without ``--out`` the theme goes to ``src/pacman/assets/themes/circuit/``. Never edit
+Without ``--out`` the theme goes to ``src/bitsweep/assets/themes/circuit/``. Never edit
 those files by hand: change this generator and run it again.
 """
 
@@ -32,7 +32,7 @@ from typing import Final
 
 import pygame
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     MAZE_ROW_OFFSET,
     SCREEN_COLS,
     SCREEN_HEIGHT,
@@ -40,17 +40,17 @@ from pacman.config.constants import (
     SPRITE_SIZE,
     TILE_SIZE,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import TilePos
-from pacman.domain.enums import BonusKind, GhostId
-from pacman.domain.maze import Maze
-from pacman.domain.tile import TileType
-from pacman.resources.manifest import SOUND_KEYS, ThemeManifest
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.domain.enums import BonusKind, GhostId
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.tile import TileType
+from bitsweep.resources.manifest import SOUND_KEYS, ThemeManifest
 
 THEME_NAME: Final = "circuit"
 DISPLAY_NAME: Final = "Circuit"
 ROOT: Final = Path(__file__).resolve().parents[1]
-DEFAULT_OUT: Final = ROOT / "src" / "pacman" / "assets" / "themes" / THEME_NAME
+DEFAULT_OUT: Final = ROOT / "src" / "bitsweep" / "assets" / "themes" / THEME_NAME
 SPRITES_FILE: Final = "sprites.png"
 FONT_FILE: Final = "font.png"
 MAZE_FILE: Final = "maze.png"
@@ -1134,7 +1134,7 @@ _HOUSE_INSET = 1  # px of margin inside a wall tile next to the floor of the bug
 _CONVEX_CUT = 3  # 45 degree cut on the wall's outer corners, in px
 _CONCAVE_CUT = 3  # a corridor's outer corner keeps pixels with offsets summing below this
 _MAZE_ROWS = len(
-    files("pacman.data").joinpath("maze_classic.txt").read_text(encoding="utf-8").splitlines()
+    files("bitsweep.data").joinpath("maze_classic.txt").read_text(encoding="utf-8").splitlines()
 )
 _NEIGHBOURS: Final = ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))
 

@@ -1,11 +1,11 @@
 import pygame
 import pytest
 
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.rendering.animation import Animation
-from pacman.rendering.sprite_sheet import SpriteSheet
-from pacman.resources.manifest import AnimationManifest
-from pacman.resources.theme import ThemeLoader
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.rendering.animation import Animation
+from bitsweep.rendering.sprite_sheet import SpriteSheet
+from bitsweep.resources.manifest import AnimationManifest
+from bitsweep.resources.theme import ThemeLoader
 
 
 @pytest.mark.parametrize("loop", [False, True])

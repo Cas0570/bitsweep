@@ -1,7 +1,7 @@
 import pygame
 
-from pacman.scenes.scene import Scene
-from pacman.scenes.scene_manager import SceneManager
+from bitsweep.scenes.scene import Scene
+from bitsweep.scenes.scene_manager import SceneManager
 
 
 class RecordingScene(Scene):

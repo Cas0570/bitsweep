@@ -8,19 +8,19 @@ from pathlib import Path
 
 import pytest
 
-from pacman.config import settings
-from pacman.config.constants import (
+from bitsweep.config import settings
+from bitsweep.config.constants import (
     REPLAY_FORMAT_VERSION,
     REPLAY_UNVERIFIABLE_VERSIONS,
     REPLAY_VERIFIABLE_VERSIONS,
     RNG_SEED,
 )
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
-from pacman.data.replay_store import ReplayStore, SavedReplay
-from pacman.domain.maze import Maze
-from pacman.domain.replay import Recording, world_state_hash
-from pacman.domain.scoring import ScoreKeeper
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
+from bitsweep.data.replay_store import ReplayStore, SavedReplay
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.replay import Recording, world_state_hash
+from bitsweep.domain.scoring import ScoreKeeper
 from tests.domain.test_replay import GOLDEN_TICKS, scripted_intents
 from tests.support.files import fail_writes_halfway
 from tests.support.intents import NO_INTENT

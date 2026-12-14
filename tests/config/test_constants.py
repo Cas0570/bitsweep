@@ -6,8 +6,8 @@ values the arcade source does not give, which are estimates.
 
 import importlib
 
-from pacman.config import constants as c
-from pacman.core.geometry import TilePos
+from bitsweep.config import constants as c
+from bitsweep.core.geometry import TilePos
 
 
 def test_screen_size() -> None:
@@ -93,8 +93,8 @@ _ESTIMATED_CONSTANTS: tuple[tuple[str, int | None], ...] = (
 # Estimates that only affect the presentation live next to the code that uses them: the
 # pellets-left limit for each siren level, and the half period of the title prompt's blink.
 _ESTIMATED_PRESENTATION_VALUES: tuple[tuple[str, str, object], ...] = (
-    ("pacman.audio.sound_manager", "SIREN_LEVEL_LIMITS", ((20, 5), (60, 4), (100, 3), (160, 2))),
-    ("pacman.scenes.title_scene", "PROMPT_BLINK_TICKS", 30),
+    ("bitsweep.audio.sound_manager", "SIREN_LEVEL_LIMITS", ((20, 5), (60, 4), (100, 3), (160, 2))),
+    ("bitsweep.scenes.title_scene", "PROMPT_BLINK_TICKS", 30),
 )
 
 

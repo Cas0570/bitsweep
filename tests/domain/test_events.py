@@ -2,10 +2,10 @@ from dataclasses import is_dataclass
 
 import pytest
 
-from pacman.core.events import EventBus
-from pacman.core.geometry import PixelPos
-from pacman.domain.enums import BonusKind, GhostId, GhostMode, PelletKind
-from pacman.domain.events import (
+from bitsweep.core.events import EventBus
+from bitsweep.core.geometry import PixelPos
+from bitsweep.domain.enums import BonusKind, GhostId, GhostMode, PelletKind
+from bitsweep.domain.events import (
     BonusEaten,
     BonusExpired,
     BonusSpawned,

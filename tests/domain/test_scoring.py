@@ -2,25 +2,25 @@
 
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     DOT_POINTS,
     ENERGIZER_POINTS,
     EXTRA_LIFE_SCORE,
     GHOST_POINTS,
     STARTING_LIVES,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
-from pacman.domain.actors.ghosts.ambusher import AmbusherGhost
-from pacman.domain.actors.ghosts.chaser import ChaserGhost
-from pacman.domain.actors.ghosts.flanker import FlankerGhost
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.actors.ghosts.shy import ShyGhost
-from pacman.domain.actors.ghosts.states import Frightened
-from pacman.domain.actors.player import Player
-from pacman.domain.collision import CollisionResolver
-from pacman.domain.enums import BonusKind, GhostId, PelletKind
-from pacman.domain.events import (
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import PixelPos, TilePos
+from bitsweep.domain.actors.ghosts.ambusher import AmbusherGhost
+from bitsweep.domain.actors.ghosts.chaser import ChaserGhost
+from bitsweep.domain.actors.ghosts.flanker import FlankerGhost
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.actors.ghosts.shy import ShyGhost
+from bitsweep.domain.actors.ghosts.states import Frightened
+from bitsweep.domain.actors.player import Player
+from bitsweep.domain.collision import CollisionResolver
+from bitsweep.domain.enums import BonusKind, GhostId, PelletKind
+from bitsweep.domain.events import (
     BonusEaten,
     DomainEvent,
     ExtraLifeAwarded,
@@ -28,8 +28,8 @@ from pacman.domain.events import (
     GhostEaten,
     PelletEaten,
 )
-from pacman.domain.levels import level_spec
-from pacman.domain.scoring import ScoreKeeper
+from bitsweep.domain.levels import level_spec
+from bitsweep.domain.scoring import ScoreKeeper
 
 _HERE = TilePos(10, 20)
 _POSITION = PixelPos(0, 0)

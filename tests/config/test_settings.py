@@ -5,15 +5,15 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App, main
-from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, STARTING_LIVES
-from pacman.config.settings import (
+from bitsweep.app import App, main
+from bitsweep.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, STARTING_LIVES
+from bitsweep.config.settings import (
     Settings,
     load_settings,
     save_settings,
 )
-from pacman.controls.keyboard import KeyboardController
-from pacman.core.direction import Direction
+from bitsweep.controls.keyboard import KeyboardController
+from bitsweep.core.direction import Direction
 from tests.support.files import fail_writes_halfway
 
 

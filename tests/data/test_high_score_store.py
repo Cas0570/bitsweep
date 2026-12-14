@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from pacman.config import settings
-from pacman.data.high_score_store import (
+from bitsweep.config import settings
+from bitsweep.data.high_score_store import (
     HIGH_SCORE_FORMAT_VERSION,
     RECORD_BYTES,
     SALT_BYTES,
@@ -102,7 +102,7 @@ def test_wrong_version_is_rejected_even_with_a_valid_mac(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "pacman.data.high_score_store.HIGH_SCORE_FORMAT_VERSION", HIGH_SCORE_FORMAT_VERSION + 1
+        "bitsweep.data.high_score_store.HIGH_SCORE_FORMAT_VERSION", HIGH_SCORE_FORMAT_VERSION + 1
     )
     text = encode_high_score(1230, bytes(SALT_BYTES))
     monkeypatch.undo()

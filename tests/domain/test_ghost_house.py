@@ -3,8 +3,8 @@ lost life, and the idle timer."""
 
 import pytest
 
-from pacman.domain.enums import GhostId
-from pacman.domain.ghost_house import GhostHouse
+from bitsweep.domain.enums import GhostId
+from bitsweep.domain.ghost_house import GhostHouse
 
 AMBUSHER, FLANKER, SHY = GhostId.AMBUSHER, GhostId.FLANKER, GhostId.SHY
 _IDLE_EARLY = 240  # idle-timer ticks (4 s) on levels 1-4

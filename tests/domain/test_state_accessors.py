@@ -5,7 +5,7 @@ Each view only reads: it shows the value that decides later ticks and offers no 
 
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BASE_SPEED_PX_PER_TICK,
     BONUS_POINTS_DISPLAY_TICKS,
     BONUS_SPAWN_PELLETS,
@@ -14,21 +14,21 @@ from pacman.config.constants import (
     PLAYER_START,
     RNG_SEED,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import TilePos
-from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
-from pacman.domain.actors.ghosts.factory import create_ghosts
-from pacman.domain.actors.ghosts.states import LeavingHouse
-from pacman.domain.actors.player import Player
-from pacman.domain.bonus import BonusItem
-from pacman.domain.enums import GhostId
-from pacman.domain.events import EnergizerEaten
-from pacman.domain.ghost_house import GhostHouse, GhostHouseSnapshot
-from pacman.domain.levels import RELEASE_ORDER, house_idle_limit_ticks, level_spec, mode_schedule
-from pacman.domain.maze import Maze
-from pacman.domain.mode_controller import ModeController, ModeTimerSnapshot
-from pacman.domain.world import World
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.core.intent import Intent
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.actors.ghosts.factory import create_ghosts
+from bitsweep.domain.actors.ghosts.states import LeavingHouse
+from bitsweep.domain.actors.player import Player
+from bitsweep.domain.bonus import BonusItem
+from bitsweep.domain.enums import GhostId
+from bitsweep.domain.events import EnergizerEaten
+from bitsweep.domain.ghost_house import GhostHouse, GhostHouseSnapshot
+from bitsweep.domain.levels import RELEASE_ORDER, house_idle_limit_ticks, level_spec, mode_schedule
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.mode_controller import ModeController, ModeTimerSnapshot
+from bitsweep.domain.world import World
 from tests.support.contexts import tick_context
 from tests.support.intents import NO_INTENT
 from tests.support.mazes import ENERGIZER_ROUTE, ONE_DOT_ROW, WALL_ROW, corridor_maze

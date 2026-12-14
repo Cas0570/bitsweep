@@ -2,20 +2,20 @@ import dataclasses
 
 import pygame
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     ENERGIZER_BLINK_TICKS,
     MAZE_FLASH_TICKS,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.geometry import TilePos
-from pacman.domain.maze import Maze
-from pacman.domain.pellets import PelletField
-from pacman.rendering.maze_view import MazeView, PelletView
-from pacman.rendering.screen import VirtualScreen
-from pacman.resources.manifest import PelletSprite, PelletSprites, PelletStyle
-from pacman.resources.theme import ThemeLoader
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.geometry import TilePos
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.pellets import PelletField
+from bitsweep.rendering.maze_view import MazeView, PelletView
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.resources.manifest import PelletSprite, PelletSprites, PelletStyle
+from bitsweep.resources.theme import ThemeLoader
 
 
 def test_maze_view_draws_wall_edges_and_door_with_four_flashes() -> None:

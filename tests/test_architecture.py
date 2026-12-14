@@ -9,7 +9,7 @@ stores) stays free of pygame too. The domain also never imports ``random``, ``ti
 ``GameRng`` handed to it, so a seed and the player's inputs replay a game exactly. The
 packages that read input, load themes, draw, play sound and run the scenes sit on top.
 
-Each top-level subpackage of ``pacman`` may only import the subpackages listed for it below,
+Each top-level subpackage of ``bitsweep`` may only import the subpackages listed for it below,
 and never the modules listed as forbidden for it. The test parses source files with ``ast``;
 nothing is imported, so it runs even before pygame is installed.
 """
@@ -19,9 +19,9 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[1] / "src" / "pacman"
+PACKAGE_ROOT = Path(__file__).resolve().parents[1] / "src" / "bitsweep"
 
-# Which pacman subpackages each layer may import (itself is always allowed).
+# Which bitsweep subpackages each layer may import (itself is always allowed).
 ALLOWED_INTERNAL: dict[str, set[str]] = {
     "core": set(),
     "config": {"core"},
@@ -66,7 +66,7 @@ def test_layer_only_imports_allowed_internal_packages(layer: str) -> None:
     for path in _layer_files(layer):
         for module in _imported_modules(path):
             parts = module.split(".")
-            if parts[0] != "pacman" or len(parts) < 2:
+            if parts[0] != "bitsweep" or len(parts) < 2:
                 continue
             if parts[1] not in allowed:
                 violations.append(f"{path.relative_to(PACKAGE_ROOT)} imports {module}")

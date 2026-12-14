@@ -1,12 +1,12 @@
 """Create a theme from one zip: ``uv run python -m tools.make_theme THEME.zip [--name NAME]``.
 
-The tool lives in the package (``pacman.resources.theme_builder``) and is installed as the
-``pacman-make-theme`` command; this wrapper keeps the module form working in a checkout.
-During development ``--dest src/pacman/assets/themes`` writes into the package's own
+The tool lives in the package (``bitsweep.resources.theme_builder``) and is installed as the
+``bitsweep-make-theme`` command; this wrapper keeps the module form working in a checkout.
+During development ``--dest src/bitsweep/assets/themes`` writes into the package's own
 theme folder instead of the user's.
 """
 
-from pacman.resources.theme_builder import main
+from bitsweep.resources.theme_builder import main
 
 __all__ = ["main"]
 

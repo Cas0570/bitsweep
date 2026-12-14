@@ -1,5 +1,5 @@
 [project]
-name = "pacman-replica"
+name = "bitsweep"
 dynamic = ["version"]
 description = "A 1:1 gameplay replica of the 1980 arcade maze game, written in Python with pygame-ce."
 readme = "README.md"
@@ -25,17 +25,15 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Cas0570/pacman-replica"
-Repository = "https://github.com/Cas0570/pacman-replica"
-Issues = "https://github.com/Cas0570/pacman-replica/issues"
-Changelog = "https://github.com/Cas0570/pacman-replica/blob/main/CHANGELOG.md"
-Releases = "https://github.com/Cas0570/pacman-replica/releases"
+Homepage = "https://github.com/Cas0570/bitsweep"
+Repository = "https://github.com/Cas0570/bitsweep"
+Issues = "https://github.com/Cas0570/bitsweep/issues"
+Changelog = "https://github.com/Cas0570/bitsweep/blob/main/CHANGELOG.md"
+Releases = "https://github.com/Cas0570/bitsweep/releases"
 
 [project.scripts]
-pacman = "pacman.app:main"
-# The same game under a name that never clashes with a system package manager called pacman.
-pacman-replica = "pacman.app:main"
-pacman-make-theme = "pacman.resources.theme_builder:main"
+bitsweep = "bitsweep.app:main"
+bitsweep-make-theme = "bitsweep.resources.theme_builder:main"
 
 [dependency-groups]
 dev = [
@@ -51,23 +49,23 @@ build-backend = "hatchling.build"
 
 # The single source of the version is `__version__` in the package.
 [tool.hatch.version]
-path = "src/pacman/__init__.py"
+path = "src/bitsweep/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pacman"]
+packages = ["src/bitsweep"]
 # Of the themes folder only its package marker and the shipped theme go in; any other theme
 # or loose file on disk stays local.
 # `__pycache__` comes last so that no folder above can bring one back in.
 exclude = [
-    "/src/pacman/assets/themes/*",
-    "!/src/pacman/assets/themes/__init__.py",
-    "!/src/pacman/assets/themes/circuit/",
+    "/src/bitsweep/assets/themes/*",
+    "!/src/bitsweep/assets/themes/__init__.py",
+    "!/src/bitsweep/assets/themes/circuit/",
     "__pycache__",
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
 # The theme command reads the fill-in manifest template at run time.
-"theme_template/manifest.template.json" = "pacman/resources/manifest.template.json"
+"theme_template/manifest.template.json" = "bitsweep/resources/manifest.template.json"
 
 [tool.hatch.build.targets.sdist]
 # Only what building, testing and reading about the project needs: no local settings, caches
@@ -87,9 +85,9 @@ include = [
     "/.python-version",
 ]
 exclude = [
-    "/src/pacman/assets/themes/*",
-    "!/src/pacman/assets/themes/__init__.py",
-    "!/src/pacman/assets/themes/circuit/",
+    "/src/bitsweep/assets/themes/*",
+    "!/src/bitsweep/assets/themes/__init__.py",
+    "!/src/bitsweep/assets/themes/circuit/",
     "__pycache__",
 ]
 
@@ -123,7 +121,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["pacman", "tools", "tests"]
+known-first-party = ["bitsweep", "tools", "tests"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -149,7 +147,7 @@ testpaths = ["tests"]
 addopts = "-q --strict-markers"
 
 [tool.coverage.run]
-source = ["pacman"]
+source = ["bitsweep"]
 branch = true
 
 [tool.coverage.report]

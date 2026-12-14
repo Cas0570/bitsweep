@@ -2,12 +2,12 @@ from collections.abc import Callable
 
 import pytest
 
-from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.context import TickContext
-from pacman.domain.enums import GhostMode
-from pacman.domain.maze import Maze
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import PixelPos, TilePos
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.context import TickContext
+from bitsweep.domain.enums import GhostMode
+from bitsweep.domain.maze import Maze
 from tests.support.contexts import tick_context
 
 MAX_TICKS = 2000

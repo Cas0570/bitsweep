@@ -6,14 +6,14 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App
-from pacman.config.constants import STARTING_LIVES, TILE_SIZE
-from pacman.config.settings import DEFAULT_THEME_NAME, MAX_SCALE, Settings, load_settings
-from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import Theme, ThemeLoader
-from pacman.scenes.menu_scene import MenuScene
-from pacman.scenes.play_scene import PlayScene
-from pacman.scenes.settings_scene import (
+from bitsweep.app import App
+from bitsweep.config.constants import STARTING_LIVES, TILE_SIZE
+from bitsweep.config.settings import DEFAULT_THEME_NAME, MAX_SCALE, Settings, load_settings
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.resources.theme import Theme, ThemeLoader
+from bitsweep.scenes.menu_scene import MenuScene
+from bitsweep.scenes.play_scene import PlayScene
+from bitsweep.scenes.settings_scene import (
     KEY_IN_USE_TEXT,
     KEY_RESERVED_TEXT,
     SLIDER_FIRST_X,

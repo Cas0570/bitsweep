@@ -1,8 +1,8 @@
 """Inspect a running ``App`` from tests."""
 
-from pacman.app import App
-from pacman.resources.theme import Theme
-from pacman.scenes.scene import Scene
+from bitsweep.app import App
+from bitsweep.resources.theme import Theme
+from bitsweep.scenes.scene import Scene
 
 
 def active_scene(app: App) -> Scene:

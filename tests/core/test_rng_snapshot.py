@@ -1,6 +1,6 @@
 """A snapshot of the game RNG tells where it stands, so equal snapshots mean equal draws."""
 
-from pacman.core.rng import GameRng
+from bitsweep.core.rng import GameRng
 
 _BOUNDS = (4, 1, 17, 4, 100, 4)
 

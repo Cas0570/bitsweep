@@ -9,12 +9,12 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App
-from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.data.high_score_store import HighScoreStore
-from pacman.data.replay_store import ReplayStore
-from pacman.rendering.screen import VirtualScreen
+from bitsweep.app import App
+from bitsweep.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.data.high_score_store import HighScoreStore
+from bitsweep.data.replay_store import ReplayStore
+from bitsweep.rendering.screen import VirtualScreen
 from tests.conftest import SYNTHETIC_ROOT
 from tests.support.app_state import app_theme
 from tests.support.local_themes import UseRoot

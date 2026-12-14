@@ -6,11 +6,11 @@ at row 26 (``row_offset=25`` with a wall row above it) puts the player in that c
 
 from typing import Final
 
-from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
-from pacman.domain.enums import GhostId
-from pacman.domain.maze import Maze
-from pacman.domain.world import World
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import PixelPos, TilePos
+from bitsweep.domain.enums import GhostId
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.world import World
 
 WALL_ROW: Final = "#" * 28
 # The start row full of dots, with the two start tiles (13 and 14) left empty.

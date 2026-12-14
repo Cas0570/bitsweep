@@ -3,7 +3,7 @@ from itertools import pairwise
 
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     EYES_SPEED_PCT,
     EYES_TARGET_TILE,
     HOUSE_BOUNCE_PX,
@@ -14,14 +14,14 @@ from pacman.config.constants import (
     HOUSE_SPEED_PCT,
     TUNNEL_ROW,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
-from pacman.core.rng import GameRng
-from pacman.domain.actors.ghosts.factory import create_ghosts
-from pacman.domain.actors.ghosts.flanker import FlankerGhost
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.actors.ghosts.shy import ShyGhost
-from pacman.domain.actors.ghosts.states import (
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import PixelPos, TilePos
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.actors.ghosts.factory import create_ghosts
+from bitsweep.domain.actors.ghosts.flanker import FlankerGhost
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.actors.ghosts.shy import ShyGhost
+from bitsweep.domain.actors.ghosts.states import (
     EnteringHouse,
     Eyes,
     Frightened,
@@ -30,9 +30,9 @@ from pacman.domain.actors.ghosts.states import (
     Roaming,
     WaitingInHouse,
 )
-from pacman.domain.context import TickContext
-from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.maze import Maze
+from bitsweep.domain.context import TickContext
+from bitsweep.domain.enums import GhostId, GhostMode
+from bitsweep.domain.maze import Maze
 from tests.support.contexts import tick_context
 from tests.support.fakes import FixedRng
 

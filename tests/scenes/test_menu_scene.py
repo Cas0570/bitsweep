@@ -3,11 +3,11 @@ from functools import partial
 import pygame
 import pytest
 
-from pacman.app import App
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import ThemeLoader
-from pacman.scenes.menu_scene import (
+from bitsweep.app import App
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.resources.theme import ThemeLoader
+from bitsweep.scenes.menu_scene import (
     BUTTON_LEAVE,
     BUTTON_REPLAY,
     BUTTON_SETTINGS,
@@ -15,9 +15,9 @@ from pacman.scenes.menu_scene import (
     Button,
     MenuScene,
 )
-from pacman.scenes.replay_list_scene import ReplayListScene
-from pacman.scenes.settings_scene import SettingsScene
-from pacman.scenes.title_scene import TitleScene
+from bitsweep.scenes.replay_list_scene import ReplayListScene
+from bitsweep.scenes.settings_scene import SettingsScene
+from bitsweep.scenes.title_scene import TitleScene
 from tests.support.app_state import app_theme
 from tests.support.pygame_events import key_down
 

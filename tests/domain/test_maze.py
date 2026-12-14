@@ -2,10 +2,10 @@ from collections import Counter
 
 import pytest
 
-from pacman.core.geometry import TilePos
-from pacman.domain.enums import PelletKind
-from pacman.domain.maze import Maze, MazeFormatError
-from pacman.domain.tile import TileType
+from bitsweep.core.geometry import TilePos
+from bitsweep.domain.enums import PelletKind
+from bitsweep.domain.maze import Maze, MazeFormatError
+from bitsweep.domain.tile import TileType
 
 
 def test_classic_pellets() -> None:

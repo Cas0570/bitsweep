@@ -1,11 +1,11 @@
 import pygame
 
-from pacman.config.constants import SCREEN_HEIGHT, TILE_SIZE
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.domain.maze import Maze
-from pacman.domain.world import World
-from pacman.rendering.debug_overlay import DebugOverlay
-from pacman.resources.theme import ThemeLoader
+from bitsweep.config.constants import SCREEN_HEIGHT, TILE_SIZE
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.world import World
+from bitsweep.rendering.debug_overlay import DebugOverlay
+from bitsweep.resources.theme import ThemeLoader
 from tests.support.drawing import drawn
 
 

@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pygame
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     PLAYER_START,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
@@ -10,15 +10,15 @@ from pacman.config.constants import (
     SPRITE_ANCHOR_Y,
     SPRITE_SIZE,
 )
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.enums import GhostId
-from pacman.domain.maze import Maze
-from pacman.domain.world import World
-from pacman.rendering.actor_views import GhostView, PlayerView
-from pacman.rendering.animation import Animation
-from pacman.rendering.sprite_sheet import SpriteSheet
-from pacman.resources.theme import Theme, ThemeLoader
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.enums import GhostId
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.world import World
+from bitsweep.rendering.actor_views import GhostView, PlayerView
+from bitsweep.rendering.animation import Animation
+from bitsweep.rendering.sprite_sheet import SpriteSheet
+from bitsweep.resources.theme import Theme, ThemeLoader
 from tests.support.drawing import drawn
 from tests.support.intents import NO_INTENT
 from tests.support.mazes import WALL_ROW, corridor_world

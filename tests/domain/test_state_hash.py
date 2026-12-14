@@ -17,7 +17,7 @@ from dataclasses import dataclass, fields, replace
 
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BONUS_SPAWN_PELLETS,
     BONUS_TILE,
     ENERGIZER_PAUSE_TICKS,
@@ -28,21 +28,21 @@ from pacman.config.constants import (
     READY_TICKS,
     RNG_SEED,
 )
-from pacman.core.direction import Direction
-from pacman.core.rng import GameRng
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.collision import CollisionResolver
-from pacman.domain.context import TickContext
-from pacman.domain.enums import BonusKind, GhostId
-from pacman.domain.events import GhostEaten
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.game_phases import GamePhase, GhostEatenFreeze, Ready
-from pacman.domain.ghost_house import GhostHouse
-from pacman.domain.levels import LevelSpec, level_spec, mode_schedule
-from pacman.domain.maze import Maze
-from pacman.domain.mode_controller import ModeController
-from pacman.domain.replay import world_state_hash, world_state_snapshot
-from pacman.domain.tile import TileType
+from bitsweep.core.direction import Direction
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.collision import CollisionResolver
+from bitsweep.domain.context import TickContext
+from bitsweep.domain.enums import BonusKind, GhostId
+from bitsweep.domain.events import GhostEaten
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.game_phases import GamePhase, GhostEatenFreeze, Ready
+from bitsweep.domain.ghost_house import GhostHouse
+from bitsweep.domain.levels import LevelSpec, level_spec, mode_schedule
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.mode_controller import ModeController
+from bitsweep.domain.replay import world_state_hash, world_state_snapshot
+from bitsweep.domain.tile import TileType
 from tests.support.intents import NO_INTENT
 from tests.support.replay import feed_intents
 

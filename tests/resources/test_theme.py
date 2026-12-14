@@ -10,23 +10,23 @@ from zipfile import ZipFile
 import pygame
 import pytest
 
-from pacman.app import App, main
-from pacman.config import settings
-from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.direction import Direction
-from pacman.domain.enums import BonusKind, GhostId
-from pacman.domain.maze import Maze
-from pacman.rendering.maze_view import render_wall_art
-from pacman.resources import theme as theme_module
-from pacman.resources.manifest import (
+from bitsweep.app import App, main
+from bitsweep.config import settings
+from bitsweep.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.direction import Direction
+from bitsweep.domain.enums import BonusKind, GhostId
+from bitsweep.domain.maze import Maze
+from bitsweep.rendering.maze_view import render_wall_art
+from bitsweep.resources import theme as theme_module
+from bitsweep.resources.manifest import (
     PelletSprite,
     PelletSprites,
     PelletStyle,
     ThemeError,
     ThemeManifest,
 )
-from pacman.resources.theme import ThemeLoader, ThemeNotFoundError, no_theme_message
+from bitsweep.resources.theme import ThemeLoader, ThemeNotFoundError, no_theme_message
 from tests.conftest import SYNTHETIC_ROOT
 from tests.support.app_state import app_theme
 from tests.support.local_themes import UseRoot
@@ -237,7 +237,7 @@ def test_cli_explains_how_to_create_a_theme_when_there_is_none(
             main(args)
         assert error.value.code == 1
         assert no_theme_message() in capsys.readouterr().err
-    assert "pacman-make-theme your.zip" in no_theme_message()
+    assert "bitsweep-make-theme your.zip" in no_theme_message()
     assert str(settings.USER_THEMES_DIR) in no_theme_message()
 
 

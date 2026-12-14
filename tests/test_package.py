@@ -11,22 +11,22 @@ from pathlib import Path
 import pygame
 import pytest
 
-import pacman
-from pacman.resources.theme_builder import TEMPLATE_NAME, TEMPLATE_PACKAGE
+import bitsweep
+from bitsweep.resources.theme_builder import TEMPLATE_NAME, TEMPLATE_PACKAGE
 
 _ROOT = Path(__file__).resolve().parents[1]
 _PYPROJECT = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-_COMMANDS = ("pacman", "pacman-make-theme", "pacman-replica")
+_COMMANDS = ("bitsweep", "bitsweep-make-theme")
 
 
 def test_package_has_version() -> None:
-    assert pacman.__version__.count(".") == 2
+    assert bitsweep.__version__.count(".") == 2
 
 
 def test_the_version_is_set_once_in_the_package_and_the_metadata_agrees() -> None:
-    assert pacman.__version__ == "1.0.0"
+    assert bitsweep.__version__ == "1.0.0"
     assert "version" in _PYPROJECT["project"]["dynamic"]
-    assert importlib.metadata.version("pacman-replica") == pacman.__version__
+    assert importlib.metadata.version("bitsweep") == bitsweep.__version__
 
 
 def test_every_command_points_at_a_function() -> None:
@@ -35,12 +35,6 @@ def test_every_command_points_at_a_function() -> None:
     for target in scripts.values():
         module, _, name = target.partition(":")
         assert callable(getattr(import_module(module), name))
-
-
-def test_the_game_also_runs_under_a_name_no_package_manager_uses() -> None:
-    # Arch Linux and MSYS2 call their package manager `pacman`; `pacman-replica` starts the game.
-    scripts = _PYPROJECT["project"]["scripts"]
-    assert scripts["pacman-replica"] == scripts["pacman"] == "pacman.app:main"
 
 
 def test_wheels_carry_the_theme_template_where_the_theme_command_reads_it() -> None:
@@ -68,8 +62,8 @@ def _quiet_environment() -> dict[str, str]:
 @pytest.mark.parametrize(
     "command",
     [
-        [sys.executable, "-c", "import pacman.app"],
-        [sys.executable, "-m", "pacman", "--help"],
+        [sys.executable, "-c", "import bitsweep.app"],
+        [sys.executable, "-m", "bitsweep", "--help"],
         [sys.executable, "-m", "tools.make_theme", "--help"],
         [sys.executable, "-m", "tools.build_default_theme", "--help"],
         *([str(Path(sys.executable).with_name(name)), "--help"] for name in _COMMANDS),

@@ -18,15 +18,15 @@ from random import Random
 
 import pytest
 
-from pacman.config.constants import RNG_SEED, STARTING_LIVES
-from pacman.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.maze import Maze
-from pacman.domain.replay import InputRecorder, Recording, world_state_hash
-from pacman.domain.scoring import ScoreKeeper
+from bitsweep.config.constants import RNG_SEED, STARTING_LIVES
+from bitsweep.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.replay import InputRecorder, Recording, world_state_hash
+from bitsweep.domain.scoring import ScoreKeeper
 from tests.support.intents import NO_INTENT
 from tests.support.replay import feed_intents, replay_recording
 

@@ -1,11 +1,11 @@
-from pacman.config.constants import PLAYER_START
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
-from pacman.domain.enums import GhostId
-from pacman.domain.events import DomainEvent, PelletEaten
-from pacman.domain.levels import level_spec
-from pacman.domain.maze import Maze
-from pacman.domain.world import World
+from bitsweep.config.constants import PLAYER_START
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
+from bitsweep.domain.enums import GhostId
+from bitsweep.domain.events import DomainEvent, PelletEaten
+from bitsweep.domain.levels import level_spec
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.world import World
 from tests.support.intents import NO_INTENT
 from tests.support.mazes import DOT_ROW, ONE_DOT_ROW, corridor_world, ghost_poses
 

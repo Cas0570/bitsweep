@@ -11,20 +11,20 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     DEATH_ANIMATION_TICKS,
     READY_NEW_GAME_TICKS,
     SCREEN_COLS,
     TICKS_PER_SECOND,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import TilePos
-from pacman.domain.maze import Maze
-from pacman.rendering.screen import VirtualScreen
-from pacman.resources.manifest import SOUND_KEYS
-from pacman.resources.theme import Theme, ThemeLoader
-from pacman.scenes.play_scene import PlayScene
-from pacman.scenes.title_scene import attract_dash_count
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.domain.maze import Maze
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.resources.manifest import SOUND_KEYS
+from bitsweep.resources.theme import Theme, ThemeLoader
+from bitsweep.scenes.play_scene import PlayScene
+from bitsweep.scenes.title_scene import attract_dash_count
 from tests.support.local_themes import UseRoot
 from tools.build_default_theme import (
     SAMPLE_RATE,
@@ -37,7 +37,7 @@ from tools.build_default_theme import (
     main,
 )
 
-PACKAGE_THEMES = files("pacman.assets.themes")
+PACKAGE_THEMES = files("bitsweep.assets.themes")
 # The sounds the game repeats while they are wanted: the eyes, fright and siren loops.
 LOOPED_SOUNDS = ("eyes_loop", "fright_loop", *(f"siren_{level}" for level in range(1, 6)))
 # A jump between neighbouring samples this small (out of 32767) makes no audible click.

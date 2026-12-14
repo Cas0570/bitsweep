@@ -1,18 +1,18 @@
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BONUS_LIFETIME_RANDOM_TICKS,
     BONUS_MIN_LIFETIME_TICKS,
     BONUS_POSITION,
     BONUS_TILE,
     DOT_POINTS,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import TilePos
-from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
-from pacman.domain.enums import BonusKind
-from pacman.domain.events import BonusEaten, BonusSpawned, DomainEvent, PelletEaten
-from pacman.domain.maze import Maze
-from pacman.domain.world import World
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.core.intent import Intent
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.enums import BonusKind
+from bitsweep.domain.events import BonusEaten, BonusSpawned, DomainEvent, PelletEaten
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.world import World
 from tests.support.mazes import DOT_ROW, WALL_ROW
 
 # Rows 20-26 open and full of dots; the player starts on (13, 26).

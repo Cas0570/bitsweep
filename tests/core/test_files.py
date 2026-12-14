@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pacman.core.files import atomic_write_text
+from bitsweep.core.files import atomic_write_text
 from tests.support.files import fail_writes_halfway
 
 
@@ -70,7 +70,7 @@ def test_an_interrupt_mid_write_also_removes_the_temp(
     def interrupt(fd: int) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("pacman.core.files.os.fsync", interrupt)
+    monkeypatch.setattr("bitsweep.core.files.os.fsync", interrupt)
     with pytest.raises(KeyboardInterrupt):
         atomic_write_text(tmp_path / "file.txt", "text", "ascii")
     monkeypatch.undo()

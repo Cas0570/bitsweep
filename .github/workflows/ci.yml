@@ -65,7 +65,7 @@ jobs:
 
       - name: Run the tests with coverage
         run: >-
-          uv run --frozen pytest --cov=pacman --cov-report=term
+          uv run --frozen pytest --cov=bitsweep --cov-report=term
           --cov-precision=2 --cov-fail-under=97.2
 
       - name: Build the wheel and sdist
@@ -113,7 +113,7 @@ jobs:
           HOME="$(mktemp -d)"
           export HOME
           screenshot="${RUNNER_TEMP}/smoke.png"
-          "${RUNNER_TEMP}/smoke-venv/bin/pacman" --ticks 300 --screenshot "${screenshot}"
+          "${RUNNER_TEMP}/smoke-venv/bin/bitsweep" --ticks 300 --screenshot "${screenshot}"
           ls -l "${screenshot}"
           test -s "${screenshot}"
           # The file must start with the 8-byte PNG signature.
