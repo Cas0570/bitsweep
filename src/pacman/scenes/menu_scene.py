@@ -7,6 +7,7 @@ from typing import Final
 import pygame
 
 from pacman.config.constants import SCREEN_COLS, TILE_SIZE
+from pacman.config.settings import WINDOW_TITLE
 from pacman.rendering.text import BitmapFont
 from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
@@ -16,7 +17,7 @@ BUTTON_START: Final = "START"
 BUTTON_SETTINGS: Final = "SETTINGS"
 BUTTON_REPLAY: Final = "REPLAY"
 BUTTON_LEAVE: Final = "LEAVE GAME"
-_MENU_TITLE: Final = "PAC-MAN"
+_MENU_TITLE: Final = WINDOW_TITLE.upper()  # the project's name, in the font's capitals
 _MENU_CREDIT: Final = "MADE BY CAS DOORN"  # the theme font has capitals only
 # Layout in tiles of the 28 x 36 tile logical screen, so it scales with the window.
 _MENU_TITLE_ROW: Final = 6

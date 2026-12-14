@@ -14,6 +14,7 @@ from pacman.config.constants import (
     SPRITE_SIZE,
     TILE_SIZE,
 )
+from pacman.config.settings import WINDOW_TITLE
 from pacman.core.geometry import TilePos
 from pacman.domain.enums import PelletKind
 from pacman.domain.pellets import PelletField
@@ -37,7 +38,7 @@ from pacman.resources.theme import Theme
 from pacman.scenes.scene import Scene
 
 _START_KEYS: Final = (pygame.K_RETURN, pygame.K_KP_ENTER)
-_TITLE: Final = "PAC-MAN"
+_TITLE: Final = WINDOW_TITLE.upper()  # the project's name; the theme font has capitals only
 _PROMPT: Final = "PRESS ENTER"
 _HIGH_LABEL: Final = "HIGH SCORE"
 _TITLE_ROW: Final = 11
