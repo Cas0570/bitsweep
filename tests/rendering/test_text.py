@@ -1,10 +1,10 @@
 import pygame
 import pytest
 
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.rendering.text import BitmapFont
-from pacman.resources.manifest import FontManifest
-from pacman.resources.theme import ThemeLoader
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.rendering.text import BitmapFont
+from bitsweep.resources.manifest import FontManifest
+from bitsweep.resources.theme import ThemeLoader
 
 
 @pytest.mark.parametrize(("text", "width"), [("", 0), ("A", 8), ("A B?", 32)])

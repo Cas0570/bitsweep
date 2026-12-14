@@ -3,8 +3,8 @@
 from collections.abc import Callable
 from importlib.resources.abc import Traversable
 
-from pacman.resources.manifest import ThemeError
-from pacman.resources.theme import Theme, ThemeLoader
+from bitsweep.resources.manifest import ThemeError
+from bitsweep.resources.theme import Theme, ThemeLoader
 
 # The type of the ``themes_root`` fixture: points ``ThemeLoader`` at another themes folder.
 type UseRoot = Callable[[Traversable | None], None]

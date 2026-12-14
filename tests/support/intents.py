@@ -2,6 +2,6 @@
 
 from typing import Final
 
-from pacman.core.intent import Intent
+from bitsweep.core.intent import Intent
 
 NO_INTENT: Final = Intent()

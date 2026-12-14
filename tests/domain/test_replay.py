@@ -3,9 +3,13 @@ frightened ghosts' random turns.
 
 Golden hash: ``GOLDEN_HASH`` is the state hash after ``scripted_intents()``
 (3000 ticks of level 1 on the classic maze, seed ``RNG_SEED``). It must only
-change when gameplay changes on purpose. To update it, run
+change when gameplay changes on purpose, or when ``world_state_hash`` starts to
+cover different state. To update it, run
 ``uv run python -m tests.domain.test_replay``, paste the printed hash into
-``GOLDEN_HASH`` and explain the gameplay change in the commit message.
+``GOLDEN_HASH`` and explain the change in the commit message. A change in what
+the hash covers also needs a new ``REPLAY_FORMAT_VERSION``, with the old version
+moved to ``REPLAY_UNVERIFIABLE_VERSIONS``: saved hashes of the old kind no
+longer match.
 """
 
 import json
@@ -14,20 +18,20 @@ from random import Random
 
 import pytest
 
-from pacman.config.constants import RNG_SEED, STARTING_LIVES
-from pacman.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.maze import Maze
-from pacman.domain.replay import InputRecorder, Recording, world_state_hash
-from pacman.domain.scoring import ScoreKeeper
+from bitsweep.config.constants import RNG_SEED, STARTING_LIVES
+from bitsweep.config.settings import MAX_REPLAY_TICKS, MAX_STARTING_LIVES, MIN_STARTING_LIVES
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.replay import InputRecorder, Recording, world_state_hash
+from bitsweep.domain.scoring import ScoreKeeper
 from tests.support.intents import NO_INTENT
 from tests.support.replay import feed_intents, replay_recording
 
 GOLDEN_TICKS = 3000
-GOLDEN_HASH = "fefe8ea37cf1920179a01737301b14c00b9dceb3724a0345fa685977388b9490"
+GOLDEN_HASH = "d6df2cbe5517f977a5e20cc68ca2804ef5c46c09460d05f17ab71fe5187e96c6"
 # The script presses a seeded random direction every 20 ticks. With these values the
 # golden run loses two lives, eats two energizers (frightened ghosts use the game
 # RNG) and spawns the first bonus item, and is still PLAYING at tick 3000.

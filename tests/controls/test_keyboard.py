@@ -1,10 +1,10 @@
 import pygame
 import pytest
 
-from pacman.config.settings import DEFAULT_KEY_BINDINGS
-from pacman.controls.keyboard import FULLSCREEN_KEY, RESERVED_KEYS, KeyboardController
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
+from bitsweep.config.settings import DEFAULT_KEY_BINDINGS
+from bitsweep.controls.keyboard import FULLSCREEN_KEY, RESERVED_KEYS, KeyboardController
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
 from tests.support.intents import NO_INTENT
 from tests.support.pygame_events import key_down, key_up
 

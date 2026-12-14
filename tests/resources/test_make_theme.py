@@ -4,20 +4,24 @@ import array
 import io
 import json
 import shutil
+import subprocess
 import wave
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pygame
 import pytest
 
-from pacman.resources.manifest import SOUND_KEYS, ThemeManifest
-from pacman.resources.theme import ThemeLoader
-from tests.support.local_themes import UseRoot
-from tools import make_theme
-from tools.make_theme import (
-    TEMPLATE_DIR,
+from bitsweep.config import settings
+from bitsweep.resources import theme_builder
+from bitsweep.resources.manifest import SOUND_KEYS, ThemeManifest
+from bitsweep.resources.theme import ThemeLoader
+from bitsweep.resources.theme_builder import (
+    SOURCE_TEMPLATE_DIR,
+    TEMPLATE_NAME,
     BuildError,
     ask_name,
     blank_unused,
@@ -27,6 +31,7 @@ from tools.make_theme import (
     main,
     used_rects,
 )
+from tests.support.local_themes import UseRoot
 
 _RATE = 44_100
 _SPRITES_SIZE = (192, 160)
@@ -36,7 +41,7 @@ _FONT_SIZE = (128, 24)
 @pytest.fixture(autouse=True)
 def _no_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
     """Decode the test WAV files in Python so results do not depend on ffmpeg."""
-    monkeypatch.setattr("tools.make_theme.shutil.which", lambda name: None)
+    monkeypatch.setattr("bitsweep.resources.theme_builder.shutil.which", lambda name: None)
 
 
 def _png(surface: pygame.Surface) -> bytes:
@@ -80,6 +85,13 @@ def _zip(path: Path, files: dict[str, bytes]) -> Path:
     return path
 
 
+def _samples(path: Path) -> list[int]:
+    """Return the samples of a mono 16-bit WAV file."""
+    with wave.open(str(path)) as sound:
+        assert (sound.getnchannels(), sound.getsampwidth()) == (1, 2)
+        return array.array("h", sound.readframes(sound.getnframes())).tolist()
+
+
 def _template_files() -> dict[str, bytes]:
     quiet = [0] * 500
     return {
@@ -102,15 +114,15 @@ def test_template_validates_against_the_manifest_schema(tmp_path: Path) -> None:
     manifest = ThemeManifest.from_dict(data, tmp_path)
     assert set(manifest.sounds) == set(SOUND_KEYS)
     assert manifest.attract is not None and manifest.points
-    raw = json.loads((TEMPLATE_DIR / "manifest.template.json").read_text(encoding="utf-8"))
+    raw = json.loads((SOURCE_TEMPLATE_DIR / "manifest.template.json").read_text(encoding="utf-8"))
     assert "_help" in raw and "_help" in raw["build"]["sounds"]
     assert set(raw["build"]["sounds"]) - {"_help"} == set(SOUND_KEYS)
 
 
 def test_template_dir_holds_the_guide_and_manifest() -> None:
-    assert TEMPLATE_DIR.is_dir()
+    assert SOURCE_TEMPLATE_DIR.is_dir()
     for name in ("README.md", "manifest.template.json"):
-        assert (TEMPLATE_DIR / name).is_file()
+        assert (SOURCE_TEMPLATE_DIR / name).is_file()
 
 
 def test_zip_without_manifest_uses_the_template_layout(
@@ -134,7 +146,7 @@ def test_zip_without_manifest_uses_the_template_layout(
         assert munch.getframerate() == _RATE
         samples = array.array("h", munch.readframes(munch.getnframes()))
     assert len(samples) == 300  # leading and trailing silence trimmed
-    assert max(abs(value) for value in samples) == make_theme.DEFAULT_PEAK  # level matched
+    assert max(abs(value) for value in samples) == theme_builder.DEFAULT_PEAK  # level matched
 
 
 def test_missing_required_files_are_listed_and_nothing_changes(tmp_path: Path) -> None:
@@ -164,11 +176,11 @@ def test_theme_names_are_checked(tmp_path: Path) -> None:
 
 def test_main_reports_a_failed_build(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     source = _zip(tmp_path / "bad.zip", {})
-    args = [str(source), "--name", "x", "--themes-dir", str(tmp_path / "themes")]
+    args = [str(source), "--name", "x", "--dest", str(tmp_path / "themes")]
     assert main(args) == 1
     assert "No theme was changed" in capsys.readouterr().err
     good = _zip(tmp_path / "good.zip", _template_files())
-    assert main([str(good), "--name", "x", "--themes-dir", str(tmp_path / "themes")]) == 0
+    assert main([str(good), "--name", "x", "--dest", str(tmp_path / "themes")]) == 0
     assert "silent" in capsys.readouterr().out
 
 
@@ -191,9 +203,9 @@ def _assert_clean_failure(
 ) -> None:
     """``main`` exits 1 with the clean message and leaves every theme folder as it was."""
     before = _snapshot(themes)
-    assert main([str(source), "--name", "old", "--force", "--themes-dir", str(themes)]) == 1
+    assert main([str(source), "--name", "old", "--force", "--dest", str(themes)]) == 1
     err = capsys.readouterr().err
-    assert err.startswith("make_theme: ") and "No theme was changed." in err
+    assert err.startswith("bitsweep-make-theme: ") and "No theme was changed." in err
     assert "Traceback" not in err
     assert reason in err
     assert _snapshot(themes) == before
@@ -240,7 +252,7 @@ def test_unreadable_zip_members_are_a_clean_error(
 def test_too_many_members_are_a_clean_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(make_theme, "MAX_MEMBERS", 3)
+    monkeypatch.setattr(theme_builder, "MAX_MEMBERS", 3)
     themes = _themes_with_old(tmp_path)
     files = {f"extra/{index}.txt": b"x" for index in range(4)}
     _assert_clean_failure(_zip(tmp_path / "many.zip", files), themes, capsys, "more than 3 files")
@@ -249,7 +261,7 @@ def test_too_many_members_are_a_clean_error(
 def test_too_much_data_in_total_is_a_clean_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(make_theme, "MAX_TOTAL_BYTES", 10)
+    monkeypatch.setattr(theme_builder, "MAX_TOTAL_BYTES", 10)
     themes = _themes_with_old(tmp_path)
     files = {"a.txt": b"x" * 6, "b.txt": b"x" * 6}  # each under the cap, together over it
     source = _zip(tmp_path / "big.zip", files)
@@ -259,8 +271,8 @@ def test_too_much_data_in_total_is_a_clean_error(
 def test_member_caps_leave_room_for_a_real_theme() -> None:
     # A real theme has up to three pictures, a manifest and one file per sound key.
     real_theme_files = len(SOUND_KEYS) + 4
-    assert 10 * real_theme_files <= make_theme.MAX_MEMBERS
-    assert 2 * make_theme.MAX_MEMBER_BYTES <= make_theme.MAX_TOTAL_BYTES
+    assert 10 * real_theme_files <= theme_builder.MAX_MEMBERS
+    assert 2 * theme_builder.MAX_MEMBER_BYTES <= theme_builder.MAX_TOTAL_BYTES
 
 
 @pytest.mark.parametrize(
@@ -325,6 +337,275 @@ def test_badly_shaped_build_options_are_a_clean_error(
     }
     themes = _themes_with_old(tmp_path)
     _assert_clean_failure(_zip(tmp_path / "shape.zip", files), themes, capsys, reason)
+
+
+type _Changes = dict[str, bytes | None]  # files to add or replace; None takes a file out
+
+
+def _source(changes: _Changes) -> dict[str, bytes]:
+    """Return the template source with ``changes`` applied."""
+    files = {**_template_files(), **changes}
+    return {name: data for name, data in files.items() if data is not None}
+
+
+def _manifest(change: Callable[[dict[str, Any]], object]) -> bytes:
+    """Return the template manifest, changed by ``change``, as the bytes of a manifest file."""
+    data = load_template()
+    change(data)
+    return json.dumps(data).encode()
+
+
+def _build_options(build: dict[str, Any]) -> bytes:
+    """Return the template manifest with ``build`` as its build options."""
+    return _manifest(lambda data: data.update(build=build))
+
+
+def _maze(size: tuple[int, int] = (224, 248)) -> bytes:
+    """Return a black maze picture."""
+    return _png(pygame.Surface(size))
+
+
+def _ghost_as_text(data: dict[str, Any]) -> None:
+    data["attract"]["ghosts"][0] = "chaser"
+
+
+def _frame_of_one_number(data: dict[str, Any]) -> None:
+    """Give the first animation a frame without a row and ask for unused cells to be blanked."""
+    data["animations"][next(iter(data["animations"]))]["frames"] = [[1]]
+    data["build"] = {"sprites": {"blank_unused": True}}
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        pytest.param(
+            lambda: {"extra/sprites.png": b"x"},
+            "holds more than one sprites.png",
+            id="one-name-twice",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": b"{not json"},
+            "manifest.json is not valid JSON",
+            id="manifest-not-json",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": b"\xff\xfe"},
+            "manifest.json is not valid JSON",
+            id="manifest-not-utf8",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": b"[1, 2]"},
+            "manifest.json must hold a JSON object",
+            id="manifest-list",
+        ),
+        pytest.param(
+            lambda: {"art/sprites.png": b"not a picture"},
+            "sprites.png is not a readable image",
+            id="sprites-not-a-picture",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _build_options({"sprites": {"transparent": "black"}})},
+            "build.sprites.transparent: expected a #RRGGBB colour",
+            id="colour-by-name",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _build_options({"sprites": {"region": [0, 0, 16]}})},
+            "build.sprites.region: expected [x, y, width, height]",
+            id="region-of-three-numbers",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _build_options({"sprites": {"region": [0, 0, 999, 16]}})},
+            "build.sprites.region: [0, 0, 999, 16] is not inside the (192, 160) picture",
+            id="region-outside-the-picture",
+        ),
+        pytest.param(
+            lambda: {
+                "maze.png": _maze(),
+                "manifest.json": _build_options({"maze": {"door_color": "#123456"}}),
+            },
+            "build.maze.door_color #123456 is not in the maze picture",
+            id="door-colour-not-in-the-maze",
+        ),
+        pytest.param(
+            lambda: {
+                "maze.png": _maze(),
+                "manifest.json": _build_options({"maze": {"pellet_color": "#123456"}}),
+            },
+            "build.maze.pellet_color #123456 is not in the maze picture",
+            id="pellet-colour-not-in-the-maze",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _build_options({"maze": {"door_color": "#123456"}})},
+            "build.maze needs maze.png or build.maze.source to measure colours",
+            id="colours-without-a-maze",
+        ),
+        pytest.param(
+            lambda: {"maze.png": _maze(), "manifest.json": _build_options({"maze": {"top": 100}})},
+            "build.maze.top: the maze picture must fit on the screen",
+            id="maze-below-the-screen",
+        ),
+        pytest.param(
+            lambda: {"maze.png": _maze((240, 100))},
+            "build.maze.region: wider than the 224 px screen",
+            id="maze-wider-than-the-screen",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _manifest(lambda data: data["font"].update(charset=5))},
+            "font.charset: expected a string",
+            id="charset-number",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _manifest(lambda data: data["colors"].update(text=5))},
+            "colors.text: expected a #RRGGBB color",
+            id="colour-number",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _manifest(_ghost_as_text)},
+            "attract.ghosts[0]: expected an object",
+            id="attract-ghost-as-text",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _manifest(_frame_of_one_number)},
+            "build.sprites.blank_unused: bad manifest rects",
+            id="frame-of-one-number",
+        ),
+        pytest.param(
+            lambda: {
+                "manifest.json": _build_options(
+                    {"sounds": {"munch_a": {"file": "munch_a.*", "blip": -1}}}
+                )
+            },
+            "build.sounds.munch_a.blip: expected a number from 0",
+            id="negative-blip",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _build_options({"sounds": {"munch_a": 5}})},
+            "build.sounds.munch_a: expected a file pattern or {'file': ...}",
+            id="sound-number",
+        ),
+        pytest.param(
+            lambda: {"manifest.json": _build_options({"sounds": {"kazoo": "kazoo.*"}})},
+            "build.sounds: unknown sound keys kazoo",
+            id="unknown-sound-key",
+        ),
+        pytest.param(
+            lambda: {"sounds/munch_a.ogg": b"x"},
+            "sound pattern 'munch_a.*' matches munch_a.ogg, munch_a.wav",
+            id="two-files-for-one-sound",
+        ),
+        pytest.param(
+            lambda: {
+                "manifest.json": _build_options(
+                    {"sounds": {"munch_a": {"file": "munch_a.*", "blip": 3}}}
+                )
+            },
+            "munch_a.wav: has 1 blips, needs blip 3",
+            id="blip-past-the-last",
+        ),
+        pytest.param(
+            lambda: {"sounds/death.wav": b"not a wav"},
+            "death.wav: file does not start with RIFF id",
+            id="wav-that-is-no-wav",
+        ),
+        pytest.param(
+            lambda: {"sounds/death.wav": _wav([0] * 500)},
+            "death.wav: silent",
+            id="silent-sound",
+        ),
+        pytest.param(
+            lambda: {"sounds/death.wav": None, "sounds/death.mp3": b"x"},
+            "death.mp3: install ffmpeg to convert this file",
+            id="mp3-without-ffmpeg",
+        ),
+    ],
+)
+def test_unusable_sources_are_a_clean_error(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    changes: Callable[[], _Changes],
+    reason: str,
+) -> None:
+    themes = _themes_with_old(tmp_path)
+    source = _zip(tmp_path / "bad.zip", _source(changes()))
+    _assert_clean_failure(source, themes, capsys, reason)
+
+
+def test_a_missing_source_is_a_clean_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    themes = _themes_with_old(tmp_path)
+    _assert_clean_failure(tmp_path / "nowhere.zip", themes, capsys, "nowhere.zip does not exist")
+
+
+def test_a_file_over_the_size_cap_is_a_clean_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(theme_builder, "MAX_MEMBER_BYTES", 10)
+    themes = _themes_with_old(tmp_path)
+    source = _zip(tmp_path / "big.zip", {"notes/long.txt": b"x" * 11})
+    _assert_clean_failure(source, themes, capsys, "notes/long.txt is too large")
+
+
+def _ffmpeg_reply(returncode: int, out: bytes, err: bytes) -> SimpleNamespace:
+    """Return a stand-in for ``subprocess`` whose ``run`` answers like ffmpeg and records calls."""
+    calls: list[tuple[list[str], object]] = []
+
+    def run(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
+        calls.append((command, options.get("input")))
+        return subprocess.CompletedProcess(command, returncode, out, err)
+
+    return SimpleNamespace(run=run, calls=calls)
+
+
+def test_ffmpeg_failures_are_a_clean_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("bitsweep.resources.theme_builder.shutil.which", lambda name: "ffmpeg")
+    reply = _ffmpeg_reply(1, b"", b"Invalid data found when processing input\n")
+    monkeypatch.setattr(theme_builder, "subprocess", reply)
+    themes = _themes_with_old(tmp_path)
+    source = _zip(tmp_path / "s.zip", _template_files())
+    reason = "munch_a.wav: Invalid data found when processing input"
+    _assert_clean_failure(source, themes, capsys, reason)
+
+
+def test_ffmpeg_output_is_read_as_16_bit_samples(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("bitsweep.resources.theme_builder.shutil.which", lambda name: "/opt/ffmpeg")
+    # Decoded audio may stop in the middle of a sample; that last odd byte is dropped.
+    decoded = array.array("h", _tone(100, 9000)).tobytes() + b"\x01"
+    reply = _ffmpeg_reply(0, decoded, b"")
+    monkeypatch.setattr(theme_builder, "subprocess", reply)
+    files = _source({"sounds/death.wav": None, "sounds/death.ogg": b"ogg data"})
+    report = create_theme(_zip(tmp_path / "o.zip", files), "o", tmp_path / "themes")
+    assert len(_samples(report.folder / "death.wav")) == 100
+    command, data = reply.calls[-1]
+    assert data == b"ogg data"
+    assert command[0] == "/opt/ffmpeg"
+    assert command[-5:] == ["-ar", str(_RATE), "-f", "s16le", "-"]
+
+
+def test_a_failed_swap_puts_the_previous_theme_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    themes = _themes_with_old(tmp_path)
+    rename = Path.rename
+
+    def rename_all_but_the_new_theme(self: Path, target: Path) -> Path:
+        if self.name == "theme":  # the finished build, moving into place
+            raise OSError("disk full")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename_all_but_the_new_theme)
+    source = _zip(tmp_path / "s.zip", _template_files())
+    with pytest.raises(OSError, match="disk full"):
+        create_theme(source, "old", themes, force=True)
+    assert _snapshot(themes) == ["old", "old/keep.txt"]
+    # Without a previous theme nothing is left behind either.
+    with pytest.raises(OSError, match="disk full"):
+        create_theme(source, "fresh", themes)
+    assert _snapshot(themes) == ["old", "old/keep.txt"]
 
 
 # --- a sheet-and-maze source cut by the build options ---------------------------------------
@@ -516,3 +797,180 @@ def test_used_rects_and_blank_unused_keep_only_referenced_pixels() -> None:
         for x in range(64):
             used = any(rect.collidepoint(x, y) for rect in rects)
             assert (sheet.get_at((x, y)).a == 255) == used
+
+
+def test_main_builds_into_the_user_theme_folder_by_default(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], themes_root: UseRoot
+) -> None:
+    themes_root(None)  # where the game looks: the package's themes and the user's
+    good = _zip(tmp_path / "good.zip", _template_files())
+    assert main([str(good), "--name", "mine"]) == 0
+    folder = settings.USER_THEMES_DIR / "mine"
+    assert (folder / "manifest.json").is_file()
+    out = capsys.readouterr().out
+    assert f"created {folder}" in out
+    assert "play it with: bitsweep --theme mine" in out
+    assert "mine" in ThemeLoader.available()
+    assert ThemeLoader.load("mine").manifest.name
+
+
+def test_main_says_when_the_game_will_not_find_the_theme(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    good = _zip(tmp_path / "good.zip", _template_files())
+    elsewhere = tmp_path / "elsewhere"
+    assert main([str(good), "--name", "mine", "--dest", str(elsewhere)]) == 0
+    assert (elsewhere / "mine" / "manifest.json").is_file()
+    out = capsys.readouterr().out
+    assert f"the game does not look in {elsewhere}; move it to {settings.USER_THEMES_DIR}" in out
+    assert not settings.USER_THEMES_DIR.exists()
+
+
+def test_help_names_the_command_the_guide_and_the_default_folder(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as done:
+        main(["--help"])
+    assert done.value.code == 0
+    # argparse wraps long lines, also inside paths; compare without any white space.
+    out = "".join(capsys.readouterr().out.split())
+    assert out.startswith("usage:bitsweep-make-theme")
+    assert settings.THEME_GUIDE_URL in out
+    assert "".join(str(settings.USER_THEMES_DIR).split()) in out
+
+
+def test_the_template_installed_with_the_package_comes_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    installed = tmp_path / "installed"
+    installed.mkdir()
+    monkeypatch.setattr(theme_builder, "files", lambda package: installed)
+    # A source checkout has no copy in the package: the project's template folder is used.
+    assert theme_builder.template_file() == SOURCE_TEMPLATE_DIR / TEMPLATE_NAME
+    shutil.copy(SOURCE_TEMPLATE_DIR / TEMPLATE_NAME, installed)
+    assert theme_builder.template_file() == installed / TEMPLATE_NAME
+    expected = theme_builder.strip_comments(
+        json.loads((installed / TEMPLATE_NAME).read_text(encoding="utf-8"))
+    )
+    assert load_template() == expected
+
+
+def test_the_tools_module_runs_the_packaged_builder() -> None:
+    from tools import make_theme  # noqa: PLC0415
+
+    assert make_theme.main is main
+
+
+# --- other source shapes and sound options ----------------------------------------------------
+
+
+def test_a_folder_builds_like_a_zip_and_hidden_files_are_skipped(tmp_path: Path) -> None:
+    # Packing tools add folder entries, Finder metadata and hidden files; none of them counts.
+    files = {**_template_files(), "art/.DS_Store": b"junk", "__MACOSX/sprites.png": b"junk"}
+    folder = tmp_path / "source"
+    for name, data in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(data)
+    zipped = tmp_path / "source.zip"
+    with zipfile.ZipFile(zipped, "w") as archive:
+        archive.mkdir("art")
+        for name, data in files.items():
+            archive.writestr(name, data)
+    themes = tmp_path / "themes"
+    built = [
+        create_theme(source, name, themes).folder for source, name in ((folder, "a"), (zipped, "b"))
+    ]
+    names = sorted(path.name for path in built[0].iterdir())
+    assert names == sorted(path.name for path in built[1].iterdir())
+    for name in names:
+        if name != "manifest.json":
+            assert (built[0] / name).read_bytes() == (built[1] / name).read_bytes()
+    # The manifests differ only in the theme's name.
+    manifests = [
+        json.loads((theme / "manifest.json").read_text(encoding="utf-8")) for theme in built
+    ]
+    assert [manifest.pop("name") for manifest in manifests] == ["a", "b"]
+    assert manifests[0] == manifests[1]
+
+
+def test_stereo_sound_is_mixed_down_to_mono(tmp_path: Path) -> None:
+    stereo = io.BytesIO()
+    with wave.open(stereo, "wb") as out:
+        out.setparams((2, 2, _RATE, 0, "NONE", "not compressed"))
+        out.writeframes(array.array("h", [1000, 3000] * 200).tobytes())
+    manifest = _build_options({"sounds": {"death": {"file": "death.*", "normalize": False}}})
+    files = _source({"sounds/death.wav": stereo.getvalue(), "manifest.json": manifest})
+    report = create_theme(_zip(tmp_path / "s.zip", files), "s", tmp_path / "themes")
+    # Each frame becomes the average of its two channels; without normalizing it stays as loud.
+    assert _samples(report.folder / "death.wav") == [2000] * 200
+
+
+def test_sounds_can_keep_the_silence_around_them(tmp_path: Path) -> None:
+    quiet = [0] * 500
+    build = {
+        "sounds": {
+            # Only silence, kept as it is: there is nothing to scale up.
+            "death": {"file": "death.*", "trim": False},
+            # One blip with silence after it: the blip alone is used.
+            "munch_a": {"file": "munch_a.*", "blip": 0, "trim": False},
+        }
+    }
+    changes: _Changes = {
+        "sounds/death.wav": _wav([0] * 300),
+        "sounds/munch_a.wav": _wav(quiet + _tone(300, 3000) + quiet),
+        "manifest.json": _build_options(build),
+    }
+    report = create_theme(_zip(tmp_path / "q.zip", _source(changes)), "q", tmp_path / "themes")
+    assert _samples(report.folder / "death.wav") == [0] * 300
+    assert len(_samples(report.folder / "munch_a.wav")) == 300
+
+
+def test_a_manifest_without_attract_mode_builds(tmp_path: Path, themes_root: UseRoot) -> None:
+    files = _source({"manifest.json": _manifest(lambda data: data.pop("attract"))})
+    create_theme(_zip(tmp_path / "n.zip", files), "n", tmp_path / "themes")
+    themes_root(tmp_path / "themes")
+    assert ThemeLoader.load("n").manifest.attract is None
+
+
+# --- the command line ---------------------------------------------------------------------------
+
+
+class _Terminal(io.StringIO):
+    """Standard input that reads like a person typing at a terminal."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def test_main_needs_a_zip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as error:
+        main(["--name", "x", "--dest", str(tmp_path)])
+    assert error.value.code == 2
+    assert "give a zip file" in capsys.readouterr().err
+
+
+def test_main_asks_for_a_name_only_at_a_terminal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = str(_zip(tmp_path / "t.zip", _template_files()))
+    dest = tmp_path / "themes"
+    monkeypatch.setattr("sys.stdin", io.StringIO("asked\n"))  # a pipe, not a person
+    with pytest.raises(SystemExit) as error:
+        main([source, "--dest", str(dest)])
+    assert error.value.code == 2
+    assert "--name is required when not run interactively" in capsys.readouterr().err
+    monkeypatch.setattr("sys.stdin", _Terminal("bad name\nasked\n"))
+    assert main([source, "--dest", str(dest)]) == 0
+    assert "use letters, digits" in capsys.readouterr().err
+    assert (dest / "asked" / "manifest.json").is_file()
+
+
+def test_a_build_with_every_sound_mentions_no_silence(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sounds = {f"sounds/{key}.wav": _wav(_tone(100, 9000)) for key in SOUND_KEYS}
+    source = _zip(tmp_path / "full.zip", {**_template_files(), **sounds})
+    assert main([str(source), "--name", "full", "--dest", str(tmp_path / "themes")]) == 0
+    out = capsys.readouterr().out
+    assert "created" in out
+    assert "silent" not in out

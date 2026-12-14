@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     CHASER_SCATTER_TARGET,
     DOT_POINTS,
     ENERGIZER_PAUSE_TICKS,
@@ -20,19 +20,19 @@ from pacman.config.constants import (
     TUNNEL_HIDDEN_TILES,
     TUNNEL_ROW,
 )
-from pacman.core.direction import TIE_BREAK_ORDER, Direction
-from pacman.core.geometry import TilePos
-from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
-from pacman.domain.actors.ghosts.states import (
+from bitsweep.core.direction import TIE_BREAK_ORDER, Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.core.intent import Intent
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.actors.ghosts.states import (
     EnteringHouse,
     Eyes,
     Frightened,
     LeavingHouse,
     Roaming,
 )
-from pacman.domain.enums import GhostId, GhostMode, PelletKind
-from pacman.domain.events import (
+from bitsweep.domain.enums import GhostId, GhostMode, PelletKind
+from bitsweep.domain.events import (
     DomainEvent,
     EnergizerEaten,
     ExtraLifeAwarded,
@@ -44,10 +44,10 @@ from pacman.domain.events import (
     PelletEaten,
     PlayerDied,
 )
-from pacman.domain.levels import RELEASE_ORDER, house_dot_limit
-from pacman.domain.maze import Maze
-from pacman.domain.scoring import ScoreKeeper
-from pacman.domain.world import World
+from bitsweep.domain.levels import RELEASE_ORDER, house_dot_limit
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.scoring import ScoreKeeper
+from bitsweep.domain.world import World
 from tests.support.intents import NO_INTENT
 from tests.support.mazes import DOT_ROW, ENERGIZER_ROUTE, corridor_maze, corridor_world
 

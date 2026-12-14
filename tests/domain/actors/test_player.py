@@ -3,7 +3,7 @@ from math import floor
 
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BASE_SPEED_PX_PER_TICK,
     DOT_PAUSE_TICKS,
     ENERGIZER_PAUSE_TICKS,
@@ -12,12 +12,12 @@ from pacman.config.constants import (
     TUNNEL_WRAP_MAX_X,
     TUNNEL_WRAP_MIN_X,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
-from pacman.domain.actors.player import Player
-from pacman.domain.context import TickContext
-from pacman.domain.levels import level_spec
-from pacman.domain.maze import Maze
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import PixelPos, TilePos
+from bitsweep.domain.actors.player import Player
+from bitsweep.domain.context import TickContext
+from bitsweep.domain.levels import level_spec
+from bitsweep.domain.maze import Maze
 from tests.support.contexts import tick_context
 
 

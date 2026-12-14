@@ -1,7 +1,7 @@
-from pacman.core.geometry import TilePos
-from pacman.domain.enums import PelletKind
-from pacman.domain.maze import Maze
-from pacman.domain.pellets import PelletField
+from bitsweep.core.geometry import TilePos
+from bitsweep.domain.enums import PelletKind
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.pellets import PelletField
 
 
 def test_classic_field_starts_full() -> None:

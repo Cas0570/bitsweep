@@ -1,15 +1,13 @@
-"""Consistency checks for config/constants.py against the gameplay spec.
+"""Consistency checks for the game constants.
 
 Covers the screen size, key positions, the tunnel, scatter targets, scoring and the
-table of estimated values.
+values the arcade source does not give, which are estimates.
 """
 
 import importlib
-import re
-from pathlib import Path
 
-from pacman.config import constants as c
-from pacman.core.geometry import TilePos
+from bitsweep.config import constants as c
+from bitsweep.core.geometry import TilePos
 
 
 def test_screen_size() -> None:
@@ -22,7 +20,7 @@ def test_base_speed_per_tick() -> None:
     assert abs(c.BASE_SPEED_PX_PER_TICK - 1.2626262708) < 1e-9
 
 
-# Start, house and bonus positions sit on the tiles the spec names.
+# The start, house and bonus positions sit on the tiles the arcade uses for them.
 def test_key_locations_are_on_their_tiles() -> None:
     assert c.PLAYER_START.tile == TilePos(13, 26)
     assert c.HOUSE_EXIT.tile == TilePos(13, 14)
@@ -71,72 +69,52 @@ def test_scoring_values() -> None:
     assert c.EXTRA_LIFE_SCORE == 10_000
 
 
-_MECHANICS = Path(__file__).resolve().parents[2] / "docs" / "spec" / "MECHANICS.md"
+# The values the arcade source does not give are estimates. Each one was play-tested and
+# kept. ``None`` marks the random seed, which may be any fixed int.
+_ESTIMATED_CONSTANTS: tuple[tuple[str, int | None], ...] = (
+    ("READY_NEW_GAME_TICKS", 240),
+    ("READY_TICKS", 120),
+    ("GHOST_EATEN_FREEZE_TICKS", 60),
+    ("DEATH_FREEZE_TICKS", 60),
+    ("DEATH_ANIMATION_TICKS", 90),
+    ("LEVEL_CLEAR_FREEZE_TICKS", 60),
+    ("MAZE_FLASH_TICKS", 96),
+    ("GAME_OVER_TICKS", 180),
+    ("EYES_SPEED_PCT", 160),
+    ("HOUSE_SPEED_PCT", 50),
+    ("FRIGHT_FLASH_TICKS_PER_FLASH", 14),
+    ("HOUSE_BOUNCE_PX", 4),
+    ("BONUS_POINTS_DISPLAY_TICKS", 120),
+    ("ENERGIZER_BLINK_TICKS", 10),
+    ("ONE_UP_BLINK_TICKS", 16),
+    ("RNG_SEED", None),
+)
+
+# Estimates that only affect the presentation live next to the code that uses them: the
+# pellets-left limit for each siren level, and the half period of the title prompt's blink.
+_ESTIMATED_PRESENTATION_VALUES: tuple[tuple[str, str, object], ...] = (
+    ("bitsweep.audio.sound_manager", "SIREN_LEVEL_LIMITS", ((20, 5), (60, 4), (100, 3), (160, 2))),
+    ("bitsweep.scenes.title_scene", "PROMPT_BLINK_TICKS", 30),
+)
 
 
-def _section_14_tables() -> list[list[list[str]]]:
-    """Return the body rows (as cell lists) of each table in the spec's estimated-values section."""
-    text = _MECHANICS.read_text(encoding="utf-8")
-    section = text.split("## 14 ", 1)[1]
-    tables: list[list[list[str]]] = []
-    in_table = False
-    for line in section.splitlines():
-        if not line.startswith("|"):
-            in_table = False
-            continue
-        if not in_table:
-            tables.append([])
-            in_table = True
-        if line.startswith("| `"):
-            tables[-1].append([cell.strip() for cell in line.strip("|").split("|")])
-    return tables
+# The values not in the arcade source are estimates; every one keeps its play-tested value.
+def test_every_estimated_constant_keeps_its_value() -> None:
+    for name, expected in _ESTIMATED_CONSTANTS:
+        actual = getattr(c, name)
+        if expected is None:  # the seed: any fixed int will do
+            assert isinstance(actual, int), name
+        else:
+            assert actual == expected, name
+    names = [name for name, _ in _ESTIMATED_CONSTANTS]
+    assert len(names) == len(set(names)) == 16
 
 
-def _section_14_rows() -> list[tuple[list[str], list[str]]]:
-    """Return (constant names, values) for each row of the main estimated-values table."""
-    rows = []
-    for cells in _section_14_tables()[0]:
-        names = re.findall(r"`(\w+)`", cells[0])
-        values = [value.strip() for value in cells[1].split("/")]
-        rows.append((names, values))
-    return rows
-
-
-# Every estimated constant in the spec's table of estimates exists with the documented value.
-def test_estimated_values_table_matches_the_constants() -> None:
-    rows = _section_14_rows()
-    checked = 0
-    for names, values in rows:
-        for name, value in zip(names, values, strict=True):
-            actual = getattr(c, name)
-            number = re.match(r"\d+", value)
-            if number is None:  # "any fixed int"
-                assert isinstance(actual, int)
-            else:
-                assert actual == int(number.group()), name
-            checked += 1
-    assert checked == 16
-
-
-# The presentation-only estimated values match the modules that own them.
-def test_estimated_presentation_values_match_their_modules() -> None:
-    rows = _section_14_tables()[1]
-    for cells in rows:
-        name = re.findall(r"`(\w+)`", cells[0])[0]
-        module_path = re.findall(r"`([\w/]+)\.py`", cells[2])[0]
-        module = importlib.import_module("pacman." + module_path.replace("/", "."))
-        documented = [int(number) for number in re.findall(r"\d+", cells[1].split("(")[0])]
-        actual = getattr(module, name)
-        assert _flatten(actual) == documented, name
-    assert [re.findall(r"`(\w+)`", cells[0])[0] for cells in rows] == [
+# The presentation-only estimates keep their values in the modules that use them.
+def test_every_presentation_estimate_keeps_its_value() -> None:
+    for module_name, name, expected in _ESTIMATED_PRESENTATION_VALUES:
+        assert getattr(importlib.import_module(module_name), name) == expected, name
+    assert [name for _, name, _ in _ESTIMATED_PRESENTATION_VALUES] == [
         "SIREN_LEVEL_LIMITS",
         "PROMPT_BLINK_TICKS",
     ]
-
-
-def _flatten(value: object) -> list[int]:
-    """Return the ints of a nested tuple of ints in order."""
-    if isinstance(value, int):
-        return [value]
-    assert isinstance(value, tuple)
-    return [number for item in value for number in _flatten(item)]

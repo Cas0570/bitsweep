@@ -2,7 +2,7 @@ from random import Random
 
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BONUS_LIFETIME_RANDOM_TICKS,
     BONUS_MIN_LIFETIME_TICKS,
     BONUS_POINTS_DISPLAY_TICKS,
@@ -11,12 +11,12 @@ from pacman.config.constants import (
     BONUS_TILE,
     RNG_SEED,
 )
-from pacman.core.geometry import TilePos
-from pacman.core.rng import GameRng
-from pacman.domain.bonus import BonusItem
-from pacman.domain.enums import BonusKind
-from pacman.domain.events import BonusEaten, BonusExpired, BonusSpawned, DomainEvent
-from pacman.domain.levels import level_spec
+from bitsweep.core.geometry import TilePos
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.bonus import BonusItem
+from bitsweep.domain.enums import BonusKind
+from bitsweep.domain.events import BonusEaten, BonusExpired, BonusSpawned, DomainEvent
+from bitsweep.domain.levels import level_spec
 
 _ELSEWHERE = TilePos(1, 1)
 

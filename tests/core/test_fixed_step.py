@@ -1,6 +1,6 @@
 """FixedStepper turns real elapsed seconds into whole 1/60 s ticks, capped per frame."""
 
-from pacman.core.fixed_step import FixedStepper
+from bitsweep.core.fixed_step import FixedStepper
 
 
 def test_accumulates_elapsed_time_across_frames() -> None:

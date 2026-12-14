@@ -16,11 +16,11 @@ from pathlib import Path
 
 import pygame
 
-from pacman.core.direction import Direction
-from pacman.domain.enums import BonusKind, GhostId
-from pacman.domain.maze import Maze
-from pacman.rendering.maze_view import render_wall_art
-from pacman.resources.manifest import SOUND_KEYS, AnimationManifest, ThemeManifest
+from bitsweep.core.direction import Direction
+from bitsweep.domain.enums import BonusKind, GhostId
+from bitsweep.domain.maze import Maze
+from bitsweep.rendering.maze_view import render_wall_art
+from bitsweep.resources.manifest import SOUND_KEYS, AnimationManifest, ThemeManifest
 
 _THEME_TITLE = "Synthetic"
 _SAMPLE_RATE = 22_050

@@ -2,7 +2,7 @@
 
 from typing import override
 
-from pacman.core.rng import GameRng
+from bitsweep.core.rng import GameRng
 
 
 class FixedRng(GameRng):

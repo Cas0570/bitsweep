@@ -1,14 +1,14 @@
 """Player-ghost collisions: same-tile and tile-swap touches, resolved in personality order."""
 
-from pacman.config.constants import GHOST_POINTS
-from pacman.core.direction import Direction
-from pacman.core.geometry import TilePos
-from pacman.domain.actors.ghosts.ambusher import AmbusherGhost
-from pacman.domain.actors.ghosts.chaser import ChaserGhost
-from pacman.domain.actors.ghosts.flanker import FlankerGhost
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.actors.ghosts.shy import ShyGhost
-from pacman.domain.actors.ghosts.states import (
+from bitsweep.config.constants import GHOST_POINTS
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.domain.actors.ghosts.ambusher import AmbusherGhost
+from bitsweep.domain.actors.ghosts.chaser import ChaserGhost
+from bitsweep.domain.actors.ghosts.flanker import FlankerGhost
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.actors.ghosts.shy import ShyGhost
+from bitsweep.domain.actors.ghosts.states import (
     EnteringHouse,
     Eyes,
     Frightened,
@@ -16,10 +16,10 @@ from pacman.domain.actors.ghosts.states import (
     Roaming,
     WaitingInHouse,
 )
-from pacman.domain.actors.player import Player
-from pacman.domain.collision import CollisionResolver, touches
-from pacman.domain.enums import GhostId
-from pacman.domain.events import GhostEaten, PlayerDied
+from bitsweep.domain.actors.player import Player
+from bitsweep.domain.collision import CollisionResolver, touches
+from bitsweep.domain.enums import GhostId
+from bitsweep.domain.events import GhostEaten, PlayerDied
 
 HERE = TilePos(10, 20)
 LEFT = TilePos(9, 20)

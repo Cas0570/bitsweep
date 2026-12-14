@@ -5,15 +5,15 @@ from pathlib import Path
 import pygame
 import pytest
 
-from pacman.app import App, main
-from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, STARTING_LIVES
-from pacman.config.settings import (
+from bitsweep.app import App, main
+from bitsweep.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH, STARTING_LIVES
+from bitsweep.config.settings import (
     Settings,
     load_settings,
     save_settings,
 )
-from pacman.controls.keyboard import KeyboardController
-from pacman.core.direction import Direction
+from bitsweep.controls.keyboard import KeyboardController
+from bitsweep.core.direction import Direction
 from tests.support.files import fail_writes_halfway
 
 
@@ -208,7 +208,10 @@ def test_f11_toggles_fullscreen_and_saves(tmp_path: Path, monkeypatch: pytest.Mo
         saved.append(load_settings(path).fullscreen)
         return events.pop(0)
 
-    def record_set_mode(size: tuple[int, int], flags: int = 0) -> pygame.Surface:
+    def record_set_mode(size: tuple[int, int], flags: int = 0, vsync: int = 0) -> pygame.Surface:
+        if vsync:
+            # Like a display without vsync: the app opens the window again without it.
+            raise pygame.error("could not enable vsync")
         modes.append(flags & pygame.FULLSCREEN)
         # The dummy driver has no desktop: open a native-size window instead of the (0, 0)
         # "desktop size" request that fullscreen uses.

@@ -1,6 +1,6 @@
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     AMBUSHER_SCATTER_TARGET,
     CHASER_SCATTER_TARGET,
     FLANKER_SCATTER_TARGET,
@@ -10,17 +10,17 @@ from pacman.config.constants import (
     HOUSE_SLOT_RIGHT,
     SHY_SCATTER_TARGET,
 )
-from pacman.core.direction import Direction
-from pacman.core.geometry import TilePos
-from pacman.domain.actors.ghosts.ambusher import AmbusherGhost
-from pacman.domain.actors.ghosts.chaser import ChaserGhost
-from pacman.domain.actors.ghosts.factory import create_ghosts
-from pacman.domain.actors.ghosts.flanker import FlankerGhost
-from pacman.domain.actors.ghosts.ghost import Ghost
-from pacman.domain.actors.ghosts.shy import ShyGhost
-from pacman.domain.context import TickContext
-from pacman.domain.enums import GhostId, GhostMode
-from pacman.domain.maze import Maze
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.domain.actors.ghosts.ambusher import AmbusherGhost
+from bitsweep.domain.actors.ghosts.chaser import ChaserGhost
+from bitsweep.domain.actors.ghosts.factory import create_ghosts
+from bitsweep.domain.actors.ghosts.flanker import FlankerGhost
+from bitsweep.domain.actors.ghosts.ghost import Ghost
+from bitsweep.domain.actors.ghosts.shy import ShyGhost
+from bitsweep.domain.context import TickContext
+from bitsweep.domain.enums import GhostId, GhostMode
+from bitsweep.domain.maze import Maze
 from tests.support.contexts import tick_context
 
 MAZE = Maze.from_rows(["###", "# #", "###"], row_offset=0)

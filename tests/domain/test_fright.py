@@ -1,9 +1,9 @@
 import pytest
 
-from pacman.config.constants import FRIGHT_FLASH_TICKS_PER_FLASH, TICKS_PER_SECOND
-from pacman.domain.events import DomainEvent, FrightEnded, FrightFlashing, FrightStarted
-from pacman.domain.fright import FrightController
-from pacman.domain.levels import level_spec
+from bitsweep.config.constants import FRIGHT_FLASH_TICKS_PER_FLASH, TICKS_PER_SECOND
+from bitsweep.domain.events import DomainEvent, FrightEnded, FrightFlashing, FrightStarted
+from bitsweep.domain.fright import FrightController
+from bitsweep.domain.levels import level_spec
 
 LEVEL_1_FRIGHT_TICKS = 6 * TICKS_PER_SECOND  # level 1: 6 s
 LEVEL_1_FLASH_TICKS = 5 * FRIGHT_FLASH_TICKS_PER_FLASH  # 5 flashes

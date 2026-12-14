@@ -1,12 +1,12 @@
 import pygame
 
-from pacman.audio.sound_manager import SoundManager
-from pacman.audio.sound_player import PygameSoundPlayer
-from pacman.config.constants import PLAYER_START
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.events import EventBus
-from pacman.domain.enums import BonusKind, GhostId, PelletKind
-from pacman.domain.events import (
+from bitsweep.audio.sound_manager import SoundManager
+from bitsweep.audio.sound_player import PygameSoundPlayer
+from bitsweep.config.constants import PLAYER_START
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.events import EventBus
+from bitsweep.domain.enums import BonusKind, GhostId, PelletKind
+from bitsweep.domain.events import (
     BonusEaten,
     EnergizerEaten,
     ExtraLifeAwarded,
@@ -14,9 +14,9 @@ from pacman.domain.events import (
     PelletEaten,
     PlayerDied,
 )
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.maze import Maze
-from pacman.resources.theme import ThemeLoader
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.maze import Maze
+from bitsweep.resources.theme import ThemeLoader
 from tests.support.intents import NO_INTENT
 
 

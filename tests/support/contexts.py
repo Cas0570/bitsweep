@@ -2,13 +2,13 @@
 
 from typing import Final
 
-from pacman.core.direction import Direction
-from pacman.core.geometry import TilePos
-from pacman.core.rng import GameRng
-from pacman.domain.context import TickContext
-from pacman.domain.enums import GhostMode
-from pacman.domain.levels import level_spec
-from pacman.domain.maze import Maze
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import TilePos
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.context import TickContext
+from bitsweep.domain.enums import GhostMode
+from bitsweep.domain.levels import level_spec
+from bitsweep.domain.maze import Maze
 
 FULL_MAZE_PELLETS: Final = 240 + 4  # dots + energizers; far above every Elroy threshold
 _ORIGIN: Final = TilePos(0, 0)

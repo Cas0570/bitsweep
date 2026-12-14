@@ -2,9 +2,9 @@
 
 import pytest
 
-from pacman.domain.enums import GhostMode
-from pacman.domain.events import ModeChanged
-from pacman.domain.mode_controller import ModeController
+from bitsweep.domain.enums import GhostMode
+from bitsweep.domain.events import ModeChanged
+from bitsweep.domain.mode_controller import ModeController
 
 SCATTER, CHASE = GhostMode.SCATTER, GhostMode.CHASE
 

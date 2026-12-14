@@ -1,6 +1,6 @@
 import pytest
 
-from pacman.core.direction import CLOCKWISE_ORDER, TIE_BREAK_ORDER, Direction
+from bitsweep.core.direction import CLOCKWISE_ORDER, TIE_BREAK_ORDER, Direction
 
 
 # Screen y grows downwards, so UP is dy = -1.

@@ -1,6 +1,6 @@
 import pytest
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     BONUS_SPAWN_PELLETS,
     DEATH_ANIMATION_TICKS,
     DEATH_FREEZE_TICKS,
@@ -18,14 +18,14 @@ from pacman.config.constants import (
     READY_TICKS,
     STARTING_LIVES,
 )
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
-from pacman.core.rng import GameRng
-from pacman.domain.actors.ghosts.chaser import ChaserGhost
-from pacman.domain.enums import GamePhaseKind, GhostId, GhostMode
-from pacman.domain.events import DomainEvent, GameOver, LevelCleared
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.game_phases import (
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
+from bitsweep.core.rng import GameRng
+from bitsweep.domain.actors.ghosts.chaser import ChaserGhost
+from bitsweep.domain.enums import GamePhaseKind, GhostId, GhostMode
+from bitsweep.domain.events import DomainEvent, GameOver, LevelCleared
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.game_phases import (
     Dying,
     GamePhase,
     GhostEatenFreeze,
@@ -33,12 +33,12 @@ from pacman.domain.game_phases import (
     Playing,
     Ready,
 )
-from pacman.domain.game_phases import (
+from bitsweep.domain.game_phases import (
     GameOver as GameOverPhase,
 )
-from pacman.domain.levels import level_spec
-from pacman.domain.maze import Maze
-from pacman.domain.scoring import ScoreKeeper
+from bitsweep.domain.levels import level_spec
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.scoring import ScoreKeeper
 from tests.support.intents import NO_INTENT
 from tests.support.mazes import ENERGIZER_ROUTE, ONE_DOT_ROW, corridor_maze, ghost_poses
 

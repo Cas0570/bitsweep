@@ -1,18 +1,18 @@
 import pygame
 
-from pacman.config.constants import (
+from bitsweep.config.constants import (
     DEATH_FREEZE_TICKS,
     PLAYER_START,
     READY_NEW_GAME_TICKS,
     TILE_SIZE,
 )
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.direction import Direction
-from pacman.domain.enums import GamePhaseKind, GhostId
-from pacman.domain.events import PelletEaten
-from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import ThemeLoader
-from pacman.scenes.play_scene import PlayScene
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.direction import Direction
+from bitsweep.domain.enums import GamePhaseKind, GhostId
+from bitsweep.domain.events import PelletEaten
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.resources.theme import ThemeLoader
+from bitsweep.scenes.play_scene import PlayScene
 from tests.audio.test_sound_manager import FakePlayer
 
 

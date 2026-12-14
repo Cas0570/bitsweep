@@ -1,34 +1,50 @@
 """Recording games in play and the replay list and playback screens."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pygame
+import pytest
+from pygame.typing import ColorLike
 
-from pacman.app import App
-from pacman.config.constants import READY_NEW_GAME_TICKS, RNG_SEED
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.core.direction import Direction
-from pacman.core.intent import Intent
-from pacman.data.replay_store import ReplayStore, SavedReplay
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.maze import Maze
-from pacman.domain.replay import Recording, world_state_hash
-from pacman.domain.scoring import ScoreKeeper
-from pacman.rendering.screen import VirtualScreen
-from pacman.resources.theme import ThemeLoader
-from pacman.scenes.menu_scene import MenuScene
-from pacman.scenes.play_scene import PlayScene
-from pacman.scenes.replay_list_scene import (
+from bitsweep.app import App
+from bitsweep.config.constants import (
+    MESSAGE_ROW,
+    READY_NEW_GAME_TICKS,
+    REPLAY_FORMAT_VERSION,
+    RNG_SEED,
+    SCREEN_COLS,
+    TILE_SIZE,
+)
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.core.direction import Direction
+from bitsweep.core.intent import Intent
+from bitsweep.data.replay_store import ReplayStore, SavedReplay
+from bitsweep.domain.enums import GamePhaseKind
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.replay import Recording, world_state_hash
+from bitsweep.domain.scoring import ScoreKeeper
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.rendering.text import BitmapFont
+from bitsweep.resources.theme import ThemeLoader
+from bitsweep.scenes.menu_scene import MenuScene
+from bitsweep.scenes.play_scene import PlayScene
+from bitsweep.scenes.replay_list_scene import (
     EMPTY_TEXT,
+    LEGEND_ROW,
+    MARK_COL,
+    UNVERIFIABLE_LEGEND,
+    UNVERIFIABLE_MARK,
     VISIBLE_ENTRIES,
     ReplayListScene,
     entry_columns,
 )
-from pacman.scenes.replay_scene import ReplayScene
-from pacman.scenes.title_scene import TitleScene
+from bitsweep.scenes.replay_scene import REPLAY_UNVERIFIABLE_TEXT, ReplayScene
+from bitsweep.scenes.title_scene import TitleScene
 from tests.audio.test_sound_manager import FakePlayer
 from tests.support.app_state import active_scene
 from tests.support.intents import NO_INTENT
@@ -36,6 +52,9 @@ from tests.support.pygame_events import key_down
 from tests.support.replay import replay_recording
 
 _START = datetime(2026, 12, 8, 9, 5)
+_FIRST_ENTRY_ROW = 9  # the list's first row; the rows are two tiles apart
+_MISMATCH_TEXT = "REPLAY DIFFERS"
+_FINISHED_TEXT = "REPLAY FINISHED"
 
 
 def _blank() -> bytes:
@@ -50,11 +69,45 @@ def _drawn(scene: ReplayListScene | ReplayScene) -> bytes:
     return pygame.image.tobytes(surface, "RGB")
 
 
-def _saved(count: int) -> tuple[SavedReplay, ...]:
+def _saved(count: int, old: frozenset[int] = frozenset()) -> tuple[SavedReplay, ...]:
+    """Return ``count`` replays, newest first; those at the ``old`` indexes are version 1."""
     recording = Recording(RNG_SEED, (Intent(direction=Direction.LEFT),))
     return tuple(
-        SavedReplay(recording, _START - timedelta(minutes=n), n * 10, 1, "x") for n in range(count)
+        SavedReplay(
+            recording,
+            _START - timedelta(minutes=n),
+            n * 10,
+            1,
+            "x",
+            format_version=1 if n in old else REPLAY_FORMAT_VERSION,
+        )
+        for n in range(count)
     )
+
+
+def _font() -> BitmapFont:
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    return BitmapFont(theme.font, theme.manifest.font)
+
+
+def _shows_alone(surface: pygame.Surface, text: str, x: int, row: int, color: ColorLike) -> bool:
+    """Return whether exactly ``text`` fills its cells at pixel ``x`` of a tile row, on black."""
+    expected = pygame.Surface((BitmapFont.width(text), TILE_SIZE))
+    expected.fill((0, 0, 0))
+    _font().draw_at(expected, text, 0, 0, color)
+    drawn = surface.subsurface((x, row * TILE_SIZE, expected.get_width(), TILE_SIZE))
+    return pygame.image.tobytes(drawn, "RGB") == pygame.image.tobytes(expected, "RGB")
+
+
+def _centered_x(text: str) -> int:
+    return (SCREEN_COLS * TILE_SIZE - BitmapFont.width(text)) // 2
+
+
+def _shows_message(surface: pygame.Surface, text: str, color: ColorLike) -> bool:
+    """Return whether ``text`` is the centred message: drawing it again changes no pixel."""
+    again = surface.copy()
+    _font().draw(again, text, (SCREEN_COLS - len(text)) // 2, MESSAGE_ROW, color)
+    return pygame.image.tobytes(again, "RGB") == pygame.image.tobytes(surface, "RGB")
 
 
 def _played(
@@ -210,12 +263,88 @@ def test_replay_scene_plays_to_the_end_and_verifies_the_hash() -> None:
 
 def test_replay_scene_flags_a_hash_mismatch() -> None:
     saved = replace(_played(READY_NEW_GAME_TICKS + 50), state_hash="0" * 64)
-    scene = ReplayScene(
-        ThemeLoader.load(DEFAULT_THEME_NAME), saved, lambda: None, player=FakePlayer()
-    )
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    scene = ReplayScene(theme, saved, lambda: None, player=FakePlayer())
     for _ in range(len(saved.recording.intents)):
         scene.update()
     assert scene.hash_matches is False
+    surface = VirtualScreen().surface
+    scene.draw(surface)
+    assert _shows_message(surface, _MISMATCH_TEXT, theme.colors["text_accent"])
+
+
+def _played_to_game_over() -> SavedReplay:
+    """Play with one life until GAME OVER and return what ``PlayScene`` saves then."""
+    ended: list[SavedReplay] = []
+    exits: list[bool] = []
+
+    def on_end(recording: Recording, flow: GameFlow) -> None:
+        world = flow.world
+        ended.append(
+            SavedReplay(
+                recording,
+                _START,
+                world.scores.score,
+                world.level_number,
+                world_state_hash(flow),
+                777,
+            )
+        )
+
+    scene = PlayScene(
+        ThemeLoader.load(DEFAULT_THEME_NAME),
+        player=FakePlayer(),
+        scores=ScoreKeeper(high_score=777, starting_lives=1),
+        on_exit=lambda: exits.append(True),
+        on_game_end=on_end,
+    )
+    scene.handle_event(key_down(pygame.K_a))
+    for _ in range(30000):  # the player stops at a wall and is caught
+        scene.update()
+        if exits:
+            break
+    (saved,) = ended
+    return saved
+
+
+@pytest.mark.parametrize(
+    ("ending", "phase"),
+    [("left during READY!", GamePhaseKind.READY), ("game over", GamePhaseKind.GAME_OVER)],
+)
+def test_the_end_message_replaces_the_game_message_on_its_row(
+    ending: str, phase: GamePhaseKind
+) -> None:
+    saved = _played(50) if phase is GamePhaseKind.READY else _played_to_game_over()
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    scene = ReplayScene(theme, saved, lambda: None, player=FakePlayer())
+    while not scene.is_finished:
+        scene.update()
+    assert scene.flow.phase.kind is phase, ending
+    surface = VirtualScreen().surface
+    scene.draw(surface)
+    x = (SCREEN_COLS - len(_FINISHED_TEXT)) // 2 * TILE_SIZE
+    expected = pygame.Surface((BitmapFont.width(_FINISHED_TEXT), TILE_SIZE))
+    expected.fill(theme.colors["background"])
+    _font().draw_at(expected, _FINISHED_TEXT, 0, 0, theme.colors["text_accent"])
+    drawn = surface.subsurface((x, MESSAGE_ROW * TILE_SIZE, expected.get_width(), TILE_SIZE))
+    assert pygame.image.tobytes(drawn, "RGB") == pygame.image.tobytes(expected, "RGB")
+
+
+def test_an_old_replay_plays_to_the_end_and_shows_it_cannot_be_verified() -> None:
+    """A version 1 replay is not checked, so it never claims to differ."""
+    saved = replace(_played(READY_NEW_GAME_TICKS + 50), state_hash="0" * 64, format_version=1)
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    scene = ReplayScene(theme, saved, lambda: None, player=FakePlayer())
+    while not scene.is_finished:
+        scene.update()
+    assert scene.hash_matches is None
+    assert scene.flow.world.scores.score == saved.score
+    surface = VirtualScreen().surface
+    scene.draw(surface)
+    accent = theme.colors["text_accent"]
+    assert REPLAY_UNVERIFIABLE_TEXT == "CANNOT BE VERIFIED"
+    assert _shows_message(surface, REPLAY_UNVERIFIABLE_TEXT, accent)
+    assert not _shows_message(surface, _MISMATCH_TEXT, accent)
 
 
 def test_replay_uses_the_recorded_lives_and_escape_stops_it() -> None:
@@ -291,6 +420,42 @@ def test_rows_show_date_time_score_and_level() -> None:
     assert texts == ["2026-12-08", "09:05", "12340", "7"]
 
 
+def test_rows_of_old_replays_start_with_the_mark() -> None:
+    (replay,) = _saved(1, old=frozenset({0}))
+    assert entry_columns(replay)[0] == (UNVERIFIABLE_MARK, MARK_COL)
+    assert entry_columns(replay)[1:] == entry_columns(replace(replay, format_version=2))
+    assert (UNVERIFIABLE_MARK, UNVERIFIABLE_LEGEND) == ("!", "! CANNOT BE VERIFIED")
+
+
+def test_the_list_marks_old_replays_and_explains_the_mark() -> None:
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    scene = ReplayListScene(theme, _saved(3, old=frozenset({1})), lambda _: None, lambda: None)
+    surface = VirtualScreen().surface
+    scene.draw(surface)
+    text, frame = theme.colors["text"], theme.colors["wall"]
+    mark_x = MARK_COL * TILE_SIZE
+    second_row = _FIRST_ENTRY_ROW + 2
+    assert _shows_alone(surface, UNVERIFIABLE_MARK, mark_x, second_row, text)
+    assert _shows_alone(surface, " ", mark_x, second_row + 2, text)  # the third is not old
+    legend_x = _centered_x(UNVERIFIABLE_LEGEND)
+    assert _shows_alone(surface, UNVERIFIABLE_LEGEND, legend_x, LEGEND_ROW, frame)
+
+
+def test_the_legend_shows_only_while_an_old_replay_is_on_screen() -> None:
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    last = VISIBLE_ENTRIES
+    replays = _saved(VISIBLE_ENTRIES + 1, old=frozenset({last}))
+    scene = ReplayListScene(theme, replays, lambda _: None, lambda: None)
+    legend_x = _centered_x(UNVERIFIABLE_LEGEND)
+    blank = " " * len(UNVERIFIABLE_LEGEND)
+    surface = VirtualScreen().surface
+    scene.draw(surface)
+    assert _shows_alone(surface, blank, legend_x, LEGEND_ROW, theme.colors["wall"])
+    scene.handle_event(key_down(pygame.K_PAGEDOWN))  # scrolls the old replay into view
+    scene.draw(surface)
+    assert _shows_alone(surface, UNVERIFIABLE_LEGEND, legend_x, LEGEND_ROW, theme.colors["wall"])
+
+
 # --- App wiring -------------------------------------------------------------------------
 
 
@@ -344,3 +509,23 @@ def test_replay_ignores_the_current_starting_lives_setting(tmp_path: Path) -> No
     replay = app._scenes.active_scene
     assert isinstance(replay, ReplayScene)
     assert replay.flow.world.scores.lives == 3
+
+
+def test_app_lists_an_old_replay_and_plays_it_without_verifying(tmp_path: Path) -> None:
+    store = ReplayStore(tmp_path)
+    old = replace(_played(READY_NEW_GAME_TICKS + 30), state_hash="0" * 64, format_version=1)
+    store.save(old)
+    assert json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))["version"] == 1
+    app = App(replay_store=store)
+    theme = app.theme
+    assert theme is not None
+    app._show_replay_list(theme)
+    listed = active_scene(app)
+    assert isinstance(listed, ReplayListScene)
+    assert [replay.verifiable for replay in listed.replays] == [False]
+    app._scenes.handle_event(key_down(pygame.K_RETURN))
+    replay = active_scene(app)
+    assert isinstance(replay, ReplayScene)
+    while not replay.is_finished:
+        app._scenes.update()
+    assert replay.hash_matches is None

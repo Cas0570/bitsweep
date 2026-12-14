@@ -11,7 +11,7 @@ NO_UP_MAZE_TILES = [(12, 11), (15, 11), (12, 23), (15, 23)]
 
 
 def _rows() -> list[str]:
-    text = files("pacman.data").joinpath("maze_classic.txt").read_text(encoding="utf-8")
+    text = files("bitsweep.data").joinpath("maze_classic.txt").read_text(encoding="utf-8")
     return text.splitlines()
 
 

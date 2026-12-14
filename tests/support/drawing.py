@@ -4,7 +4,7 @@ from typing import Protocol
 
 import pygame
 
-from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from bitsweep.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 class _Drawable(Protocol):

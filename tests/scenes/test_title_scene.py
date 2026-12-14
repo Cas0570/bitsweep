@@ -4,37 +4,37 @@ from dataclasses import replace
 import pygame
 import pytest
 
-from pacman.app import App
-from pacman.config.constants import (
+from bitsweep.app import App
+from bitsweep.config.constants import (
     DOT_POINTS,
     ENERGIZER_POINTS,
     ONE_UP_BLINK_TICKS,
     READY_NEW_GAME_TICKS,
 )
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.domain.game_flow import GameFlow
-from pacman.domain.maze import Maze
-from pacman.domain.scoring import ScoreKeeper
-from pacman.rendering.hud_view import (
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.domain.game_flow import GameFlow
+from bitsweep.domain.maze import Maze
+from bitsweep.domain.scoring import ScoreKeeper
+from bitsweep.rendering.hud_view import (
     LABEL_ROW,
     TWO_UP_COL,
     VALUE_ROW,
     HudView,
 )
-from pacman.rendering.screen import VirtualScreen
-from pacman.rendering.text import BitmapFont
-from pacman.resources.manifest import (
+from bitsweep.rendering.screen import VirtualScreen
+from bitsweep.rendering.text import BitmapFont
+from bitsweep.resources.manifest import (
     AttractGhost,
     AttractLine,
     AttractManifest,
     ThemeError,
     ThemeManifest,
 )
-from pacman.resources.theme import Theme, ThemeLoader
-from pacman.scenes.menu_scene import MenuScene
-from pacman.scenes.play_scene import PlayScene
-from pacman.scenes.scene_manager import SceneManager
-from pacman.scenes.title_scene import (
+from bitsweep.resources.theme import Theme, ThemeLoader
+from bitsweep.scenes.menu_scene import MenuScene
+from bitsweep.scenes.play_scene import PlayScene
+from bitsweep.scenes.scene_manager import SceneManager
+from bitsweep.scenes.title_scene import (
     ATTRACT_GHOST_STEP_TICKS,
     ATTRACT_HEADER_TICKS,
     ATTRACT_NAME_DELAY_TICKS,

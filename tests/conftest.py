@@ -1,11 +1,12 @@
 """Shared pytest configuration.
 
 Forces SDL to use dummy video/audio drivers so tests that touch pygame run
-headless (CI, Claude Code sandbox) without opening a window or a sound device.
+headless (CI or a terminal without a display) without opening a window or a sound device.
 
-The repository ships no theme, so the session builds a synthetic one in
-a temporary folder, under the default theme name, and points ``ThemeLoader`` at
-it. Tests never see the user's local themes unless they ask for them.
+Tests do not depend on the theme the package ships: the session builds a synthetic
+theme in a temporary folder, under the default theme name, and points ``ThemeLoader``
+at it. Tests never see the package's themes or the user's own unless they ask for
+them, and the user theme folder always points into the test's temporary folder.
 """
 
 import os
@@ -17,20 +18,20 @@ from pathlib import Path
 
 import pytest
 
-from pacman.config import settings
+from bitsweep.config import settings
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-SYNTHETIC_ROOT = Path(tempfile.mkdtemp(prefix="pacman-test-themes-"))
+SYNTHETIC_ROOT = Path(tempfile.mkdtemp(prefix="bitsweep-test-themes-"))
 
 
 def pytest_configure(config: pytest.Config) -> None:
     """Build the synthetic theme before collection (some modules load it at import)."""
     # Imported here so pygame loads after the SDL environment above is set.
-    from pacman.config.settings import DEFAULT_THEME_NAME  # noqa: PLC0415
-    from pacman.resources.theme import ThemeLoader  # noqa: PLC0415
+    from bitsweep.config.settings import DEFAULT_THEME_NAME  # noqa: PLC0415
+    from bitsweep.resources.theme import ThemeLoader  # noqa: PLC0415
     from tests.support.synthetic_theme import build_synthetic_theme  # noqa: PLC0415
 
     build_synthetic_theme(SYNTHETIC_ROOT / DEFAULT_THEME_NAME)
@@ -39,7 +40,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Remove the synthetic theme folder after the session."""
-    from pacman.resources.theme import ThemeLoader  # noqa: PLC0415
+    from bitsweep.resources.theme import ThemeLoader  # noqa: PLC0415
 
     ThemeLoader.use_root(None)
     shutil.rmtree(SYNTHETIC_ROOT, ignore_errors=True)
@@ -48,7 +49,7 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 @pytest.fixture
 def themes_root() -> Iterator[Callable[[Traversable | None], None]]:
     """Let a test read themes from another folder; the synthetic root comes back after it."""
-    from pacman.resources.theme import ThemeLoader  # noqa: PLC0415
+    from bitsweep.resources.theme import ThemeLoader  # noqa: PLC0415
 
     yield ThemeLoader.use_root
     ThemeLoader.use_root(SYNTHETIC_ROOT)
@@ -56,10 +57,11 @@ def themes_root() -> Iterator[Callable[[Traversable | None], None]]:
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep tests away from the real ~/.pacman-replica settings, replays and high score."""
+    """Keep tests away from the real ~/.bitsweep settings, replays, high score and themes."""
     monkeypatch.setattr(settings, "SETTINGS_PATH", tmp_path / "default-settings.json")
     monkeypatch.setattr(settings, "REPLAY_DIR", tmp_path / "default-replays")
     monkeypatch.setattr(settings, "HIGH_SCORE_PATH", tmp_path / "default-high_score.dat")
+    monkeypatch.setattr(settings, "USER_THEMES_DIR", tmp_path / "default-themes")
 
 
 @pytest.fixture(autouse=True)

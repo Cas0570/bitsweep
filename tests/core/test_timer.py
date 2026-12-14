@@ -1,6 +1,6 @@
 import pytest
 
-from pacman.core.timer import seconds_to_ticks
+from bitsweep.core.timer import seconds_to_ticks
 
 
 # One second is 60 ticks; fractions round to the nearest tick.

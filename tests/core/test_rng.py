@@ -1,4 +1,4 @@
-from pacman.core.rng import GameRng
+from bitsweep.core.rng import GameRng
 
 
 # Re-seeding restarts the same sequence, so frightened ghosts' random turns are reproducible.

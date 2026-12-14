@@ -1,4 +1,4 @@
-"""Command-line error handling of ``pacman.app.main``."""
+"""Command-line error handling of ``bitsweep.app.main``."""
 
 import os
 import shutil
@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from pacman.app import main
-from pacman.config import settings
-from pacman.config.settings import DEFAULT_THEME_NAME, Settings, save_settings
+from bitsweep.app import main
+from bitsweep.config import settings
+from bitsweep.config.settings import DEFAULT_THEME_NAME, Settings, save_settings
 from tests.conftest import SYNTHETIC_ROOT
 from tests.support.local_themes import UseRoot
 

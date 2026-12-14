@@ -2,17 +2,17 @@ from collections.abc import Callable
 
 import pygame
 
-from pacman.config.constants import GHOST_POINTS
-from pacman.config.settings import DEFAULT_THEME_NAME
-from pacman.rendering.attract_chase import (
+from bitsweep.config.constants import GHOST_POINTS
+from bitsweep.config.settings import DEFAULT_THEME_NAME
+from bitsweep.rendering.attract_chase import (
     CHASE_END_PAUSE_TICKS,
     CHASE_ENERGIZER_COL,
     CHASE_GHOST_SPACING,
     CHASE_ROW,
     AttractChase,
 )
-from pacman.rendering.text import BitmapFont
-from pacman.resources.theme import ThemeLoader
+from bitsweep.rendering.text import BitmapFont
+from bitsweep.resources.theme import ThemeLoader
 
 
 def _chase() -> AttractChase:

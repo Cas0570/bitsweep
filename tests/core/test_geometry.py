@@ -1,7 +1,7 @@
 import pytest
 
-from pacman.core.direction import Direction
-from pacman.core.geometry import PixelPos, TilePos
+from bitsweep.core.direction import Direction
+from bitsweep.core.geometry import PixelPos, TilePos
 
 
 # A tile's center is pixel (8 * col + 3, 8 * row + 4).
