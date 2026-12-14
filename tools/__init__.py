@@ -1,1 +1,1 @@
-"""Developer scripts (quality gate, doc reader, asset generators). Not shipped with the game."""
+"""Developer scripts (quality gate, asset generators). Not shipped with the game."""

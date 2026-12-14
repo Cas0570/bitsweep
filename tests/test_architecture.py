@@ -1,8 +1,17 @@
 """Guards the package layering rules.
 
-Each top-level subpackage of ``pacman`` may only import the subpackages listed
-for it below. The test parses source files with ``ast``; nothing is imported,
-so it runs even before pygame is installed.
+The packages form layers. ``core`` (directions, positions, timers, the random number
+generator, the event bus) depends on nothing else in the game; ``config`` and ``domain`` (the
+game rules) build on it. These three never import pygame, so the rules run and are tested
+without a window or a sound device; ``data`` (the maze file, the replay and high-score
+stores) stays free of pygame too. The domain also never imports ``random``, ``time`` or
+``datetime``: it advances only when it is ticked, and all its randomness comes from the
+``GameRng`` handed to it, so a seed and the player's inputs replay a game exactly. The
+packages that read input, load themes, draw, play sound and run the scenes sit on top.
+
+Each top-level subpackage of ``pacman`` may only import the subpackages listed for it below,
+and never the modules listed as forbidden for it. The test parses source files with ``ast``;
+nothing is imported, so it runs even before pygame is installed.
 """
 
 import ast
@@ -78,6 +87,6 @@ def test_layer_avoids_forbidden_modules(layer: str) -> None:
 def test_every_layer_is_covered() -> None:
     on_disk = {p.name for p in PACKAGE_ROOT.iterdir() if p.is_dir() and not p.name.startswith("_")}
     assert on_disk <= set(ALLOWED_INTERNAL), (
-        f"New package(s) {on_disk - set(ALLOWED_INTERNAL)} need a rule in this test "
-        "and in docs/spec/ARCHITECTURE.md"
+        f"New package(s) {on_disk - set(ALLOWED_INTERNAL)} need a rule in this test: the "
+        "packages they may import and, if any, the modules they must never import"
     )

@@ -78,7 +78,7 @@ def _hex(value: str) -> Rgb:
 # One coherent set: a dark green circuit board, green solder-mask walls with gold traces,
 # a silver robot with a magenta visor and four bugs in violet, gold, azure and lime.
 
-BOARD: Final = "#06120F"  # the board between the walls
+PCB: Final = "#06120F"  # the circuit board between the walls
 WALL_FILL: Final = "#0E3626"
 WALL_EDGE: Final = "#2FA36E"
 WALL_LIT: Final = "#5FDDA0"
@@ -1907,7 +1907,7 @@ _ATTRACT_LINES: Final = {
 DOOR_OFFSET_Y: Final = 1
 
 COLORS: Final = {
-    "background": BOARD,
+    "background": PCB,
     "wall": WALL_EDGE,
     "door": DOOR,
     "pellet": DOT,

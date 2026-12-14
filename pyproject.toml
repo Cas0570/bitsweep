@@ -68,8 +68,8 @@ exclude = [
 "theme_template/manifest.template.json" = "pacman/resources/manifest.template.json"
 
 [tool.hatch.build.targets.sdist]
-# Only what building, testing and reading about the project needs: no assistant files, docs,
-# caches or local themes.
+# Only what building, testing and reading about the project needs: no local settings, caches
+# or local themes.
 include = [
     "/src",
     "/tests",
@@ -95,7 +95,6 @@ exclude = [
 line-length = 100
 target-version = "py312"
 src = ["src", "tests", "tools"]
-extend-exclude = ["docs"]  # doc snippets are sketches, not code
 
 [tool.ruff.lint]
 select = [

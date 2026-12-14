@@ -8,7 +8,7 @@ repos:
   - repo: local
     hooks:
       # Lint fixes run before formatting, as Ruff advises: a fix can leave code to reformat.
-      # --force-exclude keeps the folders excluded in pyproject.toml out, even when staged.
+      # --force-exclude keeps the folders Ruff excludes out, even when a file there is staged.
       - id: ruff-check
         name: ruff check --fix
         entry: uv run --frozen ruff check --fix --force-exclude

@@ -1,8 +1,5 @@
 """Tests for the level table, the scatter/chase schedules and the ghost-house limits."""
 
-from itertools import takewhile
-from pathlib import Path
-
 import pytest
 
 from pacman.domain.enums import BonusKind, GhostId, GhostMode
@@ -156,19 +153,58 @@ def test_house_idle_limit(level: int, ticks: int) -> None:
     assert house_idle_limit_ticks(level) == ticks
 
 
-_EN_DASH = "\N{EN DASH}"  # separates level ranges such as 3-4 in the spec's bonus table
-_MECHANICS = Path(__file__).resolve().parents[2] / "docs" / "spec" / "MECHANICS.md"
+_TICKS_PER_SECOND = 60  # the game runs 60 ticks a second; fright lengths are in seconds
 
+# Fright on a level: the player's and the ghosts' speed in % of the base speed, how long it
+# lasts in seconds, and how many times the ghosts flash before it ends.
+type _Fright = tuple[int, int, int, int]
+# A row of the level table: the level; the player's, the ghosts' and the ghosts' tunnel speed
+# in % of the base speed; for Elroy 1 and then Elroy 2, the pellets left that start it and its
+# speed in %; then the fright, or None on a level without fright.
+type _LevelRow = tuple[int, int, int, int, int, int, int, int, _Fright | None]
 
-def _table_rows(heading: str) -> list[list[str]]:
-    """Return the body rows of the first table under ``heading`` in the gameplay spec."""
-    section = _MECHANICS.read_text(encoding="utf-8").split(heading, 1)[1].splitlines()
-    start = next(i for i, line in enumerate(section) if line.startswith("|"))
-    lines = list(takewhile(lambda line: line.startswith("|"), section[start:]))
-    return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines[2:]]
+_LEVEL_TABLE_ROWS: tuple[_LevelRow, ...] = (
+    (1, 80, 75, 40, 20, 80, 10, 85, (90, 50, 6, 5)),
+    (2, 90, 85, 45, 30, 90, 15, 95, (95, 55, 5, 5)),
+    (3, 90, 85, 45, 40, 90, 20, 95, (95, 55, 4, 5)),
+    (4, 90, 85, 45, 40, 90, 20, 95, (95, 55, 3, 5)),
+    (5, 100, 95, 50, 40, 100, 20, 105, (100, 60, 2, 5)),
+    (6, 100, 95, 50, 50, 100, 25, 105, (100, 60, 5, 5)),
+    (7, 100, 95, 50, 50, 100, 25, 105, (100, 60, 2, 5)),
+    (8, 100, 95, 50, 50, 100, 25, 105, (100, 60, 2, 5)),
+    (9, 100, 95, 50, 60, 100, 30, 105, (100, 60, 1, 3)),
+    (10, 100, 95, 50, 60, 100, 30, 105, (100, 60, 5, 5)),
+    (11, 100, 95, 50, 60, 100, 30, 105, (100, 60, 2, 5)),
+    (12, 100, 95, 50, 80, 100, 40, 105, (100, 60, 1, 3)),
+    (13, 100, 95, 50, 80, 100, 40, 105, (100, 60, 1, 3)),
+    (14, 100, 95, 50, 80, 100, 40, 105, (100, 60, 3, 5)),
+    (15, 100, 95, 50, 100, 100, 50, 105, (100, 60, 1, 3)),
+    (16, 100, 95, 50, 100, 100, 50, 105, (100, 60, 1, 3)),
+    (17, 100, 95, 50, 100, 100, 50, 105, None),
+    (18, 100, 95, 50, 100, 100, 50, 105, (100, 60, 1, 3)),
+    (19, 100, 95, 50, 120, 100, 60, 105, None),
+    (20, 100, 95, 50, 120, 100, 60, 105, None),
+    (21, 90, 95, 50, 120, 100, 60, 105, None),  # and every level after it
+)
+
+# A row of the bonus table: the first and the last level of its range (None: the range has
+# no end), the bonus item and its points.
+_BONUS_TABLE_ROWS: tuple[tuple[int, int | None, BonusKind, int], ...] = (
+    (1, 1, BonusKind.CHERRY, 100),
+    (2, 2, BonusKind.STRAWBERRY, 300),
+    (3, 4, BonusKind.PEACH, 500),
+    (5, 6, BonusKind.APPLE, 700),
+    (7, 8, BonusKind.GRAPES, 1000),
+    (9, 10, BonusKind.STARSHIP, 2000),
+    (11, 12, BonusKind.BELL, 3000),
+    (13, None, BonusKind.KEY, 5000),
+)
+# The last range, which has no end, is checked from its first level up to this one.
+_OPEN_RANGE_CHECKED_UP_TO = 256
 
 
 def _spec_row(spec: LevelSpec) -> tuple[int, ...]:
+    """Return the values of ``spec`` in the order of a level-table row, fright in ticks."""
     return (
         spec.player_speed_pct,
         spec.ghost_speed_pct,
@@ -184,29 +220,35 @@ def _spec_row(spec: LevelSpec) -> tuple[int, ...]:
     )
 
 
-# Every row of the spec's level table, levels 1 to 21+.
-def test_every_level_row_matches_the_spec_level_table() -> None:
-    rows = _table_rows("### 3.1 ")
-    for cells in rows:
-        level = int(cells[0].rstrip("+"))
-        player, ghost, tunnel, e1_dots, e1_pct, e2_dots, e2_pct = map(int, cells[1:8])
-        if cells[8] == "—":
-            fright = (player, ghost, 0, 0)
+# Every row of the level table, from level 1 to the row that level 21 and up share: the
+# speeds, the Elroy thresholds and the fright. A level without fright has no fright time and
+# no flashes, and its fright speeds are its normal speeds.
+def test_every_row_of_the_level_table() -> None:
+    for level, *speeds_and_elroy, fright in _LEVEL_TABLE_ROWS:
+        player, ghost = speeds_and_elroy[:2]
+        if fright is None:
+            fright_values = (player, ghost, 0, 0)
         else:
-            fright_player, fright_ghost, seconds, flashes = map(int, cells[8:12])
-            fright = (fright_player, fright_ghost, seconds * 60, flashes)
-        expected = (player, ghost, tunnel, e1_dots, e1_pct, e2_dots, e2_pct, *fright)
-        assert _spec_row(level_spec(level)) == expected, f"level {level}"
-    assert len(rows) == 21
+            fright_player, fright_ghost, seconds, flashes = fright
+            fright_values = (fright_player, fright_ghost, seconds * _TICKS_PER_SECOND, flashes)
+        spec = level_spec(level)
+        assert _spec_row(spec) == (*speeds_and_elroy, *fright_values), f"level {level}"
+        assert spec.has_fright == (fright is not None), f"level {level}"
+    # One row per level, from 1 to 21, in order.
+    assert [level for level, *_ in _LEVEL_TABLE_ROWS] == list(range(1, 22))
+    assert len(_LEVEL_TABLE_ROWS) == 21
 
 
-# Every level range in the spec's bonus table gets its item and points.
-def test_every_bonus_row_matches_the_spec_bonus_table() -> None:
-    rows = _table_rows("### 3.2 ")
-    for levels, kind, points in rows:
-        first, _, last = levels.rstrip("+").partition(_EN_DASH)
-        for level in range(int(first), int(last or first) + 1):
+# Every level in a row of the bonus table gets that row's bonus item and points; from level
+# 13 on it is always the KEY for 5000.
+def test_every_row_of_the_bonus_table() -> None:
+    checked: list[int] = []
+    for first, last, kind, points in _BONUS_TABLE_ROWS:
+        end = _OPEN_RANGE_CHECKED_UP_TO if last is None else last
+        for level in range(first, end + 1):
             spec = level_spec(level)
-            assert spec.bonus_kind.name == kind.split("`")[1], f"level {level}"
-            assert spec.bonus_points == int(points), f"level {level}"
-    assert len(rows) == 8
+            assert (spec.bonus_kind, spec.bonus_points) == (kind, points), f"level {level}"
+            checked.append(level)
+    # The ranges follow each other from level 1, without gaps or overlaps.
+    assert checked == list(range(1, _OPEN_RANGE_CHECKED_UP_TO + 1))
+    assert len(_BONUS_TABLE_ROWS) == 8

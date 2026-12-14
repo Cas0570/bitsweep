@@ -25,8 +25,8 @@ Thumbs.db
 # Local user data written by the game at runtime
 /user_data/
 
-# Claude Code: per-project secrets (GITHUB_PAT lives here)
-.claude/settings.local.json
+# Local assistant settings (they can hold tokens); never committed.
+/.claude/
 
 # Theme folders stay local: every theme a player adds, such as an `original` theme built
 # from their own source files, stays out of git and out of the wheel. The one exception is

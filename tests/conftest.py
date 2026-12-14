@@ -1,7 +1,7 @@
 """Shared pytest configuration.
 
 Forces SDL to use dummy video/audio drivers so tests that touch pygame run
-headless (CI, Claude Code sandbox) without opening a window or a sound device.
+headless (CI or a terminal without a display) without opening a window or a sound device.
 
 Tests do not depend on the theme the package ships: the session builds a synthetic
 theme in a temporary folder, under the default theme name, and points ``ThemeLoader``
