@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import wave
+from dataclasses import replace
 from pathlib import Path
 from zipfile import Path as ZipPath
 from zipfile import ZipFile
@@ -11,6 +12,7 @@ import pytest
 
 from pacman.app import App, main
 from pacman.config import settings
+from pacman.config.constants import SCREEN_HEIGHT, SCREEN_WIDTH
 from pacman.config.settings import DEFAULT_THEME_NAME
 from pacman.core.direction import Direction
 from pacman.domain.enums import BonusKind, GhostId
@@ -699,3 +701,37 @@ def test_no_theme_anywhere_names_the_theme_command(
         main(["--screenshot", str(tmp_path / "unused.png"), "--ticks", "0"])
     assert error.value.code == 1
     assert no_theme_message() in capsys.readouterr().err
+
+
+def test_converted_theme_keeps_everything_but_the_picture_format() -> None:
+    theme = ThemeLoader.load(DEFAULT_THEME_NAME)
+    window = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    try:
+        converted = theme.converted()
+        window_rgb = window.get_masks()[:3]
+    finally:
+        pygame.display.quit()
+    assert converted.manifest is theme.manifest
+    assert converted.colors is theme.colors
+    assert converted.sounds is theme.sounds
+    assert converted.sound_paths is theme.sound_paths
+    pictures = (
+        (theme.sprite_sheet, converted.sprite_sheet),
+        (theme.font, converted.font),
+        (theme.maze_image, converted.maze_image),
+    )
+    for before, after in pictures:
+        assert before is not None and after is not None
+        assert after.get_size() == before.get_size()
+        assert after.get_flags() & pygame.SRCALPHA
+        assert after.get_masks()[:3] == window_rgb
+        assert pygame.image.tobytes(after, "RGBA") == pygame.image.tobytes(before, "RGBA")
+
+
+def test_converting_a_theme_without_maze_artwork_keeps_it_without() -> None:
+    theme = replace(ThemeLoader.load(DEFAULT_THEME_NAME), maze_image=None)
+    pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    try:
+        assert theme.converted().maze_image is None
+    finally:
+        pygame.display.quit()

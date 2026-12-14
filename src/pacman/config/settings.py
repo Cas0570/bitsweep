@@ -35,6 +35,19 @@ GAME_COMMAND: Final = "pacman"  # the installed command that starts the game
 MAKE_THEME_COMMAND: Final = "pacman-make-theme"  # the installed command that builds a theme
 # The guide to building a theme, with the fill-in manifest template.
 THEME_GUIDE_URL: Final = "https://github.com/Cas0570/pacman-replica/tree/main/theme_template"
+# Frame pacing. With vsync the display's refresh paces the main loop. Every VSYNC_CHECK_FRAMES
+# frames the loop checks that it really waits: frames that come more than
+# VSYNC_IGNORED_FACTOR times as fast as the display refreshes mean the driver ignores vsync,
+# and the loop caps its frame rate itself, as it does without vsync.
+VSYNC_CHECK_FRAMES: Final = 60
+VSYNC_IGNORED_FACTOR: Final = 2
+# With vsync, the time a frame hands to the game is rounded to a whole number of
+# 1/VSYNC_SNAP_STEPS_PER_TICK ticks when it is within VSYNC_SNAP_S seconds of one, so timer
+# jitter never turns a steady tick per frame into zero and then two ticks. Half ticks cover
+# displays that refresh at 120, 60, 40 or 30 Hz. What the rounding leaves out is handed over
+# later, so the game keeps real time.
+VSYNC_SNAP_S: Final = 0.001
+VSYNC_SNAP_STEPS_PER_TICK: Final = 2
 TEST_PATTERN_SEED: Final = 0  # seed of the display test pattern when --seed is not given
 DEFAULT_THEME_NAME: Final = "circuit"
 MIN_STARTING_LIVES: Final = 1

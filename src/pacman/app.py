@@ -4,7 +4,7 @@ import argparse
 import contextlib
 import logging
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import fields, replace
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +13,7 @@ from typing import Any
 import pygame
 
 from pacman.audio.sound_player import PygameSoundPlayer
-from pacman.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH, TICKS_PER_SECOND
+from pacman.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH
 from pacman.config.settings import (
     DEFAULT_THEME_NAME,
     MAKE_THEME_COMMAND,
@@ -33,7 +33,7 @@ from pacman.data.replay_store import ReplayStore, SavedReplay
 from pacman.domain.game_flow import GameFlow
 from pacman.domain.replay import Recording, world_state_hash
 from pacman.domain.scoring import ScoreKeeper
-from pacman.rendering.screen import VirtualScreen
+from pacman.rendering.screen import DisplayMode, FramePacer, VirtualScreen, open_window
 from pacman.resources.manifest import ThemeError
 from pacman.resources.theme import (
     NoThemeError,
@@ -60,7 +60,6 @@ from pacman.scenes.settings_scene import SettingsScene
 from pacman.scenes.test_pattern_scene import TestPatternScene
 from pacman.scenes.title_scene import TitleScene
 
-_MILLISECONDS_PER_SECOND = 1000
 _MOUSE_EVENTS = (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
 
 _LOG = logging.getLogger(__name__)
@@ -91,6 +90,8 @@ class App:
         )
         self._fullscreen = self._run_settings.fullscreen
         self._window: pygame.Surface | None = None
+        self._display_mode = DisplayMode()  # how the open window shows frames
+        self._pacer: FramePacer | None = None  # paces the frames while ``run`` runs
         if audio:
             _start_mixer()
         self._theme = self._startup_theme(explicit=theme is not None, test_pattern=test_pattern)
@@ -103,9 +104,12 @@ class App:
         self._replays = ReplayStore() if replay_store is None else replay_store
         self._scale = min(self._run_settings.scale, MAX_SCALE)
         self._screen = VirtualScreen()
-        self._scenes = SceneManager(
-            self._initial_scene(seed, maze_preview=maze_preview, test_pattern=test_pattern)
+        # The first screen is built again once a window opens, with the converted theme.
+        self._startup: Callable[[], Scene] = lambda: self._initial_scene(
+            seed, maze_preview=maze_preview, test_pattern=test_pattern
         )
+        self._startup_scene = self._startup()
+        self._scenes = SceneManager(self._startup_scene)
         self._quit_requested = False
         self._settings_scene: SettingsScene | None = None
 
@@ -194,7 +198,10 @@ class App:
             self._redraw_settings(self._theme)
 
     def _accept_theme(self, settings: Settings, old: Settings) -> Settings:
-        """Load a newly chosen theme; if it fails, return ``settings`` with the old theme."""
+        """Load a newly chosen theme; if it fails, return ``settings`` with the old theme.
+
+        While the window is open the new theme's pictures are converted to its pixel format.
+        """
         if settings.theme == old.theme:
             return settings
         theme = self._load_theme(settings.theme)
@@ -203,7 +210,7 @@ class App:
             if self._settings_scene is not None:
                 self._settings_scene.sync(settings)
         else:
-            self._theme = theme
+            self._theme = theme if self._window is None else theme.converted()
         return settings
 
     def _apply_window(self, settings: Settings, old: Settings) -> None:
@@ -346,10 +353,11 @@ class App:
         pygame.display.init()
         try:
             self._window = self._open_window()
+            self._use_window_format()
             pygame.display.set_caption(WINDOW_TITLE)
-            clock = pygame.time.Clock()
+            pacer = self._pacer = FramePacer(self._display_mode)
             stepper = FixedStepper()
-            elapsed_ms = 0
+            elapsed_s = 0.0
             while True:
                 for event in pygame.event.get():
                     if event.type == pygame.QUIT:
@@ -360,20 +368,34 @@ class App:
                     self._scenes.handle_event(self._to_logical(event, self._window))
                     if self._quit_requested:
                         return
-                for _ in range(stepper.advance(elapsed_ms / _MILLISECONDS_PER_SECOND)):
+                for _ in range(stepper.advance(elapsed_s)):
                     self._scenes.update()
                 self._scenes.draw(self._screen.surface)
                 self._screen.present(self._window)
                 pygame.display.flip()
-                # Caps rendering at the simulation rate; FixedStepper turns real time into
-                # whole ticks.
-                elapsed_ms = clock.tick(TICKS_PER_SECOND)
+                # With vsync the flip waits for the display; without it the pacer caps rendering
+                # at the simulation rate. FixedStepper turns the real time into whole ticks.
+                elapsed_s = pacer.end_frame()
         finally:
             # Window close, Leave game or an error: keep a beaten high score.
             # The shared keeper only changes in a real game; replays use their own.
             self._save_high_score()
             self._window = None
+            self._pacer = None
             pygame.display.quit()
+
+    def _use_window_format(self) -> None:
+        """Convert the theme's pictures to the open window's pixel format and draw with them.
+
+        The first screen is built again with the converted theme; every screen opened later
+        gets it anyway.
+        """
+        if self._theme is None:
+            return
+        self._theme = self._theme.converted()
+        if self._scenes.active_scene is self._startup_scene:
+            self._startup_scene = self._startup()
+            self._scenes.switch(self._startup_scene)
 
     def _to_logical(self, event: pygame.event.Event, window: pygame.Surface) -> pygame.event.Event:
         """Return mouse events with ``pos`` in logical screen pixels (others unchanged).
@@ -402,23 +424,32 @@ class App:
         self._window = self._open_window()
 
     def _open_window(self) -> pygame.Surface:
+        """Open (or reopen) the window for the scale and fullscreen setting in effect."""
         if self._fullscreen:
             # Size (0, 0) uses the desktop resolution; the canvas is letterboxed.
-            return pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-        requested_size = (SCREEN_WIDTH * self._scale, SCREEN_HEIGHT * self._scale)
-        with warnings.catch_warnings():
-            # The window manager knows the usable area, including panels and decorations.
-            warnings.filterwarnings(
-                "ignore",
-                message=r"^Requested window was forcibly resized by the OS\.",
-                category=RuntimeWarning,
-            )
-            window = pygame.display.set_mode(requested_size, pygame.RESIZABLE)
-            actual_size = window.get_size()
-            if actual_size != requested_size:
-                viewport = self._screen.viewport(actual_size)
-                if viewport.width and viewport.size != actual_size:
-                    window = pygame.display.set_mode(viewport.size, pygame.RESIZABLE)
+            window = self._set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            requested_size = (SCREEN_WIDTH * self._scale, SCREEN_HEIGHT * self._scale)
+            with warnings.catch_warnings():
+                # The window manager knows the usable area, including panels and decorations.
+                warnings.filterwarnings(
+                    "ignore",
+                    message=r"^Requested window was forcibly resized by the OS\.",
+                    category=RuntimeWarning,
+                )
+                window = self._set_mode(requested_size, pygame.RESIZABLE)
+                actual_size = window.get_size()
+                if actual_size != requested_size:
+                    viewport = self._screen.viewport(actual_size)
+                    if viewport.width and viewport.size != actual_size:
+                        window = self._set_mode(viewport.size, pygame.RESIZABLE)
+        if self._pacer is not None:
+            self._pacer.use_display(self._display_mode)
+        return window
+
+    def _set_mode(self, size: tuple[int, int], flags: int) -> pygame.Surface:
+        """Open the window, with vsync where the display supports it."""
+        window, self._display_mode = open_window(size, flags)
         return window
 
     def screenshot(self, path: Path, ticks: int) -> None:

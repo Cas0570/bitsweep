@@ -1,8 +1,10 @@
 """Find theme folders, shipped and the user's own, and load them into ready-to-draw assets."""
 
+from __future__ import annotations
+
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -49,6 +51,19 @@ class Theme:
     sound_paths: Mapping[str, Traversable]
     sounds: Mapping[str, pygame.mixer.Sound]
     maze_image: pygame.Surface | None = None
+
+    def converted(self) -> Theme:
+        """Return a copy whose pictures use the open window's pixel format.
+
+        Pictures in the window's format draw several times faster; the pixels they draw
+        stay exactly the same. Call it only while a window is open.
+        """
+        return replace(
+            self,
+            sprite_sheet=self.sprite_sheet.convert_alpha(),
+            font=self.font.convert_alpha(),
+            maze_image=None if self.maze_image is None else self.maze_image.convert_alpha(),
+        )
 
 
 class ThemeLoader:
