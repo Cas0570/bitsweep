@@ -128,15 +128,18 @@ class HighScoreStore:
         so it is logged once and left in place.
         """
         try:
-            text = self._path.read_text(encoding="ascii")
+            data = self._path.read_bytes()
         except FileNotFoundError:
-            return 0
-        except UnicodeDecodeError as exc:
-            self._reject(f"it is not ASCII text ({exc})")
             return 0
         except OSError as exc:
             _LOG.warning("Cannot read high score file %s: %s; treating it as 0", self._path, exc)
             return 0
+        # Checked by hand rather than with the ASCII codec: the browser build's Python
+        # leaves that codec out, and plain ASCII bytes are the same in UTF-8.
+        if not data.isascii():
+            self._reject("it is not ASCII text")
+            return 0
+        text = data.decode("utf-8")
         try:
             return decode_high_score(text)
         except HighScoreFormatError as exc:
@@ -154,7 +157,7 @@ class HighScoreStore:
         """
         text = encode_high_score(score, secrets.token_bytes(SALT_BYTES))
         try:
-            atomic_write_text(self._path, text, "ascii")
+            atomic_write_text(self._path, text, "utf-8")  # ASCII text: the same bytes
         except OSError as exc:
             _LOG.warning("Cannot save the high score to %s: %s", self._path, exc)
             return False

@@ -153,14 +153,14 @@ def test_read_error_is_logged_once_and_keeps_the_file(
     store = _store(tmp_path)
     store.save(1230)
     before = store.path.read_bytes()
-    real_read_text = Path.read_text
+    real_read_bytes = Path.read_bytes
 
-    def locked(self: Path, encoding: str | None = None, errors: str | None = None) -> str:
+    def locked(self: Path) -> bytes:
         if self == store.path:
             raise PermissionError(13, "Permission denied", str(self))
-        return real_read_text(self, encoding, errors)
+        return real_read_bytes(self)
 
-    monkeypatch.setattr(Path, "read_text", locked)
+    monkeypatch.setattr(Path, "read_bytes", locked)
     with caplog.at_level(logging.WARNING):
         assert store.load() == 0
     monkeypatch.undo()

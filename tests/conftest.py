@@ -58,6 +58,7 @@ def themes_root() -> Iterator[Callable[[Traversable | None], None]]:
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep tests away from the real ~/.bitsweep settings, replays, high score and themes."""
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "default-data")
     monkeypatch.setattr(settings, "SETTINGS_PATH", tmp_path / "default-settings.json")
     monkeypatch.setattr(settings, "REPLAY_DIR", tmp_path / "default-replays")
     monkeypatch.setattr(settings, "HIGH_SCORE_PATH", tmp_path / "default-high_score.dat")

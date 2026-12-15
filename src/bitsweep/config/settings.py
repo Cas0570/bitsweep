@@ -20,7 +20,8 @@ SETTINGS_PATH: Final = DATA_DIR / "settings.json"
 REPLAY_DIR: Final = DATA_DIR / "replays"  # one JSON file per saved game
 # Themes the user builds, one folder each. The game also finds the themes it ships with; a user
 # theme with the same name as a shipped one is used instead of it.
-USER_THEMES_DIR: Final = DATA_DIR / "themes"
+USER_THEMES_FOLDER: Final = "themes"
+USER_THEMES_DIR: Final = DATA_DIR / USER_THEMES_FOLDER
 MAX_REPLAYS: Final = 50  # saving more replays deletes the oldest files
 # Longest replay accepted when loading: 24 hours of ticks. A longer (corrupt or hand-made) file
 # is rejected instead of being expanded into memory.
@@ -30,6 +31,13 @@ HIGH_SCORE_PATH: Final = DATA_DIR / "high_score.dat"  # obfuscated, integrity-ch
 DEFAULT_SCALE: Final = 3
 MIN_SCALE: Final = 1
 MAX_SCALE: Final = 5
+# In a browser the canvas has a fixed size and the page scales it to fit; this many canvas
+# pixels per logical pixel keep the picture sharp when the page scales it down.
+BROWSER_SCALE: Final = 3
+# In a browser the user data folder is copied into the page's localStorage under keys that start
+# with this, once every BROWSER_SYNC_FRAMES frames (about a second), so it outlasts a reload.
+BROWSER_STORAGE_PREFIX: Final = "bitsweep:"
+BROWSER_SYNC_FRAMES: Final = 60
 WINDOW_TITLE: Final = "bitsweep"  # the window caption: the project's own name
 # The installed command that starts the game.
 GAME_COMMAND: Final = "bitsweep"

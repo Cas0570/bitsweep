@@ -1,0 +1,79 @@
+# The browser version. Every pull request builds the page with pygbag to prove it still builds;
+# every push to main (and a manual run) also publishes it to GitHub Pages, so the page always
+# plays what main holds.
+name: Browser build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One publish at a time; a newer pull request run replaces an older one.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The build draws the favicon with pygame, headless.
+  SDL_VIDEODRIVER: dummy
+  SDL_AUDIODRIVER: dummy
+
+jobs:
+  build:
+    name: Build the browser page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install the locked dependencies with pygbag
+        run: uv sync --locked --group web
+
+      - name: Build the page
+        run: uv run --frozen --group web python -m tools.build_web
+
+      - name: Check the page
+        run: |
+          for file in index.html bitsweep.apk bitsweep.tar.gz favicon.png; do
+            test -s "build/web/${file}" || { echo "missing build/web/${file}"; exit 1; }
+          done
+
+      - name: Upload the page for GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5

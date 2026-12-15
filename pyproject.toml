@@ -42,6 +42,9 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.13",
 ]
+web = [
+    "pygbag==0.9.3",
+]
 
 [build-system]
 requires = ["hatchling>=1.27"]  # 1.27 reads the SPDX `license` and `license-files` keys
@@ -74,6 +77,7 @@ include = [
     "/src",
     "/tests",
     "/tools",
+    "/web",
     "/theme_template",
     "/assets/readme",
     "/pyproject.toml",
@@ -136,7 +140,7 @@ quote-style = "double"
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 strict = true
-files = ["src", "tests", "tools"]
+files = ["src", "tests", "tools", "web"]
 mypy_path = "src"
 warn_unreachable = true
 pretty = true

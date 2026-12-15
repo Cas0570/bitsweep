@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   templates, and monthly Dependabot updates for the workflows and the locked dependencies.
 - A project logo and a social preview card, drawn from the `circuit` theme by
   `tools/build_logo.py`.
+- A browser version at https://cas0570.github.io/bitsweep/, built with pygbag by
+  `tools/build_web.py` and published to GitHub Pages from `main`. It keeps the settings, high
+  score and replays in the browser's local storage.
 
 ## [1.0.0] - 2026-12-14
 
