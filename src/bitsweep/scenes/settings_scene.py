@@ -443,15 +443,16 @@ class ActionEntry(SettingsEntry):
         """Nothing to draw."""
 
 
-def _default_entries(themes: Sequence[str]) -> tuple[SettingsEntry, ...]:
+def _default_entries(
+    themes: Sequence[str], *, window_options: bool = True
+) -> tuple[SettingsEntry, ...]:
     """Return every settings line, top to bottom.
 
     Args:
         themes: The theme folder names to choose from.
+        window_options: Whether to offer the scale and fullscreen lines.
     """
-    return (
-        VolumeEntry(),
-        LivesEntry(),
+    window: tuple[SettingsEntry, ...] = (
         ChoiceEntry(
             "SCALE",
             range(MIN_SCALE, MAX_SCALE + 1),
@@ -468,6 +469,11 @@ def _default_entries(themes: Sequence[str]) -> tuple[SettingsEntry, ...]:
             lambda on: "ON" if on else "OFF",
             wrap=True,
         ),
+    )
+    return (
+        VolumeEntry(),
+        LivesEntry(),
+        *(window if window_options else ()),
         ChoiceEntry(
             "THEME",
             tuple(themes),
@@ -501,6 +507,7 @@ class SettingsScene(Scene):
         themes: Sequence[str],
         preview: SoundPlayer | None = None,
         selected: int = 0,
+        window_options: bool = True,
     ) -> None:
         """Build the screen.
 
@@ -512,12 +519,14 @@ class SettingsScene(Scene):
             themes: The theme names the theme line offers.
             preview: Plays a short sound at the new volume when the slider moves.
             selected: The line highlighted first.
+            window_options: Whether to offer the scale and fullscreen lines; a browser page
+                has neither.
         """
         self._settings = settings
         self._on_change = on_change
         self._on_back = on_back
         self._preview = preview
-        self._entries = _default_entries(themes)
+        self._entries = _default_entries(themes, window_options=window_options)
         self._selected = max(0, min(len(self._entries) - 1, selected))
         self._painter = Painter(theme)
         self._rebinding: str | None = None

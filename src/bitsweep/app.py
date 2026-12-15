@@ -1,10 +1,11 @@
 """Composition root: command line, window, main loop and scene wiring."""
 
 import argparse
+import asyncio
 import contextlib
 import logging
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import fields, replace
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ import pygame
 from bitsweep.audio.sound_player import PygameSoundPlayer
 from bitsweep.config.constants import RNG_SEED, SCREEN_HEIGHT, SCREEN_WIDTH
 from bitsweep.config.settings import (
+    BROWSER_SCALE,
     DEFAULT_THEME_NAME,
     MAKE_THEME_COMMAND,
     MAX_SCALE,
@@ -81,7 +83,10 @@ class App:
         maze_preview: bool = False,
         test_pattern: bool = False,
         audio: bool = False,
+        browser: bool = False,
     ) -> None:
+        # In a browser the page owns the window: no Leave button, no scale or fullscreen.
+        self._browser = browser
         self._settings = load_settings(settings_path)
         self._settings_path = settings_path
         # The settings in effect: saved ones with this run's CLI overrides (not saved).
@@ -138,15 +143,15 @@ class App:
         return self._menu_scene(self._theme)
 
     def _menu_scene(self, theme: Theme) -> MenuScene:
-        return MenuScene(
-            theme,
-            (
-                Button(BUTTON_START, lambda: self._show_title(theme)),
-                Button(BUTTON_SETTINGS, lambda: self._show_settings(theme)),
-                Button(BUTTON_REPLAY, lambda: self._show_replay_list(theme)),
-                Button(BUTTON_LEAVE, self._request_quit),
-            ),
-        )
+        buttons = [
+            Button(BUTTON_START, lambda: self._show_title(theme)),
+            Button(BUTTON_SETTINGS, lambda: self._show_settings(theme)),
+            Button(BUTTON_REPLAY, lambda: self._show_replay_list(theme)),
+        ]
+        if not self._browser:
+            # A browser tab is closed by the browser; the game has nothing to leave to.
+            buttons.append(Button(BUTTON_LEAVE, self._request_quit))
+        return MenuScene(theme, buttons)
 
     def _show_settings(self, theme: Theme) -> None:
         self._scenes.switch(self._open_settings(theme))
@@ -173,6 +178,7 @@ class App:
             themes=ThemeLoader.available(),
             preview=PygameSoundPlayer(theme.sounds),
             selected=selected,
+            window_options=not self._browser,
         )
         self._settings_scene = scene
         return scene
@@ -215,7 +221,7 @@ class App:
 
     def _apply_window(self, settings: Settings, old: Settings) -> None:
         """Reopen an open window when the scale or fullscreen setting changed."""
-        if settings.scale == old.scale and settings.fullscreen == old.fullscreen:
+        if self._browser or (settings.scale == old.scale and settings.fullscreen == old.fullscreen):
             return
         self._scale = min(settings.scale, MAX_SCALE)
         self._fullscreen = settings.fullscreen
@@ -350,39 +356,87 @@ class App:
 
     def run(self) -> None:
         """Open a resizable window and run until a quit event or the Leave game button."""
+        stepper = self._open()
+        pacer = self._pacer = FramePacer(self._display_mode)
+        try:
+            elapsed_s = 0.0
+            while self._frame(stepper, elapsed_s):
+                # With vsync the flip waits for the display; without it the pacer caps rendering
+                # at the simulation rate. FixedStepper turns the real time into whole ticks.
+                elapsed_s = pacer.end_frame()
+        finally:
+            self._close()
+
+    async def run_in_browser(
+        self,
+        after_frame: Callable[[], None] = lambda: None,
+        next_frame: Callable[[], Awaitable[object]] = lambda: asyncio.sleep(0),
+    ) -> None:
+        """Run in a browser page, handing control back to the page after every frame.
+
+        The browser calls back once per display refresh, so the loop only measures the time
+        that passed and never waits itself.
+
+        Args:
+            after_frame: Called after each frame is shown, for example to save the user data.
+            next_frame: Waits until the page wants the next frame.
+        """
+        stepper = self._open()
+        pacer = self._pacer = FramePacer(self._display_mode, cap=lambda _rate: None)
+        try:
+            elapsed_s = 0.0
+            while self._frame(stepper, elapsed_s):
+                after_frame()
+                await next_frame()
+                elapsed_s = pacer.end_frame()
+        finally:
+            self._close()
+
+    def _open(self) -> FixedStepper:
+        """Open the window and return the stepper that turns real time into ticks."""
         pygame.display.init()
         try:
             self._window = self._open_window()
             self._use_window_format()
             pygame.display.set_caption(WINDOW_TITLE)
-            pacer = self._pacer = FramePacer(self._display_mode)
-            stepper = FixedStepper()
-            elapsed_s = 0.0
-            while True:
-                for event in pygame.event.get():
-                    if event.type == pygame.QUIT:
-                        return
-                    if event.type == pygame.KEYDOWN and event.key == FULLSCREEN_KEY:
-                        self._toggle_fullscreen()
-                        continue
-                    self._scenes.handle_event(self._to_logical(event, self._window))
-                    if self._quit_requested:
-                        return
-                for _ in range(stepper.advance(elapsed_s)):
-                    self._scenes.update()
-                self._scenes.draw(self._screen.surface)
-                self._screen.present(self._window)
-                pygame.display.flip()
-                # With vsync the flip waits for the display; without it the pacer caps rendering
-                # at the simulation rate. FixedStepper turns the real time into whole ticks.
-                elapsed_s = pacer.end_frame()
-        finally:
-            # Window close, Leave game or an error: keep a beaten high score.
-            # The shared keeper only changes in a real game; replays use their own.
-            self._save_high_score()
-            self._window = None
-            self._pacer = None
-            pygame.display.quit()
+        except BaseException:
+            self._close()
+            raise
+        return FixedStepper()
+
+    def _frame(self, stepper: FixedStepper, elapsed_s: float) -> bool:
+        """Handle the waiting events, advance ``elapsed_s`` and show a frame.
+
+        Returns:
+            False when the game should end (a quit event or the Leave game button).
+        """
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return False
+            if event.type == pygame.KEYDOWN and event.key == FULLSCREEN_KEY:
+                if not self._browser:
+                    self._toggle_fullscreen()
+                continue
+            # Read the window each time: a settings change can reopen it.
+            if self._window is not None:
+                self._scenes.handle_event(self._to_logical(event, self._window))
+            if self._quit_requested:
+                return False
+        for _ in range(stepper.advance(elapsed_s)):
+            self._scenes.update()
+        self._scenes.draw(self._screen.surface)
+        if self._window is not None:
+            self._screen.present(self._window)
+        pygame.display.flip()
+        return True
+
+    def _close(self) -> None:
+        """Keep a beaten high score and close the window (after quitting or an error)."""
+        # The shared keeper only changes in a real game; replays use their own.
+        self._save_high_score()
+        self._window = None
+        self._pacer = None
+        pygame.display.quit()
 
     def _use_window_format(self) -> None:
         """Convert the theme's pictures to the open window's pixel format and draw with them.
@@ -425,7 +479,12 @@ class App:
 
     def _open_window(self) -> pygame.Surface:
         """Open (or reopen) the window for the scale and fullscreen setting in effect."""
-        if self._fullscreen:
+        if self._browser:
+            # The page scales the canvas; the display's refresh paces the frames.
+            size = (SCREEN_WIDTH * BROWSER_SCALE, SCREEN_HEIGHT * BROWSER_SCALE)
+            self._display_mode = DisplayMode(vsync=True)
+            window = pygame.display.set_mode(size)
+        elif self._fullscreen:
             # Size (0, 0) uses the desktop resolution; the canvas is letterboxed.
             window = self._set_mode((0, 0), pygame.FULLSCREEN)
         else:

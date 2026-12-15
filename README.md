@@ -9,8 +9,12 @@ graphics and sound are original.
 *The shipped theme, `circuit`: a small maintenance robot keeps a circuit board clean while four
 glitch bugs chase it.*
 
+**[Play it in your browser](https://cas0570.github.io/bitsweep/)**: nothing to install. You need a
+keyboard.
+
 - [The game](#the-game)
 - [Install](#install)
+- [Play in a browser](#play-in-a-browser)
 - [Play](#play)
 - [Settings, high score and replays](#settings-high-score-and-replays)
 - [Themes](#themes)
@@ -97,6 +101,22 @@ cd bitsweep
 uv sync          # Python 3.13 and the locked dependencies in .venv
 uv run bitsweep  # play from the checkout
 ```
+
+## Play in a browser
+
+The latest version on `main` runs at **https://cas0570.github.io/bitsweep/**. Click or tap
+the page once to start (browsers only play sound after that), then play with the keyboard as
+on a desktop. It is the same game, rules and replays, with a few differences:
+
+- The page scales the game to fit the browser window, so the settings have no scale or
+  fullscreen lines and the game ignores F11 (use the browser's own fullscreen instead). There
+  is no Leave game button: close the tab.
+- Only the shipped `circuit` theme is available.
+- Your settings, high score and replays are kept in the browser's local storage for that
+  site, separate from a desktop install. Clearing the site's data in the browser removes them.
+- The page loads Python and pygame-ce from [pygbag](https://github.com/pygame-web/pygbag)'s
+  CDN, so it needs an internet connection, and the first visit downloads about 20 MB
+  (uncompressed; the browser caches it for later visits).
 
 ## Play
 
@@ -237,6 +257,23 @@ uv run python tools/check.py --fix       # format and fix lint first, then the w
 uv build                                 # wheel and sdist into dist/
 ```
 
+**The browser version.** [`tools/build_web.py`](tools/build_web.py) packs `web/main.py`, the
+`bitsweep` package with only its shipped theme, and a favicon with
+[pygbag](https://github.com/pygame-web/pygbag), which is locked in the optional `web`
+dependency group. It writes the page to `build/web/`:
+
+```bash
+uv run --group web python -m tools.build_web
+python -m http.server 8000 -d build/web --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:8000 (not `localhost`: on `localhost` the page expects pygbag's own
+development server). In the browser, `App.run_in_browser` runs the same frames as the desktop
+loop but hands control back to the page after each one, and `bitsweep.web` copies the user
+data folder to the page's local storage about once a second. The page template,
+[`web/page.tmpl`](web/page.tmpl), is adapted from pygbag's and keeps its MIT licence
+([`web/LICENSE-pygbag.txt`](web/LICENSE-pygbag.txt)).
+
 Keep the gate green at every commit: no format, lint or type errors (mypy runs in strict mode)
 and every test passing. The tests run headless (they switch SDL to its dummy video and
 audio drivers), draw with a synthetic theme built in a temporary folder, and keep away from
@@ -250,7 +287,8 @@ once with `uvx pre-commit install`, or run every hook on the whole tree with
 **CI and releases.** [`ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
 it checks that `uv.lock` is up to date, runs the gate and the tests with a coverage floor,
 builds the wheel and sdist, and installs the wheel into a fresh virtual environment to run the
-game headless. Once a week it audits the locked dependencies with pip-audit.
+game headless. [`pages.yml`](.github/workflows/pages.yml) builds the browser version for every
+pull request and publishes it to GitHub Pages on every push to `main`. Once a week it audits the locked dependencies with pip-audit.
 [`release.yml`](.github/workflows/release.yml) runs when a `v*` tag is pushed: it runs the
 gate, builds the wheel and sdist, checks that the tag matches the package version, and
 attaches both files to a draft GitHub release whose notes come from `RELEASE_NOTES_<tag>.md`.
@@ -266,6 +304,7 @@ from the `circuit` theme's robot, bugs, palette and font. Run
 ```
 src/bitsweep/
   app.py               command line, window, main loop and scene wiring
+  web.py               the browser version: runs the app in a page and keeps the user data
   core/                directions, positions, timers, the seeded GameRng, event bus, fixed-step clock
   config/              game constants (screen, speeds, timings, scoring) and user settings
   domain/              the rules: maze, pellets, player, ghosts, ghost house, modes, level table,
@@ -278,7 +317,9 @@ src/bitsweep/
   scenes/              menu, title, play, settings, replay list, replay playback, previews
   assets/themes/circuit/   the shipped theme (generated, never edited by hand)
 tests/                 mirrors src/bitsweep, plus architecture and packaging tests
-tools/                 check.py (the gate), build_default_theme.py, build_logo.py, make_theme.py
+tools/                 check.py (the gate), build_default_theme.py, build_logo.py, build_web.py,
+                       make_theme.py
+web/                   the browser entry point and page template that build_web.py packs
 theme_template/        the theme guide and the fill-in manifest
 ```
 
@@ -345,6 +386,8 @@ hashed less of this state, so the game plays them back but does not claim to ver
   it nor Windows or macOS.
 - `bitsweep-make-theme` needs `ffmpeg` for sounds that are not 16-bit WAV at the output rate.
 - The shipped theme's sounds are uncompressed WAV, about 1.1 MB in all.
+- The browser version needs a keyboard: phones and tablets without one cannot steer. It runs
+  pygame-ce 2.5.7 and Python 3.12 from pygbag's CDN rather than the versions locked here.
 
 ## Contributing
 
