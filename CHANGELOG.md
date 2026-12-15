@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A contributing guide, a code of conduct, a security policy, issue and pull request
+  templates, and monthly Dependabot updates for the workflows and the locked dependencies.
+
 ## [1.0.0] - 2026-12-14
 
 The first release. The Changed, Removed and Fixed sections compare it with the development
