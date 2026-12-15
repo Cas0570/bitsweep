@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A contributing guide, a code of conduct, a security policy, issue and pull request
   templates, and monthly Dependabot updates for the workflows and the locked dependencies.
+- A project logo and a social preview card, drawn from the `circuit` theme by
+  `tools/build_logo.py`.
 
 ## [1.0.0] - 2026-12-14
 

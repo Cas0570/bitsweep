@@ -1,4 +1,4 @@
-# bitsweep
+<h1 align="center"><img src="assets/readme/logo.png" alt="bitsweep" width="704"></h1>
 
 A faithful replica of the gameplay of the 1980 arcade maze game, written in Python with
 pygame-ce. The rules, timings, level table, maze and ghost behaviour follow the arcade; the
@@ -231,7 +231,7 @@ exists but is broken stops the game with a list of its problems.
 
 ```bash
 uv sync                                  # Python 3.13 (from .python-version) and the locked tools
-uv run bitsweep                            # play from the checkout
+uv run bitsweep                          # play from the checkout
 uv run python tools/check.py             # quality gate: ruff format check, ruff lint, mypy, pytest
 uv run python tools/check.py --fix       # format and fix lint first, then the whole gate
 uv build                                 # wheel and sdist into dist/
@@ -256,6 +256,11 @@ gate, builds the wheel and sdist, checks that the tag matches the package versio
 attaches both files to a draft GitHub release whose notes come from `RELEASE_NOTES_<tag>.md`.
 Publishing the draft is left to a person.
 
+**Logo.** The logo at the top of this page and the repository's social preview card
+(`assets/readme/social-preview.png`) are drawn by [`tools/build_logo.py`](tools/build_logo.py)
+from the `circuit` theme's robot, bugs, palette and font. Run
+`uv run python -m tools.build_logo` to write them again after changing either.
+
 **Layout.**
 
 ```
@@ -273,7 +278,7 @@ src/bitsweep/
   scenes/              menu, title, play, settings, replay list, replay playback, previews
   assets/themes/circuit/   the shipped theme (generated, never edited by hand)
 tests/                 mirrors src/bitsweep, plus architecture and packaging tests
-tools/                 check.py (the gate), build_default_theme.py, make_theme.py
+tools/                 check.py (the gate), build_default_theme.py, build_logo.py, make_theme.py
 theme_template/        the theme guide and the fill-in manifest
 ```
 
