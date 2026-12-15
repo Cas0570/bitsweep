@@ -293,7 +293,7 @@ game headless. [`pages.yml`](.github/workflows/pages.yml) builds the browser ver
 pull request and publishes it to GitHub Pages on every push to `main`. Once a week it audits the locked dependencies with pip-audit.
 [`release.yml`](.github/workflows/release.yml) runs when a `v*` tag is pushed: it runs the
 gate, builds the wheel and sdist, checks that the tag matches the package version, and
-attaches both files to a draft GitHub release whose notes come from `RELEASE_NOTES_<tag>.md`.
+attaches both files to a draft GitHub release whose notes come from `docs/releases/<tag>.md`.
 Publishing the draft is left to a person.
 
 **Logo.** The logo at the top of this page and the repository's social preview card

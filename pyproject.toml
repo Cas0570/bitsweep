@@ -90,7 +90,7 @@ include = [
     "/README.md",
     "/LICENSE",
     "/CHANGELOG.md",
-    "/RELEASE_NOTES_*.md",
+    "/docs/releases",
     "/.python-version",
 ]
 exclude = [
