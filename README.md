@@ -17,6 +17,7 @@ glitch bugs chase it.*
 - [Development](#development)
 - [Architecture](#architecture)
 - [Known limitations](#known-limitations)
+- [Contributing](#contributing)
 - [Licence and disclaimer](#licence-and-disclaimer)
 
 ## The game
@@ -339,6 +340,13 @@ hashed less of this state, so the game plays them back but does not claim to ver
   it nor Windows or macOS.
 - `bitsweep-make-theme` needs `ffmpeg` for sounds that are not 16-bit WAV at the output rate.
 - The shipped theme's sounds are uncompressed WAV, about 1.1 MB in all.
+
+## Contributing
+
+Contributions are welcome: fork the repository, work on a branch and open a pull request
+against `main`. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and the
+[code of conduct](CODE_OF_CONDUCT.md). Report security problems privately as described in
+[SECURITY.md](SECURITY.md).
 
 ## Licence and disclaimer
 
