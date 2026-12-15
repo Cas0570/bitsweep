@@ -97,12 +97,13 @@ def pygbag_command(folder: Path) -> list[str]:
     ]
 
 
-def build_web(out: Path, folder: Path = STAGE) -> Path:
+def build_web(out: Path, folder: Path | None = None) -> Path:
     """Stage the app, build it with pygbag and copy the page to ``out``; return ``out``.
 
     Raises:
         BuildError: pygbag failed or wrote no ``index.html``.
     """
+    folder = STAGE if folder is None else folder
     stage(folder)
     result = subprocess.run(pygbag_command(folder), cwd=folder.parent, check=False)
     page = folder / "build" / "web"
