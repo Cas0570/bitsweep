@@ -51,6 +51,7 @@ def test_a_failed_pygbag_run_is_reported(tmp_path: Path, monkeypatch: pytest.Mon
         returncode = 3
 
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: Result())
+    monkeypatch.setattr(build_web, "STAGE", tmp_path / "default-stage" / "bitsweep")
     with pytest.raises(build_web.BuildError, match="exit code 3"):
         build_web.build_web(tmp_path / "out", tmp_path / "stage" / "bitsweep")
     assert build_web.main(["--out", str(tmp_path / "out")]) == 1
