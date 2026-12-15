@@ -56,7 +56,7 @@ and every saved replay is checked against the state it recorded.
 ## Install
 
 The game is not on PyPI. Each [GitHub release](https://github.com/Cas0570/bitsweep/releases)
-carries a wheel (for this version `bitsweep-1.0.0-py3-none-any.whl`) and a source
+carries a wheel (for this version `bitsweep-1.1.0-py3-none-any.whl`) and a source
 archive. You need Python 3.12 or newer; CI tests Python 3.13 on Linux. pygame-ce, the only
 dependency, is installed with the game.
 
@@ -65,14 +65,14 @@ Download the wheel from the release page, then pick one of these.
 **With [uv](https://docs.astral.sh/uv/)** (add `--python 3.13` to use the version CI tests):
 
 ```bash
-uv tool install ./bitsweep-1.0.0-py3-none-any.whl
+uv tool install ./bitsweep-1.1.0-py3-none-any.whl
 bitsweep
 ```
 
 **With [pipx](https://pipx.pypa.io/):**
 
 ```bash
-pipx install ./bitsweep-1.0.0-py3-none-any.whl
+pipx install ./bitsweep-1.1.0-py3-none-any.whl
 bitsweep
 ```
 
@@ -80,7 +80,7 @@ bitsweep
 
 ```bash
 python3 -m venv ~/.venvs/bitsweep
-~/.venvs/bitsweep/bin/pip install ./bitsweep-1.0.0-py3-none-any.whl
+~/.venvs/bitsweep/bin/pip install ./bitsweep-1.1.0-py3-none-any.whl
 ~/.venvs/bitsweep/bin/bitsweep
 ```
 

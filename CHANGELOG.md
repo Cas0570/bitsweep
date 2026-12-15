@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
 ### Added
 
 - A contributing guide, a code of conduct, a security policy, issue and pull request
@@ -106,5 +108,6 @@ builds that came before it.
 - The message at the end of a replay was drawn over READY! or GAME OVER; it now takes their
   place.
 
-[Unreleased]: https://github.com/Cas0570/bitsweep/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Cas0570/bitsweep/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Cas0570/bitsweep/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Cas0570/bitsweep/releases/tag/v1.0.0

@@ -54,6 +54,11 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "src/bitsweep/__init__.py"
 
+[tool.uv]
+# The version lives in __init__.py, so uv must rebuild the installed project when that file
+# changes; otherwise `uv sync` keeps the old version's metadata after a version bump.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/bitsweep/__init__.py" }]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/bitsweep"]
 # Of the themes folder only its package marker and the shipped theme go in; any other theme
