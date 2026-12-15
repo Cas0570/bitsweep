@@ -24,7 +24,7 @@ def test_package_has_version() -> None:
 
 
 def test_the_version_is_set_once_in_the_package_and_the_metadata_agrees() -> None:
-    assert bitsweep.__version__ == "1.0.0"
+    assert bitsweep.__version__ == "1.1.0"
     assert "version" in _PYPROJECT["project"]["dynamic"]
     assert importlib.metadata.version("bitsweep") == bitsweep.__version__
 
