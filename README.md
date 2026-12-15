@@ -268,7 +268,9 @@ python -m http.server 8000 -d build/web --bind 127.0.0.1
 ```
 
 Open http://127.0.0.1:8000 (not `localhost`: on `localhost` the page expects pygbag's own
-development server). In the browser, `App.run_in_browser` runs the same frames as the desktop
+development server). The page keeps the browser console quiet apart from errors; add
+`#debug` to the address (http://127.0.0.1:8000/#debug) to see everything pygbag logs. In the
+browser, `App.run_in_browser` runs the same frames as the desktop
 loop but hands control back to the page after each one, and `bitsweep.web` copies the user
 data folder to the page's local storage about once a second. The page template,
 [`web/page.tmpl`](web/page.tmpl), is adapted from pygbag's and keeps its MIT licence

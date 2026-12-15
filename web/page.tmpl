@@ -1,4 +1,18 @@
-<html lang="en-us"><script src="{{cookiecutter.cdn}}pythons.js" type=module id="site" data-python="python{{cookiecutter.PYBUILD}}" data-LINES=42 data-COLUMNS=132 data-os="vtx,snd,gui" async defer>#<!--
+<!DOCTYPE html>
+<html lang="en-us"><script>
+// pygbag's loader and runtime log every step to the console. Players see a clean console:
+// only errors are kept, apart from the retries pygbag logs while it waits for the first click.
+// Open the page with #debug in the address to see everything.
+if (!location.hash.includes("debug")) {
+    const quiet = () => {}
+    console.log = console.info = console.debug = console.warn = quiet
+    const error = console.error.bind(console)
+    const expected = ["MEDIA USER ACTION REQUIRED", "BrowserFS not found"]
+    console.error = (...args) => {
+        if (!expected.some((text) => String(args[0]).includes(text))) error(...args)
+    }
+}
+</script><script src="{{cookiecutter.cdn}}pythons.js" type=module id="site" data-python="python{{cookiecutter.PYBUILD}}" data-LINES=42 data-COLUMNS=132 data-os="snd,gui" async defer>#<!--
 
 print("""
 Loading {{cookiecutter.title}} from {{cookiecutter.archive}}.apk
@@ -16,7 +30,8 @@ Loading {{cookiecutter.title}} from {{cookiecutter.archive}}.apk
 
 # The page for bitsweep, adapted from pygbag 0.9.3's default.tmpl
 # (Copyright (c) 2022 pygame-web, MIT License: see LICENSE-pygbag.txt next to this file).
-# Changes: the colours of the circuit theme, sharp pixel scaling and plain messages.
+# Changes: the colours of the circuit theme, sharp pixel scaling, plain messages, a quiet
+# console (see the first script), and no terminal, BrowserFS script or debug iframe.
 
 import sys
 import asyncio
@@ -295,7 +310,6 @@ function show_infobox() {
 */
     </script>
 
-    <script src="{{cookiecutter.cdn}}/browserfs.min.js"></script>
 
 </head>
 
@@ -353,21 +367,6 @@ height="{{cookiecutter.height}}px"
 
             <div id="info" class="trinfo"></div>
 
-            <iframe id="iframe" class="framed" name="iframe"
-width="470px" height="90%"
-allowtransparency="true"
-style="z-index: 10;"
-style="background: #FFFFFF;"
-frameborder="1"
-                allowfullscreen="true"
-                webkitallowfullscreen="true"
-                msallowfullscreen="true"
-                mozallowfullscreen="true"
-                sandbox="allow-same-origin allow-top-navigation allow-scripts allow-pointer-lock"
-                allow="autoplay; fullscreen *; geolocation; microphone; camera; midi; monetization; xr-spatial-tracking; gamepad; gyroscope; accelerometer; xr; cross-origin-isolated"
-                src="{{cookiecutter.cdn}}empty.html"
-                scrolling="yes">
-            </iframe>
         </div>
 
     </div>
